@@ -4,8 +4,9 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-    xmlns:ViewModel="clr-namespace:Robot_Info_Mes.ViewModel"
-    d:DataContext="{d:DesignInstance Type=ViewModel:Robot_Info_VM,
+    xmlns:Modbus="clr-namespace:HanGao.RobotInfo.Modbus;assembly=HanGao.RobotInfo.Modbus"
+    xmlns:View="clr-namespace:Robot_Info_Mes.View"
+    d:DataContext="{d:DesignInstance Type=Modbus:RobotModbusFeature,
                                      IsDesignTimeCreatable=False}"
     mc:Ignorable="d">
 
@@ -85,14 +86,9 @@
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="Cursor" Value="Hand" />
         </Style>
-
-        <Style x:Key="ModbusPrimaryButtonStyle" TargetType="Button" BasedOn="{StaticResource ModbusSecondaryButtonStyle}">
-            <Setter Property="Width" Value="150" />
-            <Setter Property="Background" Value="{DynamicResource 全局_按钮_蓝颜色}" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-        </Style>
     </UserControl.Resources>
 
+    <!--  Modbus 弹层：940x720 固定尺寸，标题右侧带服务端状态，页脚为点位维护操作栏；直接绑定 RobotModbusFeature。  -->
     <Grid Width="940" Height="720">
         <Grid.RowDefinitions>
             <RowDefinition Height="60" />
@@ -100,36 +96,17 @@
             <RowDefinition Height="62" />
         </Grid.RowDefinitions>
 
-        <!--  标题与服务实时状态。  -->
-        <Border
-            Panel.ZIndex="1"
-            Background="{DynamicResource 全局_按钮_白颜色}"
-            BorderBrush="{DynamicResource 全局_背景_蓝颜色}"
-            BorderThickness="3,3,3,0"
-            CornerRadius="12,12,0,0"
-            Effect="{DynamicResource 全局背景阴影}">
+        <Border Style="{StaticResource SettingsPopupHeaderBorderStyle}">
             <Grid Margin="22,0,18,0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <StackPanel VerticalAlignment="Center" Orientation="Horizontal">
-                    <TextBlock
-                        VerticalAlignment="Center"
-                        FontFamily="{DynamicResource 全局_文字_中文字体}"
-                        FontSize="19"
-                        FontWeight="SemiBold"
-                        Foreground="#344F6D"
-                        Text="Modbus TCP 服务端设置" />
-                    <TextBlock
-                        Margin="18,3,0,0"
-                        VerticalAlignment="Center"
-                        FontFamily="{DynamicResource 全局_文字_中文字体}"
-                        FontSize="13"
-                        Foreground="#8793A2"
-                        Text="地址由起点、唯一 Order 和数据类型自动排位" />
+                    <TextBlock Style="{StaticResource SettingsPopupTitleStyle}" Text="Modbus TCP 服务端设置" />
+                    <TextBlock Style="{StaticResource SettingsPopupSubtitleStyle}" Text="地址由起点、唯一 Order 和数据类型自动排位" />
                 </StackPanel>
-
+                <!--  标题与服务实时状态。  -->
                 <Border
                     Grid.Column="1"
                     Padding="12,6"
@@ -185,8 +162,7 @@
         <Border
             Grid.Row="1"
             Background="{DynamicResource 全局_背景_灰白颜色}"
-            BorderBrush="{DynamicResource 全局_背景_蓝颜色}"
-            BorderThickness="3,0,3,0">
+            Style="{StaticResource SettingsPopupBodyBorderStyle}">
             <Grid Margin="16,12">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
@@ -445,76 +421,74 @@
             </Grid>
         </Border>
 
-        <!--  点位维护与服务操作。  -->
-        <Border
-            Grid.Row="2"
-            Background="{DynamicResource 全局_按钮_白颜色}"
-            BorderBrush="{DynamicResource 全局_背景_蓝颜色}"
-            BorderThickness="3,0,3,3"
-            CornerRadius="0,0,12,12">
+        <Border Grid.Row="2" Style="{StaticResource SettingsPopupFooterBorderStyle}">
             <Grid Margin="18,10">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
-                <CheckBox
-                    Grid.Column="0"
-                    Width="100"
-                    Height="36"
-                    Background="{DynamicResource 全局_按钮_蓝颜色}"
-                    Command="{Binding ToggleModbusServerCommand}"
-                    IsChecked="{Binding ModbusTcpConfiguration.Enabled, Mode=OneWay}"
-                    Style="{DynamicResource CheckBoxStyle1}"
-                    ToolTip="开启后立即启动 Modbus TCP 服务端，并在保存配置后于下次启动时自动开启">
-                    <TextBlock
-                        HorizontalAlignment="Center"
-                        VerticalAlignment="Center"
-                        FontFamily="{DynamicResource 全局_文字_中文字体}"
-                        FontSize="13"
-                        FontWeight="SemiBold"
-                        Foreground="{DynamicResource 全局_按钮_白颜色}">
-                        <TextBlock.Style>
-                            <Style TargetType="TextBlock">
-                                <Setter Property="Text" Value="开启服务端" />
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding ModbusTcpConfiguration.Enabled}" Value="True">
-                                        <Setter Property="Text" Value="关闭服务端" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
-                </CheckBox>
-
-                <StackPanel Grid.Column="1" Margin="12,0,0,0" Orientation="Horizontal">
-                    <Button
-                        Command="{Binding AddModbusUInt16PointCommand}"
-                        Content="新增 UInt16"
-                        Style="{StaticResource ModbusSecondaryButtonStyle}" />
-                    <Button
-                        Command="{Binding AddModbusUInt32PointCommand}"
-                        Content="新增 UInt32"
-                        Style="{StaticResource ModbusSecondaryButtonStyle}" />
-                    <Button
-                        Command="{Binding DeleteModbusPointCommand}"
-                        Content="删除/禁用选中"
-                        Style="{StaticResource ModbusSecondaryButtonStyle}" />
-                    <Button
-                        Command="{Binding RefreshModbusLayoutCommand}"
-                        Content="重新排位"
-                        Style="{StaticResource ModbusSecondaryButtonStyle}" />
+                <!--  点位维护与服务操作。  -->
+                <StackPanel Grid.Column="0" Orientation="Horizontal">
+                    <CheckBox
+                        Width="100"
+                        Height="36"
+                        Background="{DynamicResource 全局_按钮_蓝颜色}"
+                        Command="{Binding ToggleModbusServerCommand}"
+                        IsChecked="{Binding ModbusTcpConfiguration.Enabled, Mode=OneWay}"
+                        Style="{DynamicResource CheckBoxStyle1}"
+                        ToolTip="开启后立即启动 Modbus TCP 服务端，并在保存配置后于下次启动时自动开启">
+                        <TextBlock
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            FontFamily="{DynamicResource 全局_文字_中文字体}"
+                            FontSize="13"
+                            FontWeight="SemiBold"
+                            Foreground="{DynamicResource 全局_按钮_白颜色}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Text" Value="开启服务端" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding ModbusTcpConfiguration.Enabled}" Value="True">
+                                            <Setter Property="Text" Value="关闭服务端" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </CheckBox>
+                    <StackPanel Margin="12,0,0,0" Orientation="Horizontal">
+                        <Button
+                            Command="{Binding AddModbusUInt16PointCommand}"
+                            Content="新增 UInt16"
+                            Style="{StaticResource ModbusSecondaryButtonStyle}" />
+                        <Button
+                            Command="{Binding AddModbusUInt32PointCommand}"
+                            Content="新增 UInt32"
+                            Style="{StaticResource ModbusSecondaryButtonStyle}" />
+                        <Button
+                            Command="{Binding DeleteModbusPointCommand}"
+                            Content="删除/禁用选中"
+                            Style="{StaticResource ModbusSecondaryButtonStyle}" />
+                        <Button
+                            Command="{Binding RefreshModbusLayoutCommand}"
+                            Content="重新排位"
+                            Style="{StaticResource ModbusSecondaryButtonStyle}" />
+                    </StackPanel>
                 </StackPanel>
 
                 <Button
-                    Grid.Column="3"
+                    Grid.Column="2"
                     Width="150"
+                    Height="34"
+                    Margin="0,0,8,0"
                     Command="{Binding SaveAndRestartModbusServerCommand}"
                     Content="保存并重启服务端"
-                    Style="{StaticResource ModbusPrimaryButtonStyle}" />
+                    Cursor="Hand"
+                    Style="{StaticResource SettingsPopupSaveButtonStyle}" />
             </Grid>
         </Border>
     </Grid>
+
 </UserControl>

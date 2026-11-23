@@ -1,0 +1,62 @@
+<UserControl
+    x:Class="Robot_Info_Mes.View.Slider_Field_Row"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ViewModel="clr-namespace:Robot_Info_Mes.ViewModel"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    HorizontalContentAlignment="Stretch"
+    VerticalContentAlignment="Stretch"
+    d:DataContext="{d:DesignInstance Type=ViewModel:SliderSettingField,
+                                     IsDesignTimeCreatable=False}"
+    mc:Ignorable="d">
+
+    <!--  参数弹层的“标签 + Slider + 数值 TextBox + 单位”表单行；直接绑定 SliderSettingField。  -->
+    <Grid Height="35" Margin="0,8,0,8">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="{Binding LabelColumnWidth}" />
+            <ColumnDefinition />
+            <ColumnDefinition Width="auto" />
+            <ColumnDefinition Width="30" />
+        </Grid.ColumnDefinitions>
+        <TextBlock
+            Grid.Column="0"
+            HorizontalAlignment="Left"
+            VerticalAlignment="Center"
+            FontFamily="{DynamicResource 全局_文字_中文字体}"
+            FontSize="16"
+            Foreground="{DynamicResource 全局_按钮_黑颜色}"
+            Text="{Binding Label}" />
+        <Slider
+            Grid.Column="1"
+            Margin="5"
+            VerticalAlignment="Center"
+            IsSnapToTickEnabled="True"
+            Maximum="{Binding Maximum}"
+            Minimum="{Binding Minimum}"
+            SmallChange="{Binding Step}"
+            Style="{DynamicResource Vision_SliderStyle}"
+            TickFrequency="{Binding Step}"
+            Value="{Binding Value, Mode=TwoWay}" />
+        <TextBox
+            Grid.Column="2"
+            Width="200"
+            HorizontalContentAlignment="Center"
+            VerticalContentAlignment="Center"
+            Background="Transparent"
+            BorderBrush="{DynamicResource 全局_按钮_黑颜色}"
+            BorderThickness="2"
+            FontFamily="{DynamicResource 全局_文字_数字字体}"
+            FontSize="18"
+            Style="{DynamicResource Vision_TextBoxStyle}"
+            Text="{Binding ValueText, Mode=TwoWay}" />
+        <TextBlock
+            Grid.Column="3"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            FontFamily="{DynamicResource 全局_文字_中文字体}"
+            FontSize="16"
+            Foreground="{DynamicResource 全局_按钮_黑颜色}"
+            Text="{Binding Unit}" />
+    </Grid>
+</UserControl>

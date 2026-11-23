@@ -7,8 +7,10 @@ using System.Xml.Linq;
 
 namespace Robot_Info_Mes.MotionClient;
 
+/// <summary>向本机 MES 发送 KUKA/ABB 六轴测试报文的命令行客户端入口。</summary>
 internal static class Program
 {
+    /// <summary>解析命令行或本地 MES 配置并启动 KUKA/ABB 六轴测试报文发送。</summary>
     static async Task<int> Main(string[] args)
     {
         if (args is ["--help"] or ["-h"])
@@ -62,6 +64,7 @@ internal static class Program
         }
     }
 
+    /// <summary>从 ProgramData 中的 MES 配置文件读取监听端口及当前启用的机器人协议。</summary>
     static (int Port, string Protocol) GetLocalMesSettings()
     {
         var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
@@ -150,6 +153,7 @@ public static class AbbMesFrameCodec
         return (status == 1, pollingSeconds);
     }
 
+    /// <summary>按 UInt16 小端长度前缀编码写入单个 ASCII 字段。</summary>
     private static void WriteAsciiField(Stream target, string value)
     {
         byte[] bytes = Encoding.ASCII.GetBytes(value);
@@ -173,120 +177,104 @@ public static class MesJointSender
             : [45 * wave, -60 + 15 * wave, 55 + 15 * wave, 30 * wave, 25 * wave, 60 * wave];
     }
 
-    public static async Task<int> RunAsync(
+    /// <summary>用 KUKA XML 报文持续上报六轴，测试 MES 接收链路与三维跟随。</summary>
+    public static Task<int> RunAsync(
         string host, int port, TimeSpan duration, Action<string> report, CancellationToken cancellation)
+        => RunCoreAsync(host, port, duration, report, cancellation, isAbb: false,
+            protocolLabel: "KUKA XML", ackLabel: "MES 已确认", endLabel: "测试结束", SendKukaAsync);
+
+    /// <summary>用 ABB 二进制报文持续上报六轴，测试 MES ABB 接收链路与三维跟随。</summary>
+    public static Task<int> RunAbbAsync(
+        string host, int port, TimeSpan duration, Action<string> report, CancellationToken cancellation)
+        => RunCoreAsync(host, port, duration, report, cancellation, isAbb: true,
+            protocolLabel: "ABB 二进制", ackLabel: "MES 已确认 ABB", endLabel: "ABB 测试结束", SendAbbAsync);
+
+    /// <summary>建连后按 100 ms 节拍连续上报，直到走完测试时长；协议差异只由 exchange 决定。</summary>
+    private static async Task<int> RunCoreAsync(
+        string host, int port, TimeSpan duration, Action<string> report, CancellationToken cancellation,
+        bool isAbb, string protocolLabel, string ackLabel, string endLabel,
+        Func<NetworkStream, double[], CancellationToken, Task> exchange)
     {
         using var client = new TcpClient { NoDelay = true };
-        using (var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellation))
+        using (var connectDeadline = CancellationTokenSource.CreateLinkedTokenSource(cancellation))
         {
-            deadline.CancelAfter(TimeSpan.FromSeconds(3));
-            await client.ConnectAsync(host, port, deadline.Token);
+            connectDeadline.CancelAfter(TimeSpan.FromSeconds(3));
+            await client.ConnectAsync(host, port, connectDeadline.Token);
         }
+
         using var stream = client.GetStream();
-        report($"已连接 {host}:{port}（KUKA XML）。请打开 MES 的「三维仿真」页。");
-        const string endTag = "</Robot_Send>";
-        var replyBuffer = new byte[8192];
+        report($"已连接 {host}:{port}（{protocolLabel}）。请打开 MES 的「三维仿真」页。");
         var watch = Stopwatch.StartNew();
         var confirmed = 0;
         var lastSecond = -1;
         while (watch.Elapsed < duration)
         {
-            var joints = ComputeDemoJoints(watch.Elapsed.TotalSeconds, isAbb: false);
-            var j1 = joints[0];
-            var j2 = joints[1];
-            var j3 = joints[2];
-            var j4 = joints[3];
-            var j5 = joints[4];
-            var j6 = joints[5];
-            var packet = FormattableString.Invariant($"""
-                <Robot_Receive Robot_Type="KUKA" Vision_Model="Mes_Info_Data">
-                    <Mes_Programs_Name>MES_MOTION_TEST</Mes_Programs_Name>
-                    <Mes_Robot_Mode>Unknown</Mes_Robot_Mode>
-                    <Robot_Axis J1="{j1:F2}" J2="{j2:F2}" J3="{j3:F2}" J4="{j4:F2}" J5="{j5:F2}" J6="{j6:F2}" />
-                </Robot_Receive>
-                """);
-
-            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
-            deadline.CancelAfter(TimeSpan.FromSeconds(3));
-            await stream.WriteAsync(Encoding.UTF8.GetBytes(packet), deadline.Token);
-            var received = 0;
-            while (true)
-            {
-                var count = await stream.ReadAsync(replyBuffer.AsMemory(received), deadline.Token);
-                if (count == 0) throw new IOException("MES 在返回确认前关闭了连接。");
-                received += count;
-                var reply = Encoding.UTF8.GetString(replyBuffer, 0, received);
-                var end = reply.IndexOf(endTag, StringComparison.Ordinal);
-                if (end >= 0)
-                {
-                    var ack = XElement.Parse(reply[..(end + endTag.Length)].TrimStart('\uFEFF'));
-                    if (ack.Name.LocalName != "Robot_Send" || (bool?)ack.Attribute("IsStatus") != true)
-                        throw new IOException("MES 没有确认该角度报文。");
-                    break;
-                }
-                if (received == replyBuffer.Length) throw new IOException("MES 没有返回有效的 Robot_Send。");
-            }
+            var joints = ComputeDemoJoints(watch.Elapsed.TotalSeconds, isAbb);
+            await exchange(stream, joints, cancellation);
 
             confirmed++;
             var second = (int)watch.Elapsed.TotalSeconds;
             if (second != lastSecond)
             {
                 lastSecond = second;
-                report(FormattableString.Invariant($"MES 已确认 {confirmed} 帧 | J1={j1:F1} J2={j2:F1} J3={j3:F1} J4={j4:F1} J5={j5:F1} J6={j6:F1}"));
+                report(FormattableString.Invariant(
+                    $"{ackLabel} {confirmed} 帧 | J1={joints[0]:F1} J2={joints[1]:F1} J3={joints[2]:F1} J4={joints[3]:F1} J5={joints[4]:F1} J6={joints[5]:F1}"));
             }
             await Task.Delay(100, cancellation);
         }
-        report($"测试结束，MES 共确认 {confirmed} 帧。");
+        report($"{endLabel}，MES 共确认 {confirmed} 帧。");
         return confirmed;
     }
 
-    /// <summary>用 ABB 二进制报文持续上报六轴，测试 MES ABB 接收链路与三维跟随。</summary>
-    public static async Task<int> RunAbbAsync(
-        string host, int port, TimeSpan duration, Action<string> report, CancellationToken cancellation)
+    /// <summary>发送一帧 KUKA XML，并等到 MES 回 Robot_Send 确认。</summary>
+    private static async Task SendKukaAsync(NetworkStream stream, double[] joints, CancellationToken cancellation)
     {
-        using var client = new TcpClient { NoDelay = true };
-        using (var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellation))
-        {
-            deadline.CancelAfter(TimeSpan.FromSeconds(3));
-            await client.ConnectAsync(host, port, deadline.Token);
-        }
-        using var stream = client.GetStream();
-        report($"已连接 {host}:{port}（ABB 二进制）。请打开 MES 的「三维仿真」页。");
-        var watch = Stopwatch.StartNew();
-        var confirmed = 0;
-        var lastSecond = -1;
-        while (watch.Elapsed < duration)
-        {
-            var joints = ComputeDemoJoints(watch.Elapsed.TotalSeconds, isAbb: true);
-            var j1 = (float)joints[0];
-            var j2 = (float)joints[1];
-            var j3 = (float)joints[2];
-            var j4 = (float)joints[3];
-            var j5 = (float)joints[4];
-            var j6 = (float)joints[5];
-            byte[] packet = AbbMesFrameCodec.BuildMesInfoFrame(
-                mode: "Unknown",
-                programName: "T_ROB1",
-                processName: "R_Side_7",
-                weldState: false,
-                joints: [j1, j2, j3, j4, j5, j6]);
+        var packet = FormattableString.Invariant($"""
+            <Robot_Receive Robot_Type="KUKA" Vision_Model="Mes_Info_Data">
+                <Mes_Programs_Name>MES_MOTION_TEST</Mes_Programs_Name>
+                <Mes_Robot_Mode>Unknown</Mes_Robot_Mode>
+                <Robot_Axis J1="{joints[0]:F2}" J2="{joints[1]:F2}" J3="{joints[2]:F2}" J4="{joints[3]:F2}" J5="{joints[4]:F2}" J6="{joints[5]:F2}" />
+            </Robot_Receive>
+            """);
+        const string endTag = "</Robot_Send>";
+        var replyBuffer = new byte[8192];
 
-            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
-            deadline.CancelAfter(TimeSpan.FromSeconds(3));
-            await stream.WriteAsync(packet, deadline.Token);
-            var (isStatus, _) = await AbbMesFrameCodec.ReadAckAsync(stream, deadline.Token);
-            if (!isStatus) throw new IOException("MES 没有确认该 ABB 角度报文。");
-
-            confirmed++;
-            var second = (int)watch.Elapsed.TotalSeconds;
-            if (second != lastSecond)
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+        deadline.CancelAfter(TimeSpan.FromSeconds(3));
+        await stream.WriteAsync(Encoding.UTF8.GetBytes(packet), deadline.Token);
+        var received = 0;
+        while (true)
+        {
+            var count = await stream.ReadAsync(replyBuffer.AsMemory(received), deadline.Token);
+            if (count == 0) throw new IOException("MES 在返回确认前关闭了连接。");
+            received += count;
+            var reply = Encoding.UTF8.GetString(replyBuffer, 0, received);
+            var end = reply.IndexOf(endTag, StringComparison.Ordinal);
+            if (end >= 0)
             {
-                lastSecond = second;
-                report(FormattableString.Invariant($"MES 已确认 ABB {confirmed} 帧 | J1={j1:F1} J2={j2:F1} J3={j3:F1} J4={j4:F1} J5={j5:F1} J6={j6:F1}"));
+                var ack = XElement.Parse(reply[..(end + endTag.Length)].TrimStart('\uFEFF'));
+                if (ack.Name.LocalName != "Robot_Send" || (bool?)ack.Attribute("IsStatus") != true)
+                    throw new IOException("MES 没有确认该角度报文。");
+                return;
             }
-            await Task.Delay(100, cancellation);
+            if (received == replyBuffer.Length) throw new IOException("MES 没有返回有效的 Robot_Send。");
         }
-        report($"ABB 测试结束，MES 共确认 {confirmed} 帧。");
-        return confirmed;
+    }
+
+    /// <summary>发送一帧 ABB 二进制报文，并读取 8 字节回执。</summary>
+    private static async Task SendAbbAsync(NetworkStream stream, double[] joints, CancellationToken cancellation)
+    {
+        byte[] packet = AbbMesFrameCodec.BuildMesInfoFrame(
+            mode: "Unknown",
+            programName: "T_ROB1",
+            processName: "R_Side_7",
+            weldState: false,
+            joints: [(float)joints[0], (float)joints[1], (float)joints[2], (float)joints[3], (float)joints[4], (float)joints[5]]);
+
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+        deadline.CancelAfter(TimeSpan.FromSeconds(3));
+        await stream.WriteAsync(packet, deadline.Token);
+        var (isStatus, _) = await AbbMesFrameCodec.ReadAckAsync(stream, deadline.Token);
+        if (!isStatus) throw new IOException("MES 没有确认该 ABB 角度报文。");
     }
 }

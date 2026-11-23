@@ -52,6 +52,7 @@ internal sealed class RobotSceneContent : IDisposable
     double _appliedAxisScale = double.NaN;
     bool _disposed;
 
+    /// <summary>创建并展示机器人七个连杆、三组参考坐标轴与焊接光对象。</summary>
     RobotSceneContent(AIS_InteractiveContext context, IReadOnlyList<CadModelPart> parts, RobotConfiguration configuration)
     {
         _context = context;
@@ -148,32 +149,33 @@ internal sealed class RobotSceneContent : IDisposable
         return new RobotSceneContent(context, parts, configuration);
     }
 
-    internal bool HasTool => _toolPart is not null;
-
-    internal bool HasWork => _workPart is not null;
-
+    /// <summary>更新关节状态集合并按变化连杆执行增量矩阵变换。</summary>
     internal void SetJoints(IReadOnlyList<JointViewModel> joints)
     {
         _joints = joints;
         ApplyJointTransforms();
     }
 
-    internal void ReplaceTool(CadModelPart part)
-    {
-        if (_toolDisplay is not null) _context.Remove(_toolDisplay, false);
-        _toolPart = part;
-        _toolDisplay = CreatePartDisplay(part);
-        _context.Display(_toolDisplay, 1, -1, false);
-        _toolDisplay.SetLocalTransformation(_flangeWorld);
-    }
+    /// <summary>替换末端工具模型并同步到当前法兰世界位姿。</summary>
+    internal void ReplaceTool(CadModelPart part) =>
+        ReplaceAttachment(ref _toolPart, ref _toolDisplay, part, _flangeWorld);
 
-    internal void ReplaceWork(CadModelPart part)
+    /// <summary>替换工装模型并同步到当前工装基坐标位姿。</summary>
+    internal void ReplaceWork(CadModelPart part) =>
+        ReplaceAttachment(ref _workPart, ref _workDisplay, part, _workPose);
+
+    /// <summary>Tool 与 Work 共用的场景部件替换辅助方法，先注销旧图元再挂接新部件。</summary>
+    void ReplaceAttachment(
+        ref CadModelPart? partSlot,
+        ref AIS_ColoredShape? displaySlot,
+        CadModelPart part,
+        Trsf initialTransform)
     {
-        if (_workDisplay is not null) _context.Remove(_workDisplay, false);
-        _workPart = part;
-        _workDisplay = CreatePartDisplay(part);
-        _context.Display(_workDisplay, 1, -1, false);
-        _workDisplay.SetLocalTransformation(_workPose);
+        if (displaySlot is not null) _context.Remove(displaySlot, false);
+        partSlot = part;
+        displaySlot = CreatePartDisplay(part);
+        _context.Display(displaySlot, 1, -1, false);
+        displaySlot.SetLocalTransformation(initialTransform);
     }
 
     /// <summary>换机器人时把 Tool/Work 及其位姿移交到新场景，旧场景只负责移除自己的显示对象。</summary>
@@ -196,6 +198,7 @@ internal sealed class RobotSceneContent : IDisposable
         target.CreateAttachments();
     }
 
+    /// <summary>接收继承来的 Tool 与 Work 部件时创建对应的三维显示对象并刷新全部变换。</summary>
     void CreateAttachments()
     {
         if (_toolPart is not null && _toolDisplay is null)
@@ -211,18 +214,21 @@ internal sealed class RobotSceneContent : IDisposable
         ApplyTransforms();
     }
 
+    /// <summary>设置工具中心点（TCP）相对法兰的局部偏移并更新坐标变换。</summary>
     internal void SetToolTcp(PoseConfiguration pose)
     {
         _tcpPose = PoseTransform(pose);
         ApplyTransforms();
     }
 
+    /// <summary>设置工装相对机器人基座系的整体位姿并更新坐标变换。</summary>
     internal void SetWorkPose(PoseConfiguration pose)
     {
         _workPose = PoseTransform(pose);
         ApplyTransforms();
     }
 
+    /// <summary>分别控制基座、法兰与 TCP 三组参考坐标轴的显示状态。</summary>
     internal void SetCoordinateVisibility(bool baseAxes, bool flangeAxes, bool tcpAxes)
     {
         SetVisible(_baseAxes, ref _baseAxesVisible, baseAxes);
@@ -230,11 +236,13 @@ internal sealed class RobotSceneContent : IDisposable
         SetVisible(_tcpAxes, ref _tcpAxesVisible, tcpAxes);
     }
 
+    /// <summary>控制末端焊接光束三维对象的显隐状态。</summary>
     internal void SetWeldBeamVisible(bool visible)
     {
         SetVisible(_weldSpot, ref _weldVisible, visible);
     }
 
+    /// <summary>按当前视口像素比例更新坐标轴矢量的屏幕尺寸。</summary>
     internal void UpdateCoordinateScale(double unitsPerPixel)
     {
         if (!double.IsFinite(unitsPerPixel) || unitsPerPixel <= 0) return;
@@ -264,10 +272,7 @@ internal sealed class RobotSceneContent : IDisposable
             _partDisplays[i]?.SetLocalTransformation(_partWorlds[i]);
 
         _baseAxes.SetLocalTransformation(Trsf.Identity);
-        _flangeAxes.SetLocalTransformation(_flangeWorld);
-        _tcpAxes.SetLocalTransformation(_tcpWorld);
-        _weldSpot.SetLocalTransformation(_tcpWorld);
-        _toolDisplay?.SetLocalTransformation(_flangeWorld);
+        ApplyEndEffectorTransforms();
         _workDisplay?.SetLocalTransformation(_workPose);
         ApplyAxisScale();
         RecordAppliedJointAngles();
@@ -298,13 +303,20 @@ internal sealed class RobotSceneContent : IDisposable
         for (var i = firstChanged; i < JointCount; i++)
             _partDisplays[i + 1]?.SetLocalTransformation(_partWorlds[i + 1]);
 
+        ApplyEndEffectorTransforms();
+        RecordAppliedJointAngles();
+    }
+
+    /// <summary>同步法兰坐标、TCP 坐标、焊接光与末端工具模型到最新世界矩阵。</summary>
+    void ApplyEndEffectorTransforms()
+    {
         _flangeAxes.SetLocalTransformation(_flangeWorld);
         _tcpAxes.SetLocalTransformation(_tcpWorld);
         _weldSpot.SetLocalTransformation(_tcpWorld);
         _toolDisplay?.SetLocalTransformation(_flangeWorld);
-        RecordAppliedJointAngles();
     }
 
+    /// <summary>缓存最近一次写入三维图元的六轴角度，供下次增量差分比较。</summary>
     void RecordAppliedJointAngles()
     {
         if (_joints is not { Count: >= JointCount })
@@ -318,6 +330,7 @@ internal sealed class RobotSceneContent : IDisposable
         _hasAppliedJointAngles = true;
     }
 
+    /// <summary>沿运动链累乘六轴旋转矩阵，计算全部连杆、法兰与 TCP 的世界变换。</summary>
     void UpdateWorlds()
     {
         var jointWorld = Trsf.Identity;
@@ -332,6 +345,7 @@ internal sealed class RobotSceneContent : IDisposable
         _tcpWorld = _flangeWorld.Multiplied(_tcpPose);
     }
 
+    /// <summary>按视口像素尺度更新三组坐标轴大小并刷新显示。</summary>
     void ApplyAxisScale()
     {
         var scale = _unitsPerPixel;
@@ -346,6 +360,7 @@ internal sealed class RobotSceneContent : IDisposable
         if (_tcpAxesVisible) _context.Redisplay(_tcpAxes, false);
     }
 
+    /// <summary>统一按目标显隐状态展示或隐藏三维交互对象。</summary>
     void SetVisible(AIS_InteractiveObject obj, ref bool state, bool visible)
     {
         if (state == visible) return;
@@ -354,6 +369,7 @@ internal sealed class RobotSceneContent : IDisposable
         else _context.Erase(obj, false);
     }
 
+    /// <summary>将部件局部包围盒的八个顶点变换到世界空间并并入总包围盒。</summary>
     static void AddWorldBox(Bnd_Box target, Bnd_Box source, Trsf world)
     {
         if (source.IsVoid()) return;
@@ -368,6 +384,7 @@ internal sealed class RobotSceneContent : IDisposable
         }
     }
 
+    /// <summary>为单个 CAD 部件构造着色显示对象并按面分组恢复原始配色与边界线。</summary>
     static AIS_ColoredShape CreatePartDisplay(CadModelPart part)
     {
         var faces = new TopTools_IndexedMapOfShape();
@@ -404,6 +421,7 @@ internal sealed class RobotSceneContent : IDisposable
         return display;
     }
 
+    /// <summary>构造红/绿/蓝正交 XYZ 参考坐标轴图元。</summary>
     static AIS_Trihedron CreateAxes(double size)
     {
         var trihedron = new AIS_Trihedron(new Geom_Axis2Placement(Pnt.Origin, new Dir(0, 0, 1), new Dir(1, 0, 0)));
@@ -463,6 +481,7 @@ internal sealed class RobotSceneContent : IDisposable
         return rotation;
     }
 
+    /// <summary>从交互上下文移除当前场景注册的全部连杆、附件与坐标轴图元。</summary>
     public void Dispose()
     {
         if (_disposed) return;

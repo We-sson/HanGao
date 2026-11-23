@@ -15,6 +15,7 @@ internal static class MacadViewportBootstrap
 {
     static SimulatorInteractiveContext? _context;
 
+    /// <summary>确保当前进程已初始化全局 Macad 交互上下文并注册 HUD 所需画刷。</summary>
     internal static InteractiveContext EnsureContext()
     {
         if (_context is not null) return _context;
@@ -33,6 +34,7 @@ internal static class MacadViewportBootstrap
         return context;
     }
 
+    /// <summary>释放共享 Macad 交互上下文，供应用退出清理使用。</summary>
     internal static void Shutdown()
     {
         var context = _context;
@@ -40,6 +42,7 @@ internal static class MacadViewportBootstrap
         context?.Dispose();
     }
 
+    /// <summary>为 ViewportPanel 补充 Macad 主题依赖的冻结画刷（如尚未定义）。</summary>
     static void EnsureBrushes(Application application)
     {
         var resources = application.Resources;
@@ -49,6 +52,7 @@ internal static class MacadViewportBootstrap
         SetBrush(resources, "Macad.Brushes.Accent", 0xFE, 0xCA, 0x34);
     }
 
+    /// <summary>若资源键尚未存在则写入一个只读冻结单色画刷。</summary>
     static void SetBrush(ResourceDictionary resources, string key, byte r, byte g, byte b)
     {
         if (resources.Contains(key)) return;

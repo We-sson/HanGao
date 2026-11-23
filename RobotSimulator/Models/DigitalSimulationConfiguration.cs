@@ -9,17 +9,17 @@ namespace RobotSimulator.Models
     [Serializable]
     public class DigitalSimulationConfiguration : ObservableObject
     {
-        private RobotModelKind _robotModel = RobotModelKind.KR_20_R1810_2;
-        private ToolKind _toolModel = ToolKind.Default;
-        private WorkKind _workModel = WorkKind.RSideWelding;
-        private RenderQuality _renderQuality = RenderQuality.High;
-        private bool _showBaseAxes = true;
-        private bool _showFlangeAxes = true;
-        private bool _showTcpAxes = true;
+        private RobotModelKind _robotModel = SimulationDefaults.Robot;
+        private ToolKind _toolModel = SimulationDefaults.Tool;
+        private WorkKind _workModel = SimulationDefaults.Work;
+        private RenderQuality _renderQuality = SimulationDefaults.RenderQuality;
+        private bool _showBaseAxes = SimulationDefaults.ShowBaseCoordinates;
+        private bool _showFlangeAxes = SimulationDefaults.ShowFlangeCoordinates;
+        private bool _showTcpAxes = SimulationDefaults.ShowTcpCoordinates;
         private bool _showWeldBeam = true;
-        private double _orbitSpeed = 15;
-        private double _orbitAngle = -45;
-        private double _orbitElevation = 35.264;
+        private double _orbitSpeed = SimulationDefaults.OrbitSpeedDegreesPerSecond;
+        private double _orbitAngle = SimulationDefaults.OrbitStartAngleDegrees;
+        private double _orbitElevation = SimulationDefaults.OrbitElevationDegrees;
         private double _jointResponseFrequency = JointMotion.DefaultResponseFrequencyHz;
         private double _jointMaxSpeed = JointMotion.DefaultMaxSpeedDegreesPerSecond;
         private double _jointMaxAcceleration = JointMotion.DefaultMaxAccelerationDegreesPerSecondSquared;
@@ -73,5 +73,25 @@ namespace RobotSimulator.Models
 
         /// <summary>三维关节位置刷新频率，单位 Hz；降低可减轻现场低配电脑的 UI 压力。</summary>
         public double Joint_Apply_Rate { get => _jointApplyRate; set => SetProperty(ref _jointApplyRate, value); }
+
+        /// <summary>映射为三维视口消费的不可变参数快照。</summary>
+        public RobotViewerOptions ToViewerOptions(bool weldActive = true) => new()
+        {
+            Robot = Robot_Model,
+            Tool = Tool_Model,
+            Work = Work_Model,
+            RenderQuality = Render_Quality,
+            ShowBaseCoordinates = Show_Base_Axes,
+            ShowFlangeCoordinates = Show_Flange_Axes,
+            ShowTcpCoordinates = Show_Tcp_Axes,
+            ShowWeldBeam = Show_Weld_Beam && weldActive,
+            OrbitSpeedDegreesPerSecond = Orbit_Speed,
+            OrbitStartAngleDegrees = Orbit_Angle,
+            OrbitElevationDegrees = Orbit_Elevation,
+            JointResponseFrequencyHz = Joint_Response_Frequency,
+            JointMaxSpeedDegreesPerSecond = Joint_Max_Speed,
+            JointMaxAccelerationDegreesPerSecondSquared = Joint_Max_Acceleration,
+            JointApplyRateHz = Joint_Apply_Rate,
+        };
     }
 }

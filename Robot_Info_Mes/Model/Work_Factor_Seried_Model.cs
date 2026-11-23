@@ -14,6 +14,7 @@ using Roboto_Socket_Library.Model;
 using SkiaSharp;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.Windows.Input;
 using System.Windows.Threading;
 using System.Xml.Serialization;
@@ -41,241 +42,103 @@ namespace Robot_Info_Mes.Model
             // Mes_Data_View_Selected_Index、参考线集合和 XAML 的六个 RadioButton 都依赖这组索引。
             Mes_Data_View_List_Series = new ObservableCollection<ISeries>
             {
-             // 时间稼动率：百分比轴，默认作为首屏可见指标。
-             new LineSeries<double?>
-            {
-             IsVisible = true  ,
-            LineSmoothness = 1,
-            Name = "时间稼动率",
-            DataPadding = new LvcPoint(2, 2),
-            Values =Work_Availability_Factor_List,
-            Stroke = new SolidColorPaint(Line_蓝_主颜色,2),
-            GeometrySize = 10,
-            GeometryStroke = new SolidColorPaint(Line_蓝_主颜色, 2),
-            Fill = null,
-
-            DataLabelsSize = 14,
-            DataLabelsPaint=new SolidColorPaint(Line_蓝_主颜色),
-            DataLabelsPosition= DataLabelsPosition.Top,
-            DataLabelsFormatter=(_P)=>$"{_P.Coordinate.PrimaryValue}%",
-
-            ScalesYAt = 0 // it will be scaled at the Axis[0] instance 
-            },
-           // 性能稼动率：百分比轴。
-           new LineSeries<double?>
-           {
-                IsVisible = false,
-            LineSmoothness = 1,
-            Name = "性能稼动率",
-            DataPadding = new LvcPoint(2, 2),
-            Values =Work_Performance_Factor_List,
-            Stroke = new SolidColorPaint(Line_绿色_配颜色,2),
-            GeometrySize = 10,
-            GeometryStroke = new SolidColorPaint(Line_绿色_配颜色,2),
-            DataLabelsSize = 14,
-            DataLabelsPaint=new SolidColorPaint(Line_绿色_配颜色),
-            DataLabelsPosition= DataLabelsPosition.Top,
-            DataLabelsFormatter=(_P)=>$"{_P.Coordinate.PrimaryValue}%",
-            Fill = null,
-            ScalesYAt = 0 // it will be scaled at the Axis[0] instance 
-           },
-           // 每日生产数量：使用独立的件数轴。
-           new LineSeries<double?>
-           {
-             IsVisible = false,
-           LineSmoothness = 1,
-            Name = "生产数量",
-            DataPadding = new LvcPoint(2, 2),
-
-            Values =Robot_Work_ABCD_Number_List,
-            Stroke = new SolidColorPaint(Line_棕红_配颜色, 2),
-            GeometrySize = 10,
-            GeometryStroke = new SolidColorPaint(Line_棕红_配颜色, 2),
-            DataLabelsSize = 13,
-            DataLabelsPaint=new SolidColorPaint(Line_棕红_配颜色),
-            DataLabelsPosition= DataLabelsPosition.Top,
-            DataLabelsFormatter=(_P)=>$"{_P.Coordinate.PrimaryValue}Psc",
-            Fill = null,
-            ScalesYAt = 1 // it will be scaled at the Axis[0] instance 
-           },
-        // 每日平均节拍：使用秒轴。
-        new LineSeries<double?>
-        {
-                IsVisible = false,
-          LineSmoothness = 1,
-            Name = "平均节拍",
-            DataPadding = new LvcPoint(2, 2),
-
-            Values =Robot_Work_ABCD_Cycle_Mean_List,
-            Stroke = new SolidColorPaint(Line_浅绿_配颜色, 2),
-            GeometrySize = 10,
-            GeometryStroke = new SolidColorPaint(Line_浅绿_配颜色, 2),
-           DataLabelsSize = 14,
-            DataLabelsPaint=new SolidColorPaint(Line_浅绿_配颜色),
-            DataLabelsPosition= DataLabelsPosition.Top,
-            DataLabelsFormatter=(_P)=>$"{_P.Coordinate.PrimaryValue:F0}秒",
-            Fill = null,
-            ScalesYAt = 2 // it will be scaled at the Axis[0] instance 
-        },
-
-        // 每日实际作业时长：使用小时轴。
-        new LineSeries<double?>
-        {
-                IsVisible = false,
-            Name = "作业时间",
-            DataPadding = new LvcPoint(2,2),
-
-            Values = Robot_Work_Time_List,
-            Stroke = new SolidColorPaint(Line_黑色_配颜色, 2),
-            GeometrySize = 10,
-            GeometryStroke = new SolidColorPaint(Line_黑色_配颜色, 2),
-            DataLabelsSize = 14,
-            DataLabelsPaint=new SolidColorPaint(Line_黑色_配颜色),
-            DataLabelsPosition= DataLabelsPosition.Top,
-            DataLabelsFormatter=(_P)=>$"{_P.Coordinate.PrimaryValue:F1}时",
-            Fill = null,
-            ScalesYAt = 3 // it will be scaled at the YAxes[1] instance 
-        },
-
+                // 时间稼动率：百分比轴，默认作为首屏可见指标。
+                CreateLineSeries("时间稼动率", Work_Availability_Factor_List, Line_蓝_主颜色, 0, string.Empty, "%", 14, smoothness: 1, visible: true),
+                // 性能稼动率：百分比轴。
+                CreateLineSeries("性能稼动率", Work_Performance_Factor_List, Line_绿色_配颜色, 0, string.Empty, "%", 14, smoothness: 1),
+                // 每日生产数量：使用独立的件数轴。
+                CreateLineSeries("生产数量", Robot_Work_ABCD_Number_List, Line_棕红_配颜色, 1, string.Empty, "Psc", 13, smoothness: 1),
+                // 每日平均节拍：使用秒轴。
+                CreateLineSeries("平均节拍", Robot_Work_ABCD_Cycle_Mean_List, Line_浅绿_配颜色, 2, "F0", "秒", 14, smoothness: 1),
+                // 每日实际作业时长：使用小时轴。
+                CreateLineSeries("作业时间", Robot_Work_Time_List, Line_黑色_配颜色, 3, "F1", "时", 14),
                 // 按产品序号记录的节拍外时间，因此切换到第二条 X 轴。
-                new LineSeries <double?>
-        {
-             IsVisible = false,
-            Name = "节拍外时间",
-            DataPadding = new LvcPoint(2, 2),
-            GeometrySize = 8,
-            GeometryStroke = new SolidColorPaint(Line_深蓝_配颜色, 2),
-            Values = Robot_Robot_Time_Outside_List,
-            Stroke = new SolidColorPaint(Line_深蓝_配颜色, 2),
-             Fill = null,
-             DataLabelsSize = 12,
-            DataLabelsPaint=new SolidColorPaint(Line_深蓝_配颜色),
-            DataLabelsPosition= DataLabelsPosition.Top,
-            DataLabelsFormatter=(_P)=>$"{_P.Coordinate.PrimaryValue:F0}",
-            ScalesXAt=1,
-           ScalesYAt = 4
-
-        },
-
+                CreateLineSeries("节拍外时间", Robot_Robot_Time_Outside_List, Line_深蓝_配颜色, 4, "F0", string.Empty, 12, geometrySize: 8, scalesXAt: 1),
             };
 
             // 每条曲线都有同索引的水平参考线，切换指标时二者同步显示。
             Mes_Data_View_List_Sections = new ObservableCollection<RectangularSection>
             {
-               // 时间稼动率目标线。
-               new RectangularSection
-                  {
-                       IsVisible = true ,
-            Label="合格线",
-            LabelSize = 15,
-            LabelPaint=new SolidColorPaint(Line_红色色_配颜色),
-            ZIndex = 0,
-            Yi = Work_Availability_Factor_Max,
-            Yj = Work_Availability_Factor_Max,
-            Stroke = new SolidColorPaint
-            {
-
-                Color = Line_红色色_配颜色,
-                StrokeThickness = 2,
-                PathEffect = new DashEffect(new float[] {10, 20 })
-            }  , ScalesXAt = 0, ScalesYAt= 0,
-            },
-            // 性能稼动率目标线。
-            new RectangularSection
-                  {
-                    IsVisible = false,
-            Label="合格线",
-            LabelSize = 15,
-            LabelPaint=new SolidColorPaint(Line_红色色_配颜色),
-            ZIndex = 0,
-            Yi = Work_Performance_Factor_Max,
-            Yj = Work_Performance_Factor_Max,
-            Stroke = new SolidColorPaint
-            {
-                Color = Line_红色色_配颜色,
-                StrokeThickness = 2,
-                PathEffect = new DashEffect(new float[] {10, 20 })
-            }  , ScalesXAt = 0, ScalesYAt= 0,
-            },
-            // 每日产量目标线。
-            new RectangularSection
-                  {
-                    IsVisible = false,
-            Label="合格线",
-            LabelSize = 15,
-            LabelPaint=new SolidColorPaint(Line_红色色_配颜色),
-            ZIndex = 0,
-            Yi = Robot_Work_ABCD_Number_Max,
-            Yj = Robot_Work_ABCD_Number_Max,
-            Stroke = new SolidColorPaint
-            {
-                Color = Line_红色色_配颜色,
-                StrokeThickness = 2,
-                PathEffect = new DashEffect(new float[] {10, 20 })
-            }  , ScalesXAt = 0, ScalesYAt= 1,
-            },
-             // 标准节拍线。
-             new RectangularSection
-                  {
-                     IsVisible = false,
-            Label="合格线",
-            LabelSize = 15,
-            LabelPaint=new SolidColorPaint(Line_红色色_配颜色),
-            ZIndex = 0,
-            Yi = Work_Standard_Time_Max,
-            Yj = Work_Standard_Time_Max,
-            Stroke = new SolidColorPaint
-            {
-                Color = Line_红色色_配颜色,
-                StrokeThickness = 2,
-                PathEffect = new DashEffect(new float[] {10, 20 })
-            }  , ScalesXAt = 0, ScalesYAt= 2,
-            },
-             // 每日计划作业时长线。
-             new RectangularSection
-                  {
-                     IsVisible = false,
-            Label="合格线",
-            LabelSize = 15,
-            LabelPaint=new SolidColorPaint(Line_红色色_配颜色),
-            ZIndex = 0,
-            Yi = Robot_Work_Time_Max,
-            Yj = Robot_Work_Time_Max,
-            Stroke = new SolidColorPaint
-            {
-                Color = Line_红色色_配颜色,
-                StrokeThickness = 2,
-                PathEffect = new DashEffect(new float[] {10, 20 })
-            }  , ScalesXAt = 0, ScalesYAt= 3,
-            },
-                          // 节拍外时间不使用固定目标，显示当前样本平均线。
-                          new RectangularSection
-                  {
-                     IsVisible = false,
-            Label="平均线",
-            LabelSize = 15,
-            LabelPaint=new SolidColorPaint(Line_红色色_配颜色),
-            ZIndex = 0,
-            Yi = 0,
-            Yj = 0,
-            Stroke = new SolidColorPaint
-            {
-                Color = Line_红色色_配颜色,
-                StrokeThickness = 2,
-                PathEffect = new DashEffect(new float[] {10, 20 })
-            }  , ScalesXAt = 1, ScalesYAt= 4,
-            },
+                // 时间稼动率目标线。
+                CreateTargetSection("合格线", Work_Availability_Factor_Max, 0, visible: true),
+                // 性能稼动率目标线。
+                CreateTargetSection("合格线", Work_Performance_Factor_Max, 1),
+                // 每日产量目标线。
+                CreateTargetSection("合格线", Robot_Work_ABCD_Number_Max, 2),
+                // 标准节拍线。
+                CreateTargetSection("合格线", Work_Standard_Time_Max, 3),
+                // 每日计划作业时长线。
+                CreateTargetSection("合格线", Robot_Work_Time_Max, 4),
+                // 节拍外时间不使用固定目标，显示当前样本平均线。
+                CreateTargetSection("平均线", 0, 4, scalesXAt: 1),
             };
 
-
-
-
-
             // 构造阶段只建立图表对象，轮播需在业务数据和周期参数装载后由 Mes_Data_View_Int 启动。
-            //Mes_Data_View_Int();
-
-
         }
+
+        /// <summary>按统一的视觉规则创建一条趋势曲线，仅名称、颜色、轴和标签格式不同。</summary>
+        private static LineSeries<double?> CreateLineSeries(
+            string name,
+            IReadOnlyCollection<double?> values,
+            SKColor color,
+            int scalesYAt,
+            string valueFormat,
+            string unit,
+            int dataLabelsSize,
+            double geometrySize = 10,
+            int scalesXAt = 0,
+            bool visible = false,
+            double? smoothness = null)
+        {
+            var series = new LineSeries<double?>
+            {
+                IsVisible = visible,
+                Name = name,
+                DataPadding = new LvcPoint(2, 2),
+                Values = values,
+                Stroke = new SolidColorPaint(color, 2),
+                GeometrySize = geometrySize,
+                GeometryStroke = new SolidColorPaint(color, 2),
+                Fill = null,
+                DataLabelsSize = dataLabelsSize,
+                DataLabelsPaint = new SolidColorPaint(color),
+                DataLabelsPosition = DataLabelsPosition.Top,
+                DataLabelsFormatter = point => FormatValue(point.Coordinate.PrimaryValue, valueFormat, unit),
+                ScalesXAt = scalesXAt,
+                ScalesYAt = scalesYAt,
+            };
+            if (smoothness is { } smooth) series.LineSmoothness = smooth;
+            return series;
+        }
+
+        /// <summary>按统一的红色虚线样式创建目标线或平均线。</summary>
+        private static RectangularSection CreateTargetSection(
+            string label, double value, int scalesYAt, bool visible = false, int scalesXAt = 0)
+            => new()
+            {
+                IsVisible = visible,
+                Label = label,
+                LabelSize = 15,
+                LabelPaint = new SolidColorPaint(Line_红色色_配颜色),
+                ZIndex = 0,
+                Yi = value,
+                Yj = value,
+                Stroke = new SolidColorPaint
+                {
+                    Color = Line_红色色_配颜色,
+                    StrokeThickness = 2,
+                    PathEffect = new DashEffect(new float[] { 10, 20 })
+                },
+                ScalesXAt = scalesXAt,
+                ScalesYAt = scalesYAt,
+            };
+
+        /// <summary>标签文字统一按“数值 + 单位”格式化，空格式表示默认数值格式。</summary>
+        private static string FormatValue(double value, string format, string unit)
+            => (format.Length == 0
+                ? value.ToString(CultureInfo.CurrentCulture)
+                : value.ToString(format, CultureInfo.CurrentCulture)) + unit;
+
 
 
 
@@ -472,13 +335,9 @@ namespace Robot_Info_Mes.Model
         private static readonly SKColor Line_灰_配颜色 = new(221, 221, 221);
         private static readonly SKColor Line_深蓝_配颜色 = new(62, 71, 86);
         private static readonly SKColor Line_浅绿_配颜色 = new(38, 138, 131);
-        private static readonly SKColor Line_浅浅绿_配颜色 = new(155, 182, 179);
         private static readonly SKColor Line_绿色_配颜色 = new(48, 112, 69);
         private static readonly SKColor Line_红色色_配颜色 = new(200, 58, 58);
-        private static readonly SKColor Line_浅灰_配颜色 = new(162, 172, 189);
         private static readonly SKColor Line_棕红_配颜色 = new(144, 83, 59);
-        private static readonly SKColor Line_棕色_配颜色 = new(117, 96, 64);
-        private static readonly SKColor Line_浅棕色_配颜色 = new(171, 146, 112);
         private static readonly SKColor Line_黑色_配颜色 = new(71, 71, 71);
 
         /// <summary>
@@ -499,163 +358,79 @@ namespace Robot_Info_Mes.Model
         [XmlIgnore]
         public ObservableCollection<ICartesianAxis> YAxes { get; set; } = new ObservableCollection<ICartesianAxis>
         {
-        // 索引 0：两个稼动率共用的百分比轴。
-        new Axis
+            // 索引 0：两个稼动率共用的百分比轴。
+            CreateValueAxis("达成率", Line_蓝_主颜色, 10, point => $"{point} %", visible: true, maxLimit: 140),
+            // 索引 1：每日产量轴。
+            CreateValueAxis("生产数量", Line_棕红_配颜色, 50, point => $"{point} Psc"),
+            // 索引 2：平均节拍秒数轴。
+            CreateValueAxis("平均节拍", Line_浅绿_配颜色, 5, point => $"{point} 秒"),
+            // 索引 3：每日作业小时数轴。
+            CreateValueAxis("作业时间", Line_黑色_配颜色, 0.5, point => $"{point.ToString("F1")} 小时"),
+            // 索引 4：逐件节拍外秒数轴。
+            CreateValueAxis("节拍外时间", Line_深蓝_配颜色, 5, point => $"{point} 秒"),
+        };
+
+        /// <summary>创建统一排版的数值 Y 轴；仅名称、颜色、步长和标签文字不同。</summary>
+        private static Axis CreateValueAxis(
+            string name, SKColor color, double minStep, Func<double, string> labeler,
+            bool visible = false, double? maxLimit = null)
         {
-            IsVisible = true,
-            Name = "达成率",
-            NameTextSize = 16,
-            MaxLimit=140,
-            MinLimit =0,
-            MinStep =10,
-            SeparatorsPaint=new SolidColorPaint(Line_灰_配颜色,2),
-            ForceStepToMin = true,
-            NamePaint =new SolidColorPaint(Line_蓝_主颜色),
-            Labeler = (point)=>$"{point} %",
-            NamePadding = new LiveChartsCore.Drawing.Padding(0, 10),
-            Padding =  new LiveChartsCore.Drawing.Padding(0, 0, 20, 0),
-            TextSize = 16,
-            LabelsPaint = new SolidColorPaint(Line_蓝_主颜色),
+            var axis = new Axis
+            {
+                IsVisible = visible,
+                Name = name,
+                NameTextSize = 16,
+                MinLimit = 0,
+                MinStep = minStep,
+                ForceStepToMin = true,
+                SeparatorsPaint = new SolidColorPaint(Line_灰_配颜色, 2),
+                NamePaint = new SolidColorPaint(color),
+                Labeler = labeler,
+                LabelsPaint = new SolidColorPaint(color),
+                NamePadding = new LiveChartsCore.Drawing.Padding(0, 10),
+                Padding = new LiveChartsCore.Drawing.Padding(0, 0, 20, 0),
+                TextSize = 16,
+                Position = AxisPosition.Start,
+            };
+            if (maxLimit is { } limit) axis.MaxLimit = limit;
+            return axis;
+        }
 
-            Position =AxisPosition.Start
-
-        },
-                // 索引 1：每日产量轴。
-                new Axis
+        /// <summary>创建共享配色与字号的 X 轴。</summary>
+        private static Axis CreateXAxis(bool isVisible, Func<double, string> labeler, bool forceStepToMin, double? maxLimit = null)
         {
-            IsVisible = false,
-            Name = "生产数量",
-            NameTextSize = 16,
-                  ForceStepToMin = true,
-            MinLimit=0,
-            MinStep =50,
-            NamePaint =new SolidColorPaint(Line_棕红_配颜色),
-            Labeler = (point)=>$"{point} Psc",
-            SeparatorsPaint=new SolidColorPaint(Line_灰_配颜色,2),
-             LabelsPaint =new SolidColorPaint(Line_棕红_配颜色),
-            NamePadding = new LiveChartsCore.Drawing.Padding(0, 10),
-            Padding =  new LiveChartsCore.Drawing.Padding(0, 0, 20, 0),
-            TextSize = 16,
-
-            Position =AxisPosition.Start
-        },
-        // 索引 2：平均节拍秒数轴。
-        new Axis
-        {
-            IsVisible = false,
-            Name = "平均节拍",
-            NameTextSize = 16,
-
-            MinLimit=0,
-            MinStep =5,
-            SeparatorsPaint=new SolidColorPaint(Line_灰_配颜色, 2),
-               ForceStepToMin = true,
-            NamePaint =new SolidColorPaint(Line_浅绿_配颜色),
-            Labeler = (point)=>$"{point} 秒",
-            LabelsPaint =new SolidColorPaint(Line_浅绿_配颜色),
-            NamePadding = new LiveChartsCore.Drawing.Padding(0, 10),
-            Padding =  new LiveChartsCore.Drawing.Padding(0, 0, 20, 0),
-            TextSize = 16,
-
-            Position =AxisPosition.Start
-        },
-        // 索引 3：每日作业小时数轴。
-        new Axis
-        {
-            IsVisible = false,
-            Name = "作业时间",
-            NameTextSize = 16,
-          
-            MinLimit=0,
-            MinStep =0.5,
-            SeparatorsPaint=new SolidColorPaint(Line_灰_配颜色, 2),
-               ForceStepToMin = true,
-            NamePaint =new SolidColorPaint(Line_黑色_配颜色),
-            Labeler = (point)=>$"{point.ToString("F1")} 小时",
-            LabelsPaint =new SolidColorPaint(Line_黑色_配颜色),
-            NamePadding = new LiveChartsCore.Drawing.Padding(0, 10),
-            Padding =  new LiveChartsCore.Drawing.Padding(0, 0, 20, 0),
-            TextSize = 16,
-
-            Position = AxisPosition.Start
-
-        },
-           // 索引 4：逐件节拍外秒数轴。
-           new Axis
-        {
-            IsVisible = false,
-            Name = "节拍外时间",
-            NameTextSize = 16,
-
-            MinLimit=0,
-            MinStep =5,
-            SeparatorsPaint=new SolidColorPaint(Line_灰_配颜色,2),
-               ForceStepToMin = true,
-            NamePaint =new SolidColorPaint(Line_深蓝_配颜色),
-            Labeler = (point)=>$"{point} 秒",
-            LabelsPaint =new SolidColorPaint(Line_深蓝_配颜色),
-            NamePadding = new LiveChartsCore.Drawing.Padding(0, 10),
-            Padding =  new LiveChartsCore.Drawing.Padding(0, 0, 20, 0),
-            TextSize = 16,
-
-            Position =AxisPosition.Start
-        },
-    };
+            var axis = new Axis
+            {
+                IsVisible = isVisible,
+                NameTextSize = 16,
+                MinLimit = -1,
+                MinStep = 2,
+                ForceStepToMin = forceStepToMin,
+                NamePaint = new SolidColorPaint(Line_蓝_主颜色),
+                Labeler = labeler,
+                NamePadding = new LiveChartsCore.Drawing.Padding(0, 20),
+                Padding = new LiveChartsCore.Drawing.Padding(10),
+                TextSize = 16,
+                LabelsPaint = new SolidColorPaint(Line_蓝_主颜色),
+                TicksPaint = new SolidColorPaint(Line_蓝_主颜色),
+                TicksAtCenter = true,
+                Position = AxisPosition.Start,
+            };
+            if (maxLimit is { } limit) axis.MaxLimit = limit;
+            return axis;
+        }
 
         /// <summary>
         /// 两种 X 轴：前五项按日期显示，第六项按产品序号显示。
         /// </summary>
         [XmlIgnore]
         public ObservableCollection<ICartesianAxis> XAxes { get; set; } = new ObservableCollection<ICartesianAxis>
-   {
-
-
-        // 索引 0：当月日期轴，集合下标 0 显示为 1 号。
-        new Axis
         {
-
-            IsVisible  =true,
-            NameTextSize = 16,
-
-            MinLimit =-1,
-            MinStep =2,
-            MaxLimit =31,
-            ForceStepToMin=true,
-            NamePaint =new SolidColorPaint(Line_蓝_主颜色),
-            Labeler = (point)=>$"{point+1}号",
-            NamePadding = new LiveChartsCore.Drawing.Padding(0,20),
-            Padding =  new LiveChartsCore.Drawing.Padding(10),
-            TextSize = 16,
-            LabelsPaint =new SolidColorPaint( Line_蓝_主颜色 ),
-            TicksPaint = new SolidColorPaint(Line_蓝_主颜色),
-            TicksAtCenter = true,
-            Position = AxisPosition.Start,
-
-        },
-
-        // 索引 1：节拍外时间的产品序号轴。
-        new Axis
-        {
-
-            IsVisible  =false,
-            NameTextSize = 16,
-
-            MinLimit =-1,
-            MinStep =2,
-            ForceStepToMin=false,
-            NamePaint =new SolidColorPaint(Line_蓝_主颜色),
-            Labeler = (point)=>$"{point}个",
-            NamePadding = new LiveChartsCore.Drawing.Padding(0,20),
-            Padding =  new LiveChartsCore.Drawing.Padding(10),
-            TextSize = 16,
-            LabelsPaint =new SolidColorPaint( Line_蓝_主颜色 ),
-            TicksPaint = new SolidColorPaint(Line_蓝_主颜色),
-            TicksAtCenter = true,
-            Position = AxisPosition.Start,
-
-        },
-
-    };
+            // 索引 0：当月日期轴，集合下标 0 显示为 1 号。
+            CreateXAxis(true, point => $"{point + 1}号", forceStepToMin: true, maxLimit: 31),
+            // 索引 1：节拍外时间的产品序号轴。
+            CreateXAxis(false, point => $"{point}个", forceStepToMin: false),
+        };
 
 
         /// <summary>
@@ -663,65 +438,31 @@ namespace Robot_Info_Mes.Model
         /// </summary>
         [XmlIgnore]
         public SolidColorPaint LegendTextPaint { get; set; } =
-             new SolidColorPaint
-             {
-                 Color = Line_蓝_主颜色,
-
-                 //SKTypeface = SKTypeface.FromFamilyName("Courier New")
-
-
-             };
-        /// <summary>
-        /// 轴名称等图表标题的通用画笔。
-        /// </summary>
-        [XmlIgnore]
-        public SolidColorPaint NamePaint { get; set; } =
-      new SolidColorPaint
-      {
-          Color = Line_蓝_主颜色,
-
-          //SKTypeface = SKTypeface.FromFamilyName("Courier New")
-
-      };
-
+            new SolidColorPaint
+            {
+                Color = Line_蓝_主颜色,
+            };
 
         /// <summary>
-        /// 鼠标悬停提示文字画笔；每次访问返回独立画笔实例供图表持有。
+        /// 鼠标悬停提示文字画笔。
         /// </summary>
         [XmlIgnore]
-        public SolidColorPaint TooltipTextPaint =>
-         new SolidColorPaint
-         {
-             Color = Line_蓝_主颜色,
-
-             //SKTypeface = SKTypeface.FromFamilyName("Courier New")
-
-         };
-
-
+        public SolidColorPaint TooltipTextPaint { get; set; } =
+            new SolidColorPaint
+            {
+                Color = Line_蓝_主颜色,
+            };
 
         /// <summary>
         /// 图例背景画笔。
         /// </summary>
         [XmlIgnore]
         public SolidColorPaint LedgendBackgroundPaint { get; set; } =
-           new SolidColorPaint();
+            new SolidColorPaint();
 
-
-
-        /// <summary>
-        /// 绘图区边框；不填充背景，只绘制黑色轮廓。
-        /// </summary>
-        [XmlIgnore]
-        public DrawMarginFrame DrawMarginFrame => new DrawMarginFrame
-        {
-            Fill = null,
-            Stroke = new SolidColorPaint(SKColors.Black, 2)
-        };
-
-
-
-
+        /// <summary>将有效百分比限幅到 0~120 并四舍五入；非有限数值返回 0。</summary>
+        private static double ClampPercentage(double value)
+            => double.IsFinite(value) ? Math.Round(Math.Clamp(value, 0, 120), 0) : 0;
 
         /// <summary>
         /// 计算时间稼动率：实际作业时长除以程序运行时长。
@@ -735,13 +476,7 @@ namespace Robot_Info_Mes.Model
                 || _Work_Time < 0 || _Work_Run_Time <= 0)
                 return 0;
             // 同单位相除后乘 100；120% 封顶可容纳少量超目标，又避免异常值撑坏坐标轴。
-            var _Work_Availability = (_Work_Time / _Work_Run_Time) * 100;
-            return Math.Round(double.IsNaN(_Work_Availability) ? 0 : (_Work_Availability <= 120 ? _Work_Availability : 120), 0);
-
-
-
-
-
+            return ClampPercentage((_Work_Time / _Work_Run_Time) * 100);
         }
 
         /// <summary>
@@ -762,79 +497,32 @@ namespace Robot_Info_Mes.Model
             // 没有计时器运行时沿用最后值，避免现场信号间隙令仪表瞬间跳回零。
             double _Facyor = Work_Cycle_Load_Factor.Value ?? 0;
 
-            switch (_Process)
+            if (Mes_Robot_Info_Model.IsPairedCycleProcess(_Process))
             {
-                case Robot_Process_Int_Enum.R_Side_7 or Robot_Process_Int_Enum.R_Side_8 or Robot_Process_Int_Enum.R_Side_9:
-                    // R 边一件产品由两个互斥区域组成，所以显示两段耗时之和。
-                    if (_A_Cycle_Time.Timer.IsRunning || _B_Cycle_Time.Timer.IsRunning)
-                    {
-
-
-                        _Facyor = ((_A_Cycle_Time.Timer_Sec + _B_Cycle_Time.Timer_Sec) / Work_Standard_Time) * 100;
-
-
-
-
-                    }
-                    if (_C_Cycle_Time.Timer.IsRunning || _D_Cycle_Time.Timer.IsRunning)
-                    {
-
-                        _Facyor = ((_C_Cycle_Time.Timer_Sec + _D_Cycle_Time.Timer_Sec) / Work_Standard_Time) * 100;
-                    }
-
-
-
-                    break;
-
-                case Robot_Process_Int_Enum.Panel_Surround_7 or Robot_Process_Int_Enum.Panel_Surround_8 or Robot_Process_Int_Enum.Panel_Surround_9 or Robot_Process_Int_Enum.Panel_Welding_1 or Robot_Process_Int_Enum.Panel_Welding_2 or Robot_Process_Int_Enum.LaserCutting_1 or Robot_Process_Int_Enum.Spot_Surround_1 or Robot_Process_Int_Enum.Spot_Surround_2 or Robot_Process_Int_Enum.Spot_Sink_9 or Robot_Process_Int_Enum.Spot_Sink_8 :
-                    // 其余已支持工艺分别用 A 或 C 单路周期代表两条生产路径。
-                    if (_A_Cycle_Time.Timer.IsRunning)
-                    {
-
-                        _Facyor = ((_A_Cycle_Time.Timer_Sec) / Work_Standard_Time) * 100;
-                    }
-
-                    if (_C_Cycle_Time.Timer.IsRunning)
-                    {
-
-
-                        _Facyor = ((_C_Cycle_Time.Timer_Sec) / Work_Standard_Time) * 100;
-                    }
-
-                    break;
-
-                    //临时屏蔽
-                    //case Robot_Process_Int_Enum.Spot_Surround_1:
-
-                    //    if (_A_Cycle_Time.Timer.IsRunning || _C_Cycle_Time.Timer.IsRunning)
-                    //    {
-
-
-                    //        _Facyor = ((_A_Cycle_Time.Timer_Sec + _C_Cycle_Time.Timer_Sec) / Work_Standard_Time) * 100;
-
-
-
-
-                    //    }
-
-                    //    break;
-
+                // R 边一件产品由两个互斥区域组成，所以显示两段耗时之和。
+                if (_A_Cycle_Time.Timer.IsRunning || _B_Cycle_Time.Timer.IsRunning)
+                {
+                    _Facyor = ((_A_Cycle_Time.Timer_Sec + _B_Cycle_Time.Timer_Sec) / Work_Standard_Time) * 100;
+                }
+                if (_C_Cycle_Time.Timer.IsRunning || _D_Cycle_Time.Timer.IsRunning)
+                {
+                    _Facyor = ((_C_Cycle_Time.Timer_Sec + _D_Cycle_Time.Timer_Sec) / Work_Standard_Time) * 100;
+                }
+            }
+            else if (Mes_Robot_Info_Model.IsSingleCycleProcess(_Process))
+            {
+                // 其余已支持工艺分别用 A 或 C 单路周期代表两条生产路径。
+                if (_A_Cycle_Time.Timer.IsRunning)
+                {
+                    _Facyor = ((_A_Cycle_Time.Timer_Sec) / Work_Standard_Time) * 100;
+                }
+                if (_C_Cycle_Time.Timer.IsRunning)
+                {
+                    _Facyor = ((_C_Cycle_Time.Timer_Sec) / Work_Standard_Time) * 100;
+                }
             }
 
-
-
-
-
-
-
-
-
-            return double.IsFinite(_Facyor) ? Math.Round(Math.Clamp(_Facyor, 0, 120), 0) : 0;
-
-
-
-
-
+            return ClampPercentage(_Facyor);
         }
 
         /// <summary>
@@ -852,14 +540,7 @@ namespace Robot_Info_Mes.Model
                 return 0;
             // 标准节拍乘产量得到理论用时，与实际用时之比反映当前产出速度。
             var _time = _Work_Standard_Time * _Robot_Work_ABCD_Number;
-            var _Work_Performance = (_time / _Robot_Work_Time) * 100;
-
-            return Math.Round(double.IsNaN(_Work_Performance) ? 0 : (_Work_Performance <= 120 ? _Work_Performance : 120), 0);
-
-
-
-
-
+            return ClampPercentage((_time / _Robot_Work_Time) * 100);
         }
 
 
@@ -1032,38 +713,65 @@ namespace Robot_Info_Mes.Model
 
 
         /// <summary>
+        /// 同步五项 OEE 目标：显示属性用于文字绑定，参考线的 Yi/Yj 同值形成一条水平线。
+        /// </summary>
+        public void ApplyStandardTargets(
+            double availabilityMax,
+            double performanceMax,
+            int workNumberMax,
+            double standardTime,
+            double workHours)
+        {
+            Work_Availability_Factor_Max = availabilityMax;
+            SetSectionTarget(0, availabilityMax);
+            Work_Performance_Factor_Max = performanceMax;
+            SetSectionTarget(1, performanceMax);
+            Robot_Work_ABCD_Number_Max = workNumberMax;
+            SetSectionTarget(2, workNumberMax);
+            Work_Standard_Time_Max = standardTime;
+            SetSectionTarget(3, standardTime);
+            Robot_Work_Time_Max = workHours;
+            SetSectionTarget(4, workHours);
+        }
+
+        /// <summary>把目标值同时写入指定索引参考线的上下沿。</summary>
+        private void SetSectionTarget(int index, double value)
+        {
+            Mes_Data_View_List_Sections[index].Yi = value;
+            Mes_Data_View_List_Sections[index].Yj = value;
+        }
+
+        /// <summary>
+        /// 把六条曲线重新指向当前数据集合；集合被整体替换（XML 恢复或 Server 快照）后必须调用。
+        /// </summary>
+        /// <param name="timeOutside">Client 侧节拍外时间集合；为空时使用模型自身的集合。</param>
+        public void RebindSeriesValues(IReadOnlyCollection<double?>? timeOutside = null)
+        {
+            var series = Mes_Data_View_List_Series;
+            ((LineSeries<double?>)series[0]).Values = Work_Availability_Factor_List;
+            ((LineSeries<double?>)series[1]).Values = Work_Performance_Factor_List;
+            ((LineSeries<double?>)series[2]).Values = Robot_Work_ABCD_Number_List;
+            ((LineSeries<double?>)series[3]).Values = Robot_Work_ABCD_Cycle_Mean_List;
+            ((LineSeries<double?>)series[4]).Values = Robot_Work_Time_List;
+            ((LineSeries<double?>)series[5]).Values = timeOutside ?? Robot_Robot_Time_Outside_List;
+        }
+
+        /// <summary>更新第六条“节拍外时间”平均线的位置。</summary>
+        public void SetTimeOutsideMean(double value) => SetSectionTarget(5, value);
+
+        /// <summary>
         /// 使用 Client 上报的工艺标准值更新 Server 端各指标参考线位置。
         /// </summary>
         /// <param name="_Receive">包含设备指标和目标值的完整上报快照。</param>
         public void Mes_Data_View_Max_Add(Mes_Server_Info_Data_Receive _Receive)
         {
-
-
             // 属性值供文字绑定，Section 的 Yi/Yj 同值形成一条水平线。
-            Work_Availability_Factor_Max = _Receive.Mes_Server_Date.Work_Availability_Factor_Max;
-            Mes_Data_View_List_Sections[0].Yi = _Receive.Mes_Server_Date.Work_Availability_Factor_Max;
-            Mes_Data_View_List_Sections[0].Yj = _Receive.Mes_Server_Date.Work_Availability_Factor_Max;
-
-
-
-
-            Work_Performance_Factor_Max = _Receive.Mes_Server_Date.Work_Performance_Factor_Max;
-            Mes_Data_View_List_Sections[1].Yi = _Receive.Mes_Server_Date.Work_Performance_Factor_Max;
-            Mes_Data_View_List_Sections[1].Yj = _Receive.Mes_Server_Date.Work_Performance_Factor_Max;
-
-            Robot_Work_ABCD_Number_Max = _Receive.Mes_Server_Date.Robot_Work_ABCD_Number_Max;
-            Mes_Data_View_List_Sections[2].Yi = _Receive.Mes_Server_Date.Robot_Work_ABCD_Number_Max;
-            Mes_Data_View_List_Sections[2].Yj = _Receive.Mes_Server_Date.Robot_Work_ABCD_Number_Max;
-
-
-            Work_Standard_Time_Max = _Receive.Mes_Server_Date.Work_Standard_Time;
-            Mes_Data_View_List_Sections[3].Yi = _Receive.Mes_Server_Date.Work_Standard_Time;
-            Mes_Data_View_List_Sections[3].Yj = _Receive.Mes_Server_Date.Work_Standard_Time;
-
-            Robot_Work_Time_Max = _Receive.Mes_Server_Date.Robot_Work_Time_Max;
-            Mes_Data_View_List_Sections[4].Yi = _Receive.Mes_Server_Date.Robot_Work_Time_Max;
-            Mes_Data_View_List_Sections[4].Yj = _Receive.Mes_Server_Date.Robot_Work_Time_Max;
-
+            ApplyStandardTargets(
+                _Receive.Mes_Server_Date.Work_Availability_Factor_Max,
+                _Receive.Mes_Server_Date.Work_Performance_Factor_Max,
+                _Receive.Mes_Server_Date.Robot_Work_ABCD_Number_Max,
+                _Receive.Mes_Server_Date.Work_Standard_Time,
+                _Receive.Mes_Server_Date.Robot_Work_Time_Max);
         }
 
 
@@ -1124,8 +832,10 @@ namespace Robot_Info_Mes.Model
         /// <summary>
         /// 图表鼠标进入命令；启用悬停控制时暂停计时器和当前展示周期。
         /// </summary>
+        private ICommand? _mesDataViewPauseCommand;
+
         [XmlIgnore]
-        public ICommand Mes_Data_View_Pause_Comm => new RelayCommand(() =>
+        public ICommand Mes_Data_View_Pause_Comm => _mesDataViewPauseCommand ??= new RelayCommand(() =>
         {
 
             if (KanBan_Chart_Data_Scroll)
@@ -1140,8 +850,10 @@ namespace Robot_Info_Mes.Model
         /// <summary>
         /// 图表鼠标离开命令；启用悬停控制时从暂停点继续计时并恢复刷新。
         /// </summary>
+        private ICommand? _mesDataViewResumeCommand;
+
         [XmlIgnore]
-        public ICommand Mes_Data_View_Resume_Comm => new RelayCommand(() =>
+        public ICommand Mes_Data_View_Resume_Comm => _mesDataViewResumeCommand ??= new RelayCommand(() =>
         {
 
             if (KanBan_Chart_Data_Scroll)

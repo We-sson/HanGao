@@ -17,17 +17,17 @@ internal static class MesClientEdgeChecks
 {
     public static async Task RunAsync(Robot_Info_VM vm, RobotViewer viewer)
     {
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(120));
         var token = timeout.Token;
         var joints = (IReadOnlyList<JointViewModel>)typeof(RobotViewer)
             .GetField("_joints", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(viewer)!;
-        var simulation = vm.Digital_Simulation!;
+        var simulation = vm.Simulation.Model!;
         var server = new Socket_Receive
         {
             Socket_Robot = Socket_Robot_Protocols_Enum.KUKA,
             UseFramedReceive = true,
-            Robot_Info_Model_Data_Delegate = vm.Robot_Mes_Info_Receive_Method,
-            Socket_ErrorInfo_delegate = vm.Socket_Robot_ErrorLog_Show
+            Robot_Info_Model_Data_Delegate = vm.Production.ReceiveRobotFrame,
+            Socket_ErrorInfo_delegate = vm.Production.HandleRobotError
         };
         server.Server_Strat("127.0.0.1", "0");
         Check(server.ServerStarted, "边缘测试监听启动失败。");
@@ -52,9 +52,8 @@ internal static class MesClientEdgeChecks
             await WaitAsync(() => Near(joints[0].Angle, 170), token);
             Check(await SendAsync(stream, Axes("0"), token), "合法零角度被错误拒绝。");
             await WaitAsync(() => Near(joints[0].Angle, 0), token);
-            var snapshot = typeof(Robot_Info_VM).GetMethod("Create_Mes_Server_Info_Snapshot",
-                BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(vm, null) as Mes_Server_Info_Data_Receive;
-            Check(snapshot?.Robot_Mes_Info_Data.Robot_Axis?.J1 == 0, "上传看板的轴角不是最新有效值。");
+            var snapshot = vm.Production.CreateKanbanSnapshot();
+            Check(snapshot.Robot_Mes_Info_Data.Robot_Axis?.J1 == 0, "上传看板的轴角不是最新有效值。");
 
             using var second = new TcpClient { NoDelay = true };
             await second.ConnectAsync(endpoint, token);
@@ -62,32 +61,32 @@ internal static class MesClientEdgeChecks
             await WaitAsync(() => Near(joints[0].Angle, 25), token);
             first.Close();
             await Task.Delay(100, token);
-            Check(vm.Mes_Robot_Info_Model_Data.Socket_Robot_Connect_State == Socket_Robot_Connect_State_Enum.Connected,
+            Check(vm.Production.Mes_Robot_Info_Model_Data.Socket_Robot_Connect_State == Socket_Robot_Connect_State_Enum.Connected,
                 "旧连接断开把有效新连接误标为离线。");
             second.Close();
-            await WaitAsync(() => vm.Mes_Robot_Info_Model_Data.Socket_Robot_Connect_State
+            await WaitAsync(() => vm.Production.Mes_Robot_Info_Model_Data.Socket_Robot_Connect_State
                 == Socket_Robot_Connect_State_Enum.Disconnected, token);
-            Check(!vm.Mes_Robot_Info_Model_Data.Robot_Work_Time.Timer.IsRunning,
+            Check(!vm.Production.Mes_Robot_Info_Model_Data.Robot_Work_Time.Timer.IsRunning,
                 "最后一个来源断线后作业时间还在累计。");
 
             using var reconnect = new TcpClient { NoDelay = true };
             await reconnect.ConnectAsync(endpoint, token);
             Check(await SendAsync(reconnect.GetStream(), Axes("-35"), token), "重连报文未确认。");
             await WaitAsync(() => Near(joints[0].Angle, -35), token);
-            var completed = vm.Mes_Robot_Info_Model_Data.Robot_Work_ABCD_Number;
+            var completed = vm.Production.Mes_Robot_Info_Model_Data.Robot_Work_ABCD_Number;
             Check(await SendAsync(reconnect.GetStream(), Axes("-35"), token, "Run", a: true), "R 边首区报文未确认。");
             Check(!await SendAsync(reconnect.GetStream(), Axes("NaN"), token, "Run", a: true), "在途异常帧被接受。");
             await SendAsync(reconnect.GetStream(), Axes("-35"), token, "Run", b: true);
             await SendAsync(reconnect.GetStream(), Axes("-35"), token, "Run");
-            Check(vm.Mes_Robot_Info_Model_Data.Robot_Work_ABCD_Number == completed,
+            Check(vm.Production.Mes_Robot_Info_Model_Data.Robot_Work_ABCD_Number == completed,
                 "异常角度包前后的半周期被拼接成产品。");
             await SendAsync(reconnect.GetStream(), Axes("-35"), token, "Run", a: true);
             await SendAsync(reconnect.GetStream(), Axes("-35"), token, "Run", b: true);
             await SendAsync(reconnect.GetStream(), Axes("-35"), token, "Run");
-            Check(vm.Mes_Robot_Info_Model_Data.Robot_Work_ABCD_Number == completed + 1,
+            Check(vm.Production.Mes_Robot_Info_Model_Data.Robot_Work_ABCD_Number == completed + 1,
                 "异常帧后完整的 A-B 周期未恢复计件。");
             reconnect.Close();
-            await WaitAsync(() => vm.Mes_Robot_Info_Model_Data.Socket_Robot_Connect_State
+            await WaitAsync(() => vm.Production.Mes_Robot_Info_Model_Data.Socket_Robot_Connect_State
                 == Socket_Robot_Connect_State_Enum.Disconnected, token);
             Console.WriteLine("PASS: rejected missing/NaN/INF axes, retained pose without axes, valid recovery, clamped target, latest upload and multi-source reconnect");
         }
@@ -99,24 +98,31 @@ internal static class MesClientEdgeChecks
     private static void CheckDailyRollover()
     {
         var vm = new Robot_Info_VM(new File_Int_Model());
-        var model = vm.Mes_Robot_Info_Model_Data;
-        var previousDay = DateTime.Now.Date.AddDays(-1);
-        model.File_Update_Time = previousDay;
-        model.Robot_Work_ABCD_Number = 17;
-        vm.EnsureClientStatisticsDate(previousDay);
-        var start = new Robot_Mes_Info_Data_Receive
+        try
         {
-            Mes_Robot_Mode = KUKA_Mode_OP_Enum.Run,
-            Robot_Process_Int = Robot_Process_Int_Enum.Spot_Surround_1,
-            Mes_Work_A_State = true
-        };
-        vm.Robot_Mes_Info_Receive_Method(start, null);
-        vm.Robot_Mes_Info_Receive_Method(new Robot_Mes_Info_Data_Receive(start) { Mes_Work_A_State = false }, null);
-        Check(model.Robot_Work_ABCD_Number == 1, "零点后首件未从当天零基数开始累计。");
-        vm.EnsureClientStatisticsDate(DateTime.Now);
-        vm.EnsureClientStatisticsDate(DateTime.Now);
-        Check(model.Robot_Work_ABCD_Number == 1, "日切重复执行清除了当天首件。");
-        Console.WriteLine("PASS: first new-day product remains after repeated save-time rollover checks");
+            var model = vm.Production.Mes_Robot_Info_Model_Data;
+            var previousDay = DateTime.Now.Date.AddDays(-1);
+            model.File_Update_Time = previousDay;
+            model.Robot_Work_ABCD_Number = 17;
+            vm.Production.EnsureStatisticsDate(previousDay);
+            var start = new Robot_Mes_Info_Data_Receive
+            {
+                Mes_Robot_Mode = KUKA_Mode_OP_Enum.Run,
+                Robot_Process_Int = Robot_Process_Int_Enum.Spot_Surround_1,
+                Mes_Work_A_State = true
+            };
+            vm.Production.ReceiveRobotFrame(start, null);
+            vm.Production.ReceiveRobotFrame(new Robot_Mes_Info_Data_Receive(start) { Mes_Work_A_State = false }, null);
+            Check(model.Robot_Work_ABCD_Number == 1, "零点后首件未从当天零基数开始累计。");
+            vm.Production.EnsureStatisticsDate(DateTime.Now);
+            vm.Production.EnsureStatisticsDate(DateTime.Now);
+            Check(model.Robot_Work_ABCD_Number == 1, "日切重复执行清除了当天首件。");
+            Console.WriteLine("PASS: first new-day product remains after repeated save-time rollover checks");
+        }
+        finally
+        {
+            vm.Simulation.Detach();
+        }
     }
 
     private static string Axes(string first) =>

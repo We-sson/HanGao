@@ -9,17 +9,17 @@ internal static class CameraViewChecks
 {
     public static void Run(MainViewModel viewModel)
     {
-        var originalSpeed = viewModel.OrbitSpeed;
+        var originalSpeed = viewModel.Viewport.OrbitSpeed;
         try
         {
-            foreach (var command in new[] { viewModel.FrontCommand, viewModel.TopCommand, viewModel.IsometricCommand })
+            foreach (var command in new[] { viewModel.Viewport.FrontCommand, viewModel.Viewport.TopCommand, viewModel.Viewport.IsometricCommand })
             {
-                viewModel.OrbitSpeed = 15;
+                viewModel.Viewport.OrbitSpeed = 15;
                 command.Execute(null);
-                Check(viewModel.OrbitSpeed == 0, "切换标准视角后，页面环绕速度仍不为 0。");
+                Check(viewModel.Viewport.OrbitSpeed == 0, "切换标准视角后，页面环绕速度仍不为 0。");
             }
         }
-        finally { viewModel.OrbitSpeed = originalSpeed; }
+        finally { viewModel.Viewport.OrbitSpeed = originalSpeed; }
     }
 
     public static void RunOrbitChecks()

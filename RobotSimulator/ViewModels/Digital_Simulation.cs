@@ -9,9 +9,9 @@ namespace RobotSimulator.ViewModels
     public sealed class Digital_Simulation : ObservableObject, IRobotViewerModel
     {
         private readonly DigitalSimulationConfiguration _simulation;
-        private readonly RobotViewerOptions _loadOptions;
+        private RobotViewerOptions _loadOptions;
         private double[] _joints = [];
-        private readonly double[] _homeJoints;
+        private double[] _homeJoints;
         private string _statusMessage = "正在加载三维模型…";
         private RobotViewerOptions _options;
         /// <summary>机器人激光输出状态；未收到报文前保持显示，收到后由通信实时驱动。</summary>
@@ -23,15 +23,21 @@ namespace RobotSimulator.ViewModels
         public Digital_Simulation(DigitalSimulationConfiguration simulation)
         {
             _simulation = simulation;
-            _options = CreateOptions(simulation);
+            _options = simulation.ToViewerOptions(_weldActive);
             _loadOptions = _options;
             _homeJoints = LoadHomeJoints(simulation.Robot_Model);
-            // 配置变化即时通知控件；模型类变化由宿主保存时重建控件模型。
+            // 配置变化即时通知控件；模型类变化由宿主保存时通过 CommitAssembly 增量同步。
             simulation.PropertyChanged += OnSimulationChanged;
         }
 
-        /// <summary>最近一次交给控件加载的模型组合；配置实时变化不会改写它，供宿主判断是否需要重建。</summary>
+        /// <summary>最近一次已提交给控件加载的模型组合；实时选择变化时不改写它，供宿主判断是否有待保存的装配切换。</summary>
         public RobotViewerOptions LoadOptions => _loadOptions;
+
+        /// <summary>配置中已修改机器人、Tool 或工装且尚未提交给三维控件。</summary>
+        public bool HasPendingAssemblyChange => !_loadOptions.HasSameAssembly(Options);
+
+        /// <summary>提交装配切换时触发，通知已挂载控件执行增量更新而无需替换整个 Model。</summary>
+        public event EventHandler<RobotViewerOptions>? AssemblyCommitRequested;
 
         /// <summary>固定机器人、Tool 和工装组合。</summary>
         public RobotViewerOptions Options
@@ -47,8 +53,29 @@ namespace RobotSimulator.ViewModels
             set
             {
                 if (!SetProperty(ref _weldActive, value)) return;
-                Options = CreateOptions(_simulation);
+                Options = _simulation.ToViewerOptions(_weldActive);
             }
+        }
+
+        /// <summary>提交当前装配搭配并通知视口按变化项增量刷新；无装配变化时返回 false。</summary>
+        public bool CommitAssembly()
+        {
+            var target = _simulation.ToViewerOptions(_weldActive);
+            Options = target;
+            if (_loadOptions.HasSameAssembly(target))
+            {
+                return false;
+            }
+
+            if (_loadOptions.Robot != target.Robot)
+            {
+                _homeJoints = LoadHomeJoints(target.Robot);
+            }
+
+            _loadOptions = target;
+            OnPropertyChanged(nameof(LoadOptions));
+            AssemblyCommitRequested?.Invoke(this, target);
+            return true;
         }
 
         /// <summary>解除配置订阅；宿主替换模型前调用，避免旧对象继续响应。</summary>
@@ -57,18 +84,14 @@ namespace RobotSimulator.ViewModels
         /// <summary>配置变化时刷新参数快照；控件直接读取 Options，不再逐项转发。</summary>
         private void OnSimulationChanged(object? sender, PropertyChangedEventArgs e)
         {
-            Options = CreateOptions(_simulation);
+            Options = _simulation.ToViewerOptions(_weldActive);
         }
 
         /// <summary>J1～J6 角度；通信层赋值新数组后自动推送到控件。</summary>
         public double[] Joints
         {
             get => _joints;
-            set
-            {
-                if (value is { Length: >= 6 } && Array.TrueForAll(value, double.IsFinite))
-                    Publish([value[0], value[1], value[2], value[3], value[4], value[5]]);
-            }
+            set => SetJoints(value);
         }
 
         IReadOnlyList<double>? IRobotViewerModel.Joints => Joints;
@@ -130,25 +153,5 @@ namespace RobotSimulator.ViewModels
             get => _statusMessage;
             set => SetProperty(ref _statusMessage, value);
         }
-
-        /// <summary>把配置中的枚举和显示开关映射成控件参数。</summary>
-        private RobotViewerOptions CreateOptions(DigitalSimulationConfiguration simulation) => new()
-        {
-            Robot = simulation.Robot_Model,
-            Tool = simulation.Tool_Model,
-            Work = simulation.Work_Model,
-            RenderQuality = simulation.Render_Quality,
-            ShowBaseCoordinates = simulation.Show_Base_Axes,
-            ShowFlangeCoordinates = simulation.Show_Flange_Axes,
-            ShowTcpCoordinates = simulation.Show_Tcp_Axes,
-            ShowWeldBeam = simulation.Show_Weld_Beam && _weldActive,
-            OrbitSpeedDegreesPerSecond = simulation.Orbit_Speed,
-            OrbitStartAngleDegrees = simulation.Orbit_Angle,
-            OrbitElevationDegrees = simulation.Orbit_Elevation,
-            JointResponseFrequencyHz = simulation.Joint_Response_Frequency,
-            JointMaxSpeedDegreesPerSecond = simulation.Joint_Max_Speed,
-            JointMaxAccelerationDegreesPerSecondSquared = simulation.Joint_Max_Acceleration,
-            JointApplyRateHz = simulation.Joint_Apply_Rate,
-        };
     }
 }

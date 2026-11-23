@@ -8,11 +8,12 @@ using RobotSimulator.Services;
 
 namespace RobotSimulator.ViewModels;
 
+/// <summary>机器人向导状态、步骤校验、源配置加载与保存命令的 ViewModel。</summary>
 public sealed partial class RobotSetupViewModel : ObservableObject
 {
     private string _sourceDirectory = string.Empty;
     private IReadOnlyList<string> _modelFiles = [];
-    private IReadOnlyList<JointSetupViewModel> _joints = CreateJoints();
+    private JointSetupViewModel[] _joints = CreateJoints();
     private JointSetupViewModel _selectedJoint;
     private int _stepIndex;
     private bool _validated;
@@ -23,17 +24,17 @@ public sealed partial class RobotSetupViewModel : ObservableObject
     [ObservableProperty] private string _brand = string.Empty;
     [ObservableProperty] private string _modelName = string.Empty;
     [ObservableProperty] private string _baseFile = string.Empty;
-    [ObservableProperty] private string _flangeX = string.Empty;
-    [ObservableProperty] private string _flangeY = string.Empty;
-    [ObservableProperty] private string _flangeZ = string.Empty;
-    [ObservableProperty] private string _flangeA = string.Empty;
-    [ObservableProperty] private string _flangeB = string.Empty;
-    [ObservableProperty] private string _flangeC = string.Empty;
 
+    /// <summary>初始化六轴向导草稿，连接步骤导航、目录选择与保存命令。</summary>
     public RobotSetupViewModel()
     {
         _selectedJoint = _joints[0];
+        Flange.PropertyChanged += (_, _) => Invalidate();
         BindJoints();
+
+        ChooseDirectoryCommand = new RelayCommand(ChooseDirectory);
+        SaveCommand = new RelayCommand(SaveWithConfirmation, () => CanSave);
+        ClosingCommand = new RelayCommand<CancelEventArgs>(OnClosing);
         BackCommand = new RelayCommand(() => SetStep(StepIndex - 1), () => CanGoBack);
         NextCommand = new RelayCommand(() => { if (StepIndex == 1) CheckAndNextJoint(); else Next(); }, () => CanGoNext);
         ValidateCommand = new RelayCommand(() => ValidateCurrent(), () => SourceDirectory.Length > 0);
@@ -42,10 +43,31 @@ public sealed partial class RobotSetupViewModel : ObservableObject
         UseExportPoseCommand = new RelayCommand(UseExportPose);
     }
 
+    /// <summary>向视图请求选择机器人 STEP 源目录的回调。</summary>
+    public Func<string?>? PickDirectoryRequested { get; set; }
+
+    /// <summary>向视图请求用户确认操作（参数为消息和标题）的回调。</summary>
+    public Func<string, string, bool>? ConfirmRequested { get; set; }
+
+    /// <summary>向视图报告错误弹窗（参数为内容和标题）的回调。</summary>
+    public Action<string, string>? ErrorOccurred { get; set; }
+
+    /// <summary>末端法兰位置与朝向草稿参数组。</summary>
+    public FlangePoseDraft Flange { get; } = new();
+
+    /// <summary>已选中的机器人 STEP 源目录。</summary>
     public string SourceDirectory => _sourceDirectory;
+
+    /// <summary>对应源目录输出的 <c>.robot.json</c> 配置文件路径。</summary>
     public string OutputPath => SourceDirectory.Length == 0 ? string.Empty : RobotImportService.GetConfigurationPath(SourceDirectory);
+
+    /// <summary>当前源目录下发现的全部 STEP 模型文件名。</summary>
     public IReadOnlyList<string> ModelFiles => _modelFiles;
+
+    /// <summary>J1～J6 六个关节草稿项列表。</summary>
     public IReadOnlyList<JointSetupViewModel> Joints => _joints;
+
+    /// <summary>当前正在编辑的关节草稿项。</summary>
     public JointSetupViewModel SelectedJoint
     {
         get => _selectedJoint;
@@ -59,14 +81,30 @@ public sealed partial class RobotSetupViewModel : ObservableObject
             PreviousJointCommand.NotifyCanExecuteChanged();
         }
     }
-    private int JointIndex => Joints.ToList().IndexOf(SelectedJoint);
+
+    /// <summary>当前选中关节在六轴数组中的零基索引。</summary>
+    private int JointIndex => Array.IndexOf(_joints, SelectedJoint);
+
+    /// <summary>当前关节配置进度提示文案。</summary>
     public string JointProgress => $"现在只配置 {SelectedJoint.Name}（{JointIndex + 1} / 6）";
+
+    /// <summary>当前关节与上一级零件的连接关系说明。</summary>
     public string JointConnection => $"在 CAD 中查看 {(JointIndex == 0 ? BaseFile : Joints[JointIndex - 1].ModelFile)} 与 {SelectedJoint.ModelFile} 的连接处，找到两者共用的旋转轴线。";
+
+    /// <summary>是否允许从当前关节退回上一关节。</summary>
     public bool CanGoToPreviousJoint => StepIndex == 1 && JointIndex > 0;
+
+    /// <summary>向导右下角推进按钮的动态文案。</summary>
     public string NextButtonText => StepIndex != 1 ? "下一步"
         : JointIndex < 5 ? $"检查 {SelectedJoint.Name}，再配置 J{JointIndex + 2}" : "检查 J6，再进入法兰配置";
+
+    /// <summary>当前向导页序号（0～3）。</summary>
     public int StepIndex => _stepIndex;
+
+    /// <summary>当前向导页标题。</summary>
     public string StepTitle => new[] { "1. 导入与模型对应", "2. 六轴关节参数", "3. 法兰坐标参数", "4. 校验与保存" }[StepIndex];
+
+    /// <summary>当前向导页引导说明。</summary>
     public string StepDescription => new[]
     {
         "保留装配全局坐标，单位 mm；为基座和六轴分别选择一个 STEP 文件。",
@@ -74,19 +112,53 @@ public sealed partial class RobotSetupViewModel : ObservableObject
         "填写原始 STEP 姿态下的法兰中心及方向，供独立 Tool 安装使用。",
         "校验通过后保存源配置，再重新构建内嵌资源，并在仿真中逐轴验证运动。"
     }[StepIndex];
+
+    /// <summary>底部当前状态摘要。</summary>
     public string StatusMessage => _statusMessage;
+
+    /// <summary>参数校验结果或失败详情。</summary>
     public string ValidationMessage => _validationMessage;
+
+    /// <summary>是否可返回上一步。</summary>
     public bool CanGoBack => StepIndex > 0;
+
+    /// <summary>是否可推进到下一步。</summary>
     public bool CanGoNext => StepIndex < 3 && SourceDirectory.Length > 0;
+
+    /// <summary>全部参数通过校验且停留在最后一步时允许保存。</summary>
     public bool CanSave => StepIndex == 3 && _validated;
+
+    /// <summary>是否存在尚未保存的草稿变更。</summary>
     public bool HasUnsavedChanges => _hasUnsavedChanges;
+
+    /// <summary>浏览并载入机器人源目录命令。</summary>
+    public IRelayCommand ChooseDirectoryCommand { get; }
+
+    /// <summary>校验覆盖确认后保存机器人配置命令。</summary>
+    public IRelayCommand SaveCommand { get; }
+
+    /// <summary>窗口关闭前询问未保存变更确认的命令。</summary>
+    public IRelayCommand<CancelEventArgs> ClosingCommand { get; }
+
+    /// <summary>返回向导上一步命令。</summary>
     public IRelayCommand BackCommand { get; }
+
+    /// <summary>校验当前页或当前关节并推进向导命令。</summary>
     public IRelayCommand NextCommand { get; }
+
+    /// <summary>手动重新执行全量参数校验命令。</summary>
     public IRelayCommand ValidateCommand { get; }
+
+    /// <summary>切回上一关节草稿命令。</summary>
     public IRelayCommand PreviousJointCommand { get; }
+
+    /// <summary>套用标准坐标轴旋转方向预设命令。</summary>
     public IRelayCommand<string> SetAxisDirectionCommand { get; }
+
+    /// <summary>将模型导出参考角复制到启动复位角命令。</summary>
     public IRelayCommand UseExportPoseCommand { get; }
 
+    /// <summary>载入所选机器人源 STEP 目录并预填已有配置或默认文件名匹配。</summary>
     public void SelectDirectory(string path)
     {
         var directory = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
@@ -101,12 +173,11 @@ public sealed partial class RobotSetupViewModel : ObservableObject
         _joints = CreateJoints();
         if (existing is not null)
         {
-            for (var i = 0; i < _joints.Count; i++) _joints[i].Load(existing.Joints[i]);
+            for (var i = 0; i < _joints.Length; i++) _joints[i].Load(existing.Joints[i]);
             Brand = existing.Brand;
             ModelName = existing.ModelName;
             BaseFile = existing.BaseFile;
-            FlangeX = Format(existing.FlangeOrigin.X); FlangeY = Format(existing.FlangeOrigin.Y); FlangeZ = Format(existing.FlangeOrigin.Z);
-            FlangeA = Format(existing.FlangeOrientation.A); FlangeB = Format(existing.FlangeOrientation.B); FlangeC = Format(existing.FlangeOrientation.C);
+            Flange.Load(existing.FlangeOrigin, existing.FlangeOrientation);
         }
         else
         {
@@ -114,7 +185,7 @@ public sealed partial class RobotSetupViewModel : ObservableObject
             ModelName = new DirectoryInfo(directory).Name;
             BaseFile = MatchFile("Base.STEP");
             foreach (var joint in _joints) joint.ModelFile = MatchFile($"{joint.Name}.STEP");
-            FlangeX = FlangeY = FlangeZ = FlangeA = FlangeB = FlangeC = string.Empty;
+            Flange.Clear();
         }
         _selectedJoint = _joints[0];
         BindJoints();
@@ -128,6 +199,7 @@ public sealed partial class RobotSetupViewModel : ObservableObject
         UpdateCommands();
     }
 
+    /// <summary>校验并原子写入当前机器人校准配置，返回输出文件路径。</summary>
     public string Save()
     {
         var path = RobotImportService.Save(SourceDirectory, BuildConfiguration());
@@ -135,10 +207,42 @@ public sealed partial class RobotSetupViewModel : ObservableObject
         _validated = true;
         _statusMessage = $"已保存：{path}。请将此目录放入 Resources/Robots，重新构建并逐轴验证。";
         OnPropertyChanged(nameof(StatusMessage));
-        OnPropertyChanged(nameof(CanSave));
+        UpdateCommands();
         return path;
     }
 
+    /// <summary>通过视图回调拾取源目录，存在未保存输入时先请求用户确认。</summary>
+    private void ChooseDirectory()
+    {
+        var folder = PickDirectoryRequested?.Invoke();
+        if (string.IsNullOrWhiteSpace(folder)) return;
+        if (HasUnsavedChanges
+            && ConfirmRequested?.Invoke("更换目录会丢弃当前未保存的输入，是否继续？", "更换源目录") == false) return;
+        try { SelectDirectory(folder); }
+        catch (Exception exception) { ErrorOccurred?.Invoke(exception.Message, "机器人配置未完成"); }
+    }
+
+    /// <summary>若目标配置已存在则请求覆盖确认，再执行保存并将异常转为错误通知。</summary>
+    private void SaveWithConfirmation()
+    {
+        if (File.Exists(OutputPath)
+            && ConfirmRequested?.Invoke($"是否用当前校准参数覆盖源配置？\n{OutputPath}", "覆盖机器人源配置") == false) return;
+        try { Save(); }
+        catch (Exception exception) { ErrorOccurred?.Invoke(exception.Message, "机器人配置未完成"); }
+    }
+
+    /// <summary>关闭向导前若仍有未保存变更则向视图请求丢弃确认。</summary>
+    private void OnClosing(CancelEventArgs? e)
+    {
+        if (e is not null
+            && HasUnsavedChanges
+            && ConfirmRequested?.Invoke("配置尚未保存，是否丢弃输入并关闭？", "未保存的配置") == false)
+        {
+            e.Cancel = true;
+        }
+    }
+
+    /// <summary>验证当前向导步骤输入并通过后推进到下一步。</summary>
     private void Next()
     {
         try
@@ -163,6 +267,7 @@ public sealed partial class RobotSetupViewModel : ObservableObject
         }
     }
 
+    /// <summary>校验当前选中关节的模型文件与轴线参数，通过后跳转到下一关节或法兰步骤。</summary>
     private void CheckAndNextJoint()
     {
         if (StepIndex != 1) return;
@@ -182,6 +287,7 @@ public sealed partial class RobotSetupViewModel : ObservableObject
         }
     }
 
+    /// <summary>校验单个关节的模型唯一性、数值范围及方向向量并生成配置对象。</summary>
     private JointConfiguration ValidateJointDraft(JointSetupViewModel joint)
     {
         try
@@ -191,7 +297,7 @@ public sealed partial class RobotSetupViewModel : ObservableObject
                 || Joints.Any(other => other != joint && other.ModelFile.Equals(joint.ModelFile, StringComparison.OrdinalIgnoreCase)))
                 throw new InvalidDataException("模型文件与基座或其他关节重复，请重新选择。");
             var configuration = joint.ToConfiguration();
-            RobotConfigurationStore.ValidateJoint(configuration, Joints.ToList().IndexOf(joint));
+            RobotConfigurationStore.ValidateJoint(configuration, Array.IndexOf(_joints, joint));
             return configuration;
         }
         catch (Exception exception) when (exception is InvalidDataException or IOException or UnauthorizedAccessException)
@@ -202,6 +308,7 @@ public sealed partial class RobotSetupViewModel : ObservableObject
         }
     }
 
+    /// <summary>将标准坐标轴预设（±X/±Y/±Z）填入当前选中关节的旋转方向向量。</summary>
     private void SetAxisDirection(string? axis)
     {
         var direction = axis switch
@@ -216,6 +323,7 @@ public sealed partial class RobotSetupViewModel : ObservableObject
         SelectedJoint.DirectionZ = Format(direction.Item3);
     }
 
+    /// <summary>将当前关节的模型参考角直接复制为启动默认初始角。</summary>
     private void UseExportPose()
     {
         try
@@ -226,6 +334,7 @@ public sealed partial class RobotSetupViewModel : ObservableObject
         catch (InvalidDataException exception) { SetValidation(exception.Message, false); }
     }
 
+    /// <summary>执行完整机器人配置校验并更新向导验证提示文本。</summary>
     private bool ValidateCurrent()
     {
         try
@@ -241,26 +350,24 @@ public sealed partial class RobotSetupViewModel : ObservableObject
         }
     }
 
+    /// <summary>收集当前向导字段构造完整 <see cref="RobotConfiguration"/> 并调用核心规则校验。</summary>
     private RobotConfiguration BuildConfiguration(bool includeFlange = true)
     {
         ValidateModels();
         var configuration = new RobotConfiguration
         {
-            Brand = Brand.Trim(), ModelName = ModelName.Trim(), BaseFile = BaseFile,
+            Brand = Brand.Trim(),
+            ModelName = ModelName.Trim(),
+            BaseFile = BaseFile,
             Joints = Joints.Select(ValidateJointDraft).ToArray(),
-            FlangeOrigin = includeFlange ? new VectorConfiguration
-            {
-                X = Parse(FlangeX, "法兰中心 X"), Y = Parse(FlangeY, "法兰中心 Y"), Z = Parse(FlangeZ, "法兰中心 Z")
-            } : new VectorConfiguration(),
-            FlangeOrientation = includeFlange ? new OrientationConfiguration
-            {
-                A = Parse(FlangeA, "法兰 A"), B = Parse(FlangeB, "法兰 B"), C = Parse(FlangeC, "法兰 C")
-            } : new OrientationConfiguration()
+            FlangeOrigin = includeFlange ? Flange.ToOrigin() : new VectorConfiguration(),
+            FlangeOrientation = includeFlange ? Flange.ToOrientation() : new OrientationConfiguration()
         };
         RobotConfigurationStore.Validate(configuration);
         return configuration;
     }
 
+    /// <summary>检查目录、品牌、型号名及七个 STEP 源文件是否存在。</summary>
     private void ValidateModels()
     {
         if (SourceDirectory.Length == 0) throw new InvalidDataException("请先选择机器人源模型目录。");
@@ -269,6 +376,7 @@ public sealed partial class RobotSetupViewModel : ObservableObject
         RobotImportService.ValidateFiles(SourceDirectory, BaseFile, Joints.Select(joint => joint.ModelFile));
     }
 
+    /// <summary>切换当前向导页索引并重置页内校验提示。</summary>
     private void SetStep(int index)
     {
         _stepIndex = Math.Clamp(index, 0, 3);
@@ -278,48 +386,61 @@ public sealed partial class RobotSetupViewModel : ObservableObject
         UpdateCommands();
     }
 
+    /// <summary>监听基础信息编辑以清除旧验证状态。</summary>
     protected override void OnPropertyChanged(PropertyChangedEventArgs e)
     {
         base.OnPropertyChanged(e);
-        if (e.PropertyName is nameof(Brand) or nameof(ModelName) or nameof(BaseFile) or nameof(FlangeX) or nameof(FlangeY)
-            or nameof(FlangeZ) or nameof(FlangeA) or nameof(FlangeB) or nameof(FlangeC)) Invalidate();
+        if (e.PropertyName is nameof(Brand) or nameof(ModelName) or nameof(BaseFile)) Invalidate();
     }
 
+    /// <summary>订阅全部关节草稿模型的属性变更事件。</summary>
     private void BindJoints()
     {
         foreach (var joint in _joints) joint.PropertyChanged += OnJointChanged;
     }
 
+    /// <summary>响应单轴参数编辑，刷新运动链连线提示并使已校验标记失效。</summary>
     private void OnJointChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(JointSetupViewModel.ModelFile)) OnPropertyChanged(nameof(JointConnection));
         Invalidate();
     }
+
+    /// <summary>标记表单存在未保存修改并清空已通过校验状态。</summary>
     private void Invalidate()
     {
         _hasUnsavedChanges = SourceDirectory.Length > 0;
         SetValidation(string.Empty, false);
     }
 
+    /// <summary>更新校验消息与保存按钮可用状态。</summary>
     private void SetValidation(string message, bool valid)
     {
         _validated = valid;
         _validationMessage = message;
-        OnPropertyChanged(nameof(ValidationMessage)); OnPropertyChanged(nameof(CanSave));
+        OnPropertyChanged(nameof(ValidationMessage));
+        OnPropertyChanged(nameof(CanSave));
+        SaveCommand.NotifyCanExecuteChanged();
     }
 
+    /// <summary>刷新向导导航与校验命令的可执行状态。</summary>
     private void UpdateCommands()
     {
         OnPropertyChanged(nameof(CanGoBack)); OnPropertyChanged(nameof(CanGoNext)); OnPropertyChanged(nameof(CanSave));
         OnPropertyChanged(nameof(NextButtonText));
-        BackCommand.NotifyCanExecuteChanged(); NextCommand.NotifyCanExecuteChanged(); ValidateCommand.NotifyCanExecuteChanged();
+        BackCommand.NotifyCanExecuteChanged(); NextCommand.NotifyCanExecuteChanged();
+        ValidateCommand.NotifyCanExecuteChanged(); SaveCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(CanGoToPreviousJoint));
         PreviousJointCommand.NotifyCanExecuteChanged();
     }
 
+    /// <summary>按忽略大小写的文件名在当前目录模型列表中进行默认匹配。</summary>
     private string MatchFile(string name) => ModelFiles.FirstOrDefault(file => file.Equals(name, StringComparison.OrdinalIgnoreCase)) ?? string.Empty;
-    private static IReadOnlyList<JointSetupViewModel> CreateJoints() => Enumerable.Range(1, 6).Select(index => new JointSetupViewModel($"J{index}")).ToArray();
+    /// <summary>创建按 J1～J6 顺序排列的六轴向导草稿项。</summary>
+    private static JointSetupViewModel[] CreateJoints() => Enumerable.Range(1, 6).Select(index => new JointSetupViewModel($"J{index}")).ToArray();
+    /// <summary>以不变区域性格式把双精度配置数值转换为可编辑字符串。</summary>
     internal static string Format(double value) => value.ToString("R", CultureInfo.InvariantCulture);
+    /// <summary>按不变区域性小数点解析并校验为有限双精度数值。</summary>
     internal static double Parse(string text, string name)
     {
         if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) || !double.IsFinite(value))
@@ -328,8 +449,51 @@ public sealed partial class RobotSetupViewModel : ObservableObject
     }
 }
 
+/// <summary>向导中末端法兰中心与朝向的可编辑文本草稿。</summary>
+public sealed partial class FlangePoseDraft : ObservableObject
+{
+    [ObservableProperty] private string _x = string.Empty;
+    [ObservableProperty] private string _y = string.Empty;
+    [ObservableProperty] private string _z = string.Empty;
+    [ObservableProperty] private string _a = string.Empty;
+    [ObservableProperty] private string _b = string.Empty;
+    [ObservableProperty] private string _c = string.Empty;
+
+    /// <summary>清空全部法兰坐标编辑字段。</summary>
+    internal void Clear() => X = Y = Z = A = B = C = string.Empty;
+
+    /// <summary>从已有法兰配置填充文本字段。</summary>
+    internal void Load(VectorConfiguration origin, OrientationConfiguration orientation)
+    {
+        X = RobotSetupViewModel.Format(origin.X);
+        Y = RobotSetupViewModel.Format(origin.Y);
+        Z = RobotSetupViewModel.Format(origin.Z);
+        A = RobotSetupViewModel.Format(orientation.A);
+        B = RobotSetupViewModel.Format(orientation.B);
+        C = RobotSetupViewModel.Format(orientation.C);
+    }
+
+    /// <summary>解析并校验法兰中心 XYZ 坐标。</summary>
+    internal VectorConfiguration ToOrigin() => new()
+    {
+        X = RobotSetupViewModel.Parse(X, "法兰中心 X"),
+        Y = RobotSetupViewModel.Parse(Y, "法兰中心 Y"),
+        Z = RobotSetupViewModel.Parse(Z, "法兰中心 Z")
+    };
+
+    /// <summary>解析并校验法兰方向 Rz(A)·Ry(B)·Rx(C) 角度。</summary>
+    internal OrientationConfiguration ToOrientation() => new()
+    {
+        A = RobotSetupViewModel.Parse(A, "法兰 A"),
+        B = RobotSetupViewModel.Parse(B, "法兰 B"),
+        C = RobotSetupViewModel.Parse(C, "法兰 C")
+    };
+}
+
+/// <summary>向导中单个关节的参数编辑草稿行模型。</summary>
 public sealed partial class JointSetupViewModel(string name) : ObservableObject
 {
+    /// <summary>关节名称（J1～J6）。</summary>
     public string Name { get; } = name;
     [ObservableProperty] private string _modelFile = string.Empty;
     [ObservableProperty] private string _minimum = string.Empty;
@@ -343,6 +507,7 @@ public sealed partial class JointSetupViewModel(string name) : ObservableObject
     [ObservableProperty] private string _directionY = string.Empty;
     [ObservableProperty] private string _directionZ = string.Empty;
 
+    /// <summary>把文本草稿字段解析并校验为不可变的 <see cref="JointConfiguration"/>。</summary>
     internal JointConfiguration ToConfiguration() => new()
     {
         Name = Name, ModelFile = ModelFile,
@@ -364,6 +529,7 @@ public sealed partial class JointSetupViewModel(string name) : ObservableObject
         }
     };
 
+    /// <summary>从已有 <see cref="JointConfiguration"/> 回填关节向导编辑字段。</summary>
     internal void Load(JointConfiguration joint)
     {
         ModelFile = joint.ModelFile;

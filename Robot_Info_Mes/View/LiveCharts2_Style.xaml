@@ -11,15 +11,6 @@
         <Setter Property="DataLabelsPosition" Value="ChartCenter" />
         <Setter Property="DataLabelsSize" Value="18" />
         <Setter Property="Fill" Value="#4B6587" />
-        <!--  旧渐变填充方案保留为视觉备选；当前使用固定主题蓝以提高大屏对比度。  -->
-        <!--<Setter Property="Fill">
-            <Setter.Value>
-                <lvc:LinearGradientPaint
-                    Colors="#4B6587, #DCEDC2"
-                    StartPoint="0.5, 0"
-                    EndPoint="0.5, 1" />
-            </Setter.Value>
-        </Setter>-->
         <Setter Property="DataLabelsPaint" Value="#4B6587" />
         <Setter Property="HoverPushout" Value="0" />
         <Setter Property="InnerRadius" Value="28" />
@@ -38,9 +29,4 @@
         <Setter Property="OuterRadiusOffset" Value="0" />
         <Setter Property="RelativeOuterRadius" Value="0" />
     </Style>
-
-
-
-
-
 </ResourceDictionary>

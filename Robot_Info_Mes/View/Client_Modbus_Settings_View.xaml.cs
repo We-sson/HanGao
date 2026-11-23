@@ -7,7 +7,7 @@ namespace Robot_Info_Mes.View;
 /// </summary>
 public partial class Client_Modbus_Settings_View : UserControl
 {
-    /// <summary>装载视图；校验、保存和服务重启全部由 Robot_Info_VM 处理。</summary>
+    /// <summary>装载视图；校验、保存和服务重启全部由绑定的 <c>RobotModbusFeature</c> 处理。</summary>
     public Client_Modbus_Settings_View()
     {
         InitializeComponent();

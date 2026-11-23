@@ -13,16 +13,16 @@ internal static class MesRobotCommunicationChecks
 {
     public static async Task RunAsync(Robot_Info_VM vm, Func<double[], double, Task> verifyDisplay)
     {
-        var simulation = vm.Digital_Simulation
+        var simulation = vm.Simulation.Model
             ?? throw new InvalidOperationException("MES 采集端未初始化三维仿真。");
-        var model = vm.Mes_Robot_Info_Model_Data;
+        var model = vm.Production.Mes_Robot_Info_Model_Data;
         var originalCount = model.Robot_Work_ABCD_Number;
         var server = new Socket_Receive
         {
             Socket_Robot = Socket_Robot_Protocols_Enum.KUKA,
             UseFramedReceive = true,
-            Robot_Info_Model_Data_Delegate = vm.Robot_Mes_Info_Receive_Method,
-            Socket_ErrorInfo_delegate = vm.Socket_Robot_ErrorLog_Show
+            Robot_Info_Model_Data_Delegate = vm.Production.ReceiveRobotFrame,
+            Socket_ErrorInfo_delegate = vm.Production.HandleRobotError
         };
         server.Server_Strat(IPAddress.Loopback.ToString(), "0");
         try

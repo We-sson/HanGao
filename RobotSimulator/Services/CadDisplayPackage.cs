@@ -34,6 +34,7 @@ internal sealed class CadDisplayPackage
     /// <summary>调色板颜色数，用于校验面颜色索引。</summary>
     public int ColorCount => _palette.Length / 3;
 
+    /// <summary>从 Brotli 压缩流反序列化 <c>.cad</c> 显示缓存包，校验魔数、版本、面数及 BREP 长度。</summary>
     public static CadDisplayPackage Read(Stream source)
     {
         using var brotli = new BrotliStream(source, CompressionMode.Decompress, leaveOpen: true);
@@ -81,6 +82,7 @@ internal sealed class CadDisplayPackage
         return slot >= 0 && slot < _faceColorIndices.Length ? _faceColorIndices[slot] : 0;
     }
 
+    /// <summary>按颜色槽位返回对应 sRGB 颜色；越界槽位退回白色。</summary>
     public Quantity_Color PaletteColor(int slot)
     {
         if (slot < 0 || slot * 3 + 2 >= _palette.Length) return CadColors.Srgb(255, 255, 255);
@@ -91,6 +93,7 @@ internal sealed class CadDisplayPackage
 /// <summary>sRGB 颜色转换：Macad 的 Quantity_Color 只有在 sRGB 枚举下才与原始面色一致。</summary>
 internal static class CadColors
 {
+    /// <summary>以 sRGB 空间创建 Macad/OCCT 颜色值，确保与原始 STEP 面色一致。</summary>
     internal static Quantity_Color Srgb(byte r, byte g, byte b) =>
         new(r / 255.0, g / 255.0, b / 255.0, Quantity_TypeOfColor.sRGB);
 }

@@ -10,14 +10,7 @@
     <SolidColorBrush x:Key="全局_按钮_蓝颜色" Color="#4B6587" />
     <SolidColorBrush x:Key="全局_按钮_灰蓝颜色" Color="#6f7788" />
     <!--  辅助工艺状态色，供卡片、按钮和图表区分不同信息层级。  -->
-    <SolidColorBrush x:Key="全局_按钮_青绿颜色" Color="#ced89e" />
-    <SolidColorBrush x:Key="全局_按钮_深青颜色" Color="#adcf9f" />
-    <SolidColorBrush x:Key="全局_按钮_深青黄颜色" Color="#f4d06f" />
     <SolidColorBrush x:Key="全局_按钮_棕色颜色" Color="#ca955c" />
-    <SolidColorBrush x:Key="全局_按钮_深棕色颜色" Color="#876445" />
-    <SolidColorBrush x:Key="全局_按钮_浅棕色颜色" Color="#eddfb3" />
-
-    <SolidColorBrush x:Key="全局_按钮_黑绿颜色" Color="#06623b" />
 
     <SolidColorBrush x:Key="全局_按钮_深蓝颜色" Color="#022340" />
     <SolidColorBrush x:Key="全局_按钮_浅蓝颜色" Color="#303E50" />
@@ -26,17 +19,11 @@
 
     <!--  通用强调、成功、警告及中性色。  -->
     <SolidColorBrush x:Key="全局_按钮_黄颜色" Color="#FEDD6C" />
-    <SolidColorBrush x:Key="全局_按钮_深黄颜色" Color="#E09603" />
-    <SolidColorBrush x:Key="全局_按钮_灰白颜色" Color="#A4B0BF" />
     <SolidColorBrush x:Key="全局_按钮_绿颜色" Color="#76BA99" />
     <SolidColorBrush x:Key="全局_按钮_青颜色" Color="#4C7087" />
-    <SolidColorBrush x:Key="全局_按钮_深绿颜色" Color="#4E874C" />
     <SolidColorBrush x:Key="全局_按钮_灰颜色" Color="#bfbfbf" />
     <SolidColorBrush x:Key="全局_按钮_深灰颜色" Color="#AAAAAA" />
     <SolidColorBrush x:Key="全局_按钮_黑颜色" Color="#434343" />
-    <SolidColorBrush x:Key="全局_按钮_青红颜色" Color="#F2856D" />
-
-
 
     <!--  OEE 图表指标颜色，与 Work_Factor_Seried_Model 中的曲线颜色保持一致。  -->
     <SolidColorBrush x:Key="OEE_平均节拍_颜色" Color="#FF268A83" />
@@ -52,14 +39,9 @@
     <SolidColorBrush x:Key="OEE_节拍外时间_颜色" Color="#FF3E4756" />
     <SolidColorBrush x:Key="OEE_节拍外时间_浅颜色" Color="#143E4756" />
 
-
-    <!--  数字/中文统一使用微软正黑体，英文使用 Calibri，保证大屏数字与说明文字清晰。  -->
+    <!--  数字和中文统一使用微软正黑体，保证大屏数字与说明文字清晰。  -->
     <FontFamily x:Key="全局_文字_数字字体">Microsoft JhengHei UI</FontFamily>
     <FontFamily x:Key="全局_文字_中文字体">Microsoft JhengHei UI</FontFamily>
-    <FontFamily x:Key="全局_文字_英文字体">Calibri</FontFamily>
-
-
-
 
     <!--  卡片和弹层共用的轻阴影，统一视觉层级并避免各页面重复参数。  -->
     <DropShadowEffect

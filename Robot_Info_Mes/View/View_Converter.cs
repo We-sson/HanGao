@@ -1,33 +1,16 @@
 ﻿using System;
-using System.Collections.Generic;
-using System.ComponentModel;
 using System.Globalization;
 using System.Linq;
-using System.Reflection;
-using System.Text;
-using System.Threading.Tasks;
 using System.Windows.Data;
 using System.Windows.Markup;
 
 namespace Robot_Info_Mes.View
 {
     /// <summary>
-    /// 视图转换器命名空间的占位类型；具体转换逻辑由同文件中的转换器实现。
-    /// </summary>
-    public  class View_Converter
-    {
-    }
-
-
-
-
-    /// <summary>
     /// XAML 标记扩展：把一个枚举类型展开成所有枚举值，供 ComboBox 等 ItemsSource 直接绑定。
     /// </summary>
     public class EnumBindingSourceExtension : MarkupExtension
     {
-
-
         /// <summary>
         /// 要展开的枚举类型。
         /// </summary>
@@ -51,73 +34,8 @@ namespace Robot_Info_Mes.View
         /// <returns>按枚举声明值组成的可枚举集合。</returns>
         public override object ProvideValue(IServiceProvider serviceProvider)
         {
-
             // 返回 Enum 而不是基础整数，使后续 Description 转换器仍能读取字段特性。
             return Enum.GetValues(Enum_List!).Cast<Enum>();
-
-        }
-
-
-    }
-
-
-
-    /// <summary>
-    /// 将枚举成员的 <see cref="DescriptionAttribute"/> 转换为面向用户的中文说明。
-    /// </summary>
-    public class EnumDescriptionConverter : IValueConverter
-    {
-        /// <summary>
-        /// 读取枚举字段的 Description；未配置特性或反射失败时退回枚举名称。
-        /// </summary>
-        /// <param name="enumObj">待显示的枚举值。</param>
-        /// <returns>描述文本；没有描述时为枚举值自身的字符串。</returns>
-        public static string? GetEnumDescription(object enumObj)
-        {
-            try
-            {
-
-                if (enumObj == null) { return enumObj?.ToString()!; }
-
-
-                // 枚举的特性挂在成员字段上，需先由成员名称找到 FieldInfo。
-                FieldInfo? fieldInfo = enumObj.GetType().GetField(enumObj.ToString()!);
-
-
-                if (fieldInfo == null) { return enumObj?.ToString()!; }
-
-
-                object[] attribArray = fieldInfo.GetCustomAttributes(false);
-
-                // 成员可能同时带 ModelId 等其它特性，按类型查找 Description，避免依赖声明顺序。
-                DescriptionAttribute? attrib = attribArray!.OfType<DescriptionAttribute>().FirstOrDefault();
-                return attrib?.Description ?? enumObj.ToString()!;
-            }
-            catch (Exception)
-            {
-                return enumObj?.ToString()!;
-
-
-            }
-        }
-
-        /// <summary>
-        /// 将绑定源枚举转换为界面显示文本。
-        /// </summary>
-        public object? Convert(object value, Type targetType, object parameter, CultureInfo culture)
-        {
-            //Enum _Enum = value as Enum;
-            //Enum myEnum = (Enum)value;
-            string? description = new(GetEnumDescription(value));
-            return description;
-        }
-
-        /// <summary>
-        /// 保留传入值；该转换器实际用于单向显示，反向写入不负责解析枚举。
-        /// </summary>
-        public object? ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
-        {
-            return value;
         }
     }
 
@@ -146,7 +64,7 @@ namespace Robot_Info_Mes.View
                 return targetIndex;
             }
 
-            return System.Windows.Data.Binding.DoNothing;
+            return Binding.DoNothing;
         }
 
         /// <summary>
@@ -157,5 +75,4 @@ namespace Robot_Info_Mes.View
             return int.TryParse(parameter?.ToString(), out index);
         }
     }
-
 }

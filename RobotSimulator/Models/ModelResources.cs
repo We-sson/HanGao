@@ -28,9 +28,12 @@ public static class ModelResources
     /// <summary>打开内嵌工装显示缓存或其配置。</summary>
     public static Stream OpenWork(string id, string fileName) => Open($"WorkModels/{id}/{RuntimeFileName(fileName)}");
 
+    /// <summary>获取指定内置工具目录内唯一预编译模型的源 STEP 文件名。</summary>
     internal static string GetToolModelFile(string id) => GetSingleModelFile("ToolModels/", id, "Tool");
+    /// <summary>获取指定内置工装目录内唯一预编译模型的源 STEP 文件名。</summary>
     internal static string GetWorkModelFile(string id) => GetSingleModelFile("WorkModels/", id, "工装");
 
+    /// <summary>扫描内嵌资源目录并校验该附件仅含单个 <c>.cad</c> 显示缓存文件。</summary>
     private static string GetSingleModelFile(string resourcePrefix, string id, string kind)
     {
         var prefix = $"{resourcePrefix}{id}/";

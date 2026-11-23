@@ -4,7 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:macad="clr-namespace:Macad.Interaction.Panels;assembly=Macad.Interaction"
     x:Name="ViewerRoot"
-    Background="{DynamicResource 全局_按钮_白颜色}">
+    Background="#F1F4F6">
     <!--  状态文字叠加在视口底部的 OverlayContent 中，让三维视口铺满控件全高。  -->
     <Grid>
         <macad:ViewportPanel x:Name="RenderView">

@@ -154,6 +154,12 @@ namespace Robot_Info_Mes.Model
             return Read_Xml<T1>(rejectUnknownMembers: typeof(T1) == typeof(RobotInfoModbusConfiguration));
         }
 
+        private static readonly ConcurrentDictionary<Type, XmlSerializer> XmlSerializers = new();
+
+        /// <summary>按模型类型缓存默认 <see cref="XmlSerializer"/>，避免高频读写重复通过反射构建序列化器。</summary>
+        private static XmlSerializer GetXmlSerializer(Type type) => XmlSerializers.GetOrAdd(type, static t => new XmlSerializer(t));
+
+        /// <summary>在配置文件首次创建时为特殊模型构造带默认点位或默认设备列表的实例。</summary>
         private static T1 CreateDefaultXmlModel<T1>() where T1 : new()
         {
             if (typeof(T1) == typeof(RobotInfoModbusConfiguration))
@@ -236,6 +242,7 @@ namespace Robot_Info_Mes.Model
 
 
 
+        /// <summary>将持久化模型类型映射到 ProgramData 下的相对目录与文件名。</summary>
         private static (string FolderName, string FileName) GetXmlRelativeLocation<T1>() => typeof(T1) switch
         {
             // 不随月份变化的应用配置。
@@ -301,8 +308,7 @@ namespace Robot_Info_Mes.Model
                 using var ms = new MemoryStream(16 * 1024);
                 using (var writer = XmlWriter.Create(ms, settings))
                 {
-                    var serializer = new XmlSerializer(typeof(T1));
-                    serializer.Serialize(writer, _Data, ns);
+                    GetXmlSerializer(typeof(T1)).Serialize(writer, _Data, ns);
                 }
 
                 return ms.ToArray();
@@ -373,6 +379,7 @@ namespace Robot_Info_Mes.Model
             }
         }
 
+        /// <summary>清除目标文件的只读、隐藏或系统属性，避免原子替换前写入被拒绝。</summary>
         private static void EnsureFileWritable(string filePath)
         {
             if (!File.Exists(filePath))
@@ -415,20 +422,12 @@ namespace Robot_Info_Mes.Model
         /// <exception cref="Exception">文件不存在、内容损坏或结构不匹配时抛出带原因的异常。</exception>
         public static T1 Read_Xml<T1>(bool rejectUnknownMembers = false) where T1 : new()
         {
-            T1 _Val = new();
-
-
-
-
-
             try
             {
-
                 string _Path = GetXml_Path<T1>(Get_Xml_File_Enum.File_Path);
 
-
                 // XmlSerializer 会按照公开属性恢复对象图；[XmlIgnore] 的运行期对象由模型默认值重建。
-                var xmlSerializer = new XmlSerializer(typeof(T1));
+                var xmlSerializer = rejectUnknownMembers ? new XmlSerializer(typeof(T1)) : GetXmlSerializer(typeof(T1));
                 if (rejectUnknownMembers)
                 {
                     xmlSerializer.UnknownElement += (_, eventArgs) =>
@@ -440,31 +439,18 @@ namespace Robot_Info_Mes.Model
                             $"XML 包含未知属性 {eventArgs.Attr.Name}，" +
                             $"位置：第 {eventArgs.LineNumber} 行，第 {eventArgs.LinePosition} 列。");
                 }
-                //if (!File.Exists(@"Date\XmlDate.xml")) ToXmlString();
                 // 允许与写入替换或只读查询并发，不因读取持有排他删除/写入共享锁。
                 using var stream = new FileStream(_Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
                 using var reader = new StreamReader(stream);
 
-
-                //User_Log_Add("读取文件成功: " + _Path, Log_Show_Window_Enum.Home);
-
-
-
-                return _Val = (T1)xmlSerializer.Deserialize(reader)!;
-
-
+                return (T1)xmlSerializer.Deserialize(reader)!;
             }
             catch (Exception e)
             {
-
                 throw new Exception(
                     $"读取“{typeof(T1).Name}”文件失败！原因：{e.GetBaseException().Message}",
                     e);
             }
-
-
-
-
         }
 
 

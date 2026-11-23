@@ -36,6 +36,14 @@ public sealed class PoseConfiguration
     public double B { get; set; }
     /// <summary>组合旋转中绕 X 轴的 C 角，单位度。</summary>
     public double C { get; set; }
+
+    /// <summary>判断六个位姿分量是否均为有限数值。</summary>
+    public bool IsFinite() =>
+        double.IsFinite(X) && double.IsFinite(Y) && double.IsFinite(Z)
+        && double.IsFinite(A) && double.IsFinite(B) && double.IsFinite(C);
+
+    /// <summary>创建当前位姿的深拷贝。</summary>
+    public PoseConfiguration Clone() => new() { X = X, Y = Y, Z = Z, A = A, B = B, C = C };
 }
 
 /// <summary>开发时确定的固定法兰方向。</summary>
@@ -103,18 +111,11 @@ public sealed class VectorConfiguration
 /// <summary>只读机器人配置入口，不提供外部加载、保存、覆盖或旧版迁移。</summary>
 public static class RobotConfigurationStore
 {
-    /// <summary>开发配置严格符合当前字段结构，多余字段直接报错。</summary>
-    private static readonly JsonSerializerOptions SerializerOptions = new()
-    {
-        PropertyNameCaseInsensitive = true,
-        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow
-    };
-
     /// <summary>从内嵌资源读取固定参数并校验，不读取程序目录中的机器人 JSON。</summary>
     public static RobotConfiguration LoadBuiltIn(string modelId)
     {
         using var stream = ModelResources.OpenRobot(modelId, $"{modelId}.robot.json");
-        var configuration = JsonSerializer.Deserialize<RobotConfiguration>(stream, SerializerOptions)
+        var configuration = JsonSerializer.Deserialize<RobotConfiguration>(stream, AttachmentConfigurationStore.JsonOptions)
             ?? throw new InvalidDataException("内置机器人配置内容为空。");
         Validate(configuration);
         return configuration;

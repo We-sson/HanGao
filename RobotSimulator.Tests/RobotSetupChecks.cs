@@ -23,7 +23,7 @@ internal static class RobotSetupChecks
         Check(vm.ModelFiles.Count == 7 && vm.Joints.Count == 6 && vm.BaseFile == "Base.STEP", "Model mapping was not detected.");
         Check(vm.Brand.Length == 0
             && vm.Joints.All(joint => joint.Minimum.Length == 0 && joint.OriginX.Length == 0)
-            && vm.FlangeA.Length == 0, "Unmeasured calibration was silently filled in.");
+            && vm.Flange.A.Length == 0, "Unmeasured calibration was silently filled in.");
         vm.NextCommand.Execute(null);
         Check(vm.StepIndex == 0 && vm.ValidationMessage.Contains("品牌"), "Missing robot brand advanced past step 0.");
         vm.Brand = "KUKA";
@@ -36,7 +36,7 @@ internal static class RobotSetupChecks
         var output = RobotImportService.Save(directory, configuration);
         Check(output == Path.Combine(directory, "NewRobot.robot.json"), "Robot source config did not match its directory.");
         vm.SelectDirectory(directory);
-        Check(vm.Brand == "KUKA" && vm.Joints[1].HomeAngle == "-90" && vm.FlangeZ == "1055", "Existing calibration was not loaded.");
+        Check(vm.Brand == "KUKA" && vm.Joints[1].HomeAngle == "-90" && vm.Flange.Z == "1055", "Existing calibration was not loaded.");
         vm.NextCommand.Execute(null);
         vm.Joints[0].DirectionZ = "0";
         vm.NextCommand.Execute(null);
@@ -121,6 +121,19 @@ internal static class RobotSetupChecks
         vm.NextCommand.Execute(null);
         Check(vm.SelectedJoint.Name == "J2" && vm.StepIndex == 1,
             "Checking J1 incorrectly required the other five joints to be mapped first.");
+
+        var wizardVm = new RobotSetupViewModel();
+        wizardVm.PickDirectoryRequested = () => directory;
+        wizardVm.ConfirmRequested = (_, _) => false;
+        wizardVm.ChooseDirectoryCommand.Execute(null);
+        wizardVm.Brand = "Modified";
+        var cancelArgs = new System.ComponentModel.CancelEventArgs();
+        wizardVm.ClosingCommand.Execute(cancelArgs);
+        Check(cancelArgs.Cancel, "ClosingCommand did not cancel when confirmation was declined.");
+        wizardVm.ConfirmRequested = (_, _) => true;
+        var allowArgs = new System.ComponentModel.CancelEventArgs();
+        wizardVm.ClosingCommand.Execute(allowArgs);
+        Check(!allowArgs.Cancel, "ClosingCommand canceled even though confirmation was accepted.");
 
         Console.WriteLine("PASS: developer robot wizard mapping, measured inputs, roundtrip, validation and non-destructive source saves");
     }

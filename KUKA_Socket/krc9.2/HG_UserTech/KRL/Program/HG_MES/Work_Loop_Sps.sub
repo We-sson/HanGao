@@ -7,7 +7,7 @@ LOOP
 SUBMIT_CYCLE (12, #PRIO_NORMAL)
 
 Work_Data()
-
+Work_Air_Int()
 ENDLOOP
 END
 

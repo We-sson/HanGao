@@ -2,13 +2,10 @@
     x:Class="Robot_Info_Mes.Client_Window"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:Enum_Converter="clr-namespace:Robot_Info_Mes.View"
     xmlns:Robot="clr-namespace:Roboto_Socket_Library.Model;assembly=Roboto_Socket_Library"
     xmlns:View="clr-namespace:Robot_Info_Mes.View"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:i="http://schemas.microsoft.com/xaml/behaviors"
-    xmlns:local="clr-namespace:Robot_Info_Mes"
-    xmlns:lvc="clr-namespace:LiveChartsCore.SkiaSharpView.WPF;assembly=LiveChartsCore.SkiaSharpView.WPF"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:viewer="clr-namespace:RobotSimulator.Controls;assembly=RobotSimulator"
     Title="{Binding Window_Version, StringFormat={}设备运行状态读取上位机 V{0}}"
@@ -26,8 +23,6 @@
         </i:EventTrigger>
     </i:Interaction.Triggers>
     <Window.Resources>
-        <!--  将机器人/工艺枚举显示为 DescriptionAttribute 中的现场中文名称。  -->
-        <Enum_Converter:EnumDescriptionConverter x:Key="EnumDescriptionConverter" />
         <!--  工作区切换器已移至顶部命令栏居中，此处隐藏 TabPanel 头部，保留 TabControl 结构与页面按需卸载语义。  -->
         <Style x:Key="Client_Workspace_SwitchItem" TargetType="{x:Type RadioButton}">
             <Setter Property="Height" Value="28" />
@@ -96,7 +91,21 @@
                 </Setter.Value>
             </Setter>
         </Style>
-
+        <Style x:Key="StatusBarDividerStyle" TargetType="Border">
+            <Setter Property="Margin" Value="0,2" />
+            <Setter Property="Background" Value="#DDE3E9" />
+        </Style>
+        <Style x:Key="StatusBarCaptionStyle" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{DynamicResource 全局_文字_中文字体}" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Foreground" Value="#8793A2" />
+        </Style>
+        <Style x:Key="CommandBarPopupStyle" TargetType="Popup">
+            <Setter Property="AllowsTransparency" Value="True" />
+            <Setter Property="Placement" Value="Bottom" />
+            <Setter Property="PopupAnimation" Value="Fade" />
+            <Setter Property="StaysOpen" Value="False" />
+        </Style>
     </Window.Resources>
     <Grid Background="{DynamicResource 全局_背景_白颜色}">
         <Grid.ColumnDefinitions>
@@ -183,16 +192,16 @@
                                     <Style TargetType="Ellipse">
                                         <Setter Property="Fill" Value="#E1E7ED" />
                                         <Style.Triggers>
-                                            <DataTrigger Binding="{Binding Mes_Info_Parameters.Socket_Client_Type_State}" Value="{x:Static Robot:Socket_Robot_Type_Enum.Connecting}">
+                                            <DataTrigger Binding="{Binding Communication.KanbanClient.Socket_Client_Type_State}" Value="{x:Static Robot:Socket_Robot_Type_Enum.Connecting}">
                                                 <Setter Property="Fill" Value="#DCEAF7" />
                                             </DataTrigger>
-                                            <DataTrigger Binding="{Binding Mes_Info_Parameters.Socket_Client_Type_State}" Value="{x:Static Robot:Socket_Robot_Type_Enum.Ready}">
+                                            <DataTrigger Binding="{Binding Communication.KanbanClient.Socket_Client_Type_State}" Value="{x:Static Robot:Socket_Robot_Type_Enum.Ready}">
                                                 <Setter Property="Fill" Value="#D9F0E3" />
                                             </DataTrigger>
-                                            <DataTrigger Binding="{Binding Mes_Info_Parameters.Socket_Client_Type_State}" Value="{x:Static Robot:Socket_Robot_Type_Enum.Working}">
+                                            <DataTrigger Binding="{Binding Communication.KanbanClient.Socket_Client_Type_State}" Value="{x:Static Robot:Socket_Robot_Type_Enum.Working}">
                                                 <Setter Property="Fill" Value="#F7E8C4" />
                                             </DataTrigger>
-                                            <DataTrigger Binding="{Binding Mes_Info_Parameters.Socket_Client_Type_State}" Value="{x:Static Robot:Socket_Robot_Type_Enum.Error}">
+                                            <DataTrigger Binding="{Binding Communication.KanbanClient.Socket_Client_Type_State}" Value="{x:Static Robot:Socket_Robot_Type_Enum.Error}">
                                                 <Setter Property="Fill" Value="#F6D9D4" />
                                             </DataTrigger>
                                         </Style.Triggers>
@@ -204,16 +213,16 @@
                                     <Style TargetType="Ellipse">
                                         <Setter Property="Fill" Value="#8793A2" />
                                         <Style.Triggers>
-                                            <DataTrigger Binding="{Binding Mes_Info_Parameters.Socket_Client_Type_State}" Value="{x:Static Robot:Socket_Robot_Type_Enum.Connecting}">
+                                            <DataTrigger Binding="{Binding Communication.KanbanClient.Socket_Client_Type_State}" Value="{x:Static Robot:Socket_Robot_Type_Enum.Connecting}">
                                                 <Setter Property="Fill" Value="#3979A8" />
                                             </DataTrigger>
-                                            <DataTrigger Binding="{Binding Mes_Info_Parameters.Socket_Client_Type_State}" Value="{x:Static Robot:Socket_Robot_Type_Enum.Ready}">
+                                            <DataTrigger Binding="{Binding Communication.KanbanClient.Socket_Client_Type_State}" Value="{x:Static Robot:Socket_Robot_Type_Enum.Ready}">
                                                 <Setter Property="Fill" Value="#2C8659" />
                                             </DataTrigger>
-                                            <DataTrigger Binding="{Binding Mes_Info_Parameters.Socket_Client_Type_State}" Value="{x:Static Robot:Socket_Robot_Type_Enum.Working}">
+                                            <DataTrigger Binding="{Binding Communication.KanbanClient.Socket_Client_Type_State}" Value="{x:Static Robot:Socket_Robot_Type_Enum.Working}">
                                                 <Setter Property="Fill" Value="#D49A2E" />
                                             </DataTrigger>
-                                            <DataTrigger Binding="{Binding Mes_Info_Parameters.Socket_Client_Type_State}" Value="{x:Static Robot:Socket_Robot_Type_Enum.Error}">
+                                            <DataTrigger Binding="{Binding Communication.KanbanClient.Socket_Client_Type_State}" Value="{x:Static Robot:Socket_Robot_Type_Enum.Error}">
                                                 <Setter Property="Fill" Value="#BD5141" />
                                             </DataTrigger>
                                         </Style.Triggers>
@@ -224,33 +233,31 @@
 
                         <StackPanel Margin="0,0,5,0" VerticalAlignment="Center">
                             <TextBlock
-                                FontFamily="{DynamicResource 全局_文字_中文字体}"
-                                FontSize="11"
-                                Foreground="#8793A2"
+                                Style="{StaticResource StatusBarCaptionStyle}"
                                 Text="看板连接状态" />
                             <TextBlock
                                 FontFamily="{DynamicResource 全局_文字_中文字体}"
                                 FontSize="15"
                                 FontWeight="SemiBold"
-                                ToolTip="{Binding Mes_Info_Parameters.Last_Communication_Error}">
+                                ToolTip="{Binding Communication.KanbanClient.Last_Communication_Error}">
                                 <TextBlock.Style>
                                     <Style TargetType="TextBlock">
                                         <Setter Property="Foreground" Value="#65758A" />
                                         <Setter Property="Text" Value="等待连接" />
                                         <Style.Triggers>
-                                            <DataTrigger Binding="{Binding Mes_Info_Parameters.Socket_Client_Type_State}" Value="{x:Static Robot:Socket_Robot_Type_Enum.Connecting}">
+                                            <DataTrigger Binding="{Binding Communication.KanbanClient.Socket_Client_Type_State}" Value="{x:Static Robot:Socket_Robot_Type_Enum.Connecting}">
                                                 <Setter Property="Foreground" Value="#3979A8" />
                                                 <Setter Property="Text" Value="连接中" />
                                             </DataTrigger>
-                                            <DataTrigger Binding="{Binding Mes_Info_Parameters.Socket_Client_Type_State}" Value="{x:Static Robot:Socket_Robot_Type_Enum.Ready}">
+                                            <DataTrigger Binding="{Binding Communication.KanbanClient.Socket_Client_Type_State}" Value="{x:Static Robot:Socket_Robot_Type_Enum.Ready}">
                                                 <Setter Property="Foreground" Value="#286E4A" />
                                                 <Setter Property="Text" Value="已连接" />
                                             </DataTrigger>
-                                            <DataTrigger Binding="{Binding Mes_Info_Parameters.Socket_Client_Type_State}" Value="{x:Static Robot:Socket_Robot_Type_Enum.Working}">
+                                            <DataTrigger Binding="{Binding Communication.KanbanClient.Socket_Client_Type_State}" Value="{x:Static Robot:Socket_Robot_Type_Enum.Working}">
                                                 <Setter Property="Foreground" Value="#946814" />
                                                 <Setter Property="Text" Value="发送数据中" />
                                             </DataTrigger>
-                                            <DataTrigger Binding="{Binding Mes_Info_Parameters.Socket_Client_Type_State}" Value="{x:Static Robot:Socket_Robot_Type_Enum.Error}">
+                                            <DataTrigger Binding="{Binding Communication.KanbanClient.Socket_Client_Type_State}" Value="{x:Static Robot:Socket_Robot_Type_Enum.Error}">
                                                 <Setter Property="Foreground" Value="#A14335" />
                                                 <Setter Property="Text" Value="重连中" />
                                             </DataTrigger>
@@ -261,10 +268,7 @@
                         </StackPanel>
                     </StackPanel>
 
-                    <Border
-                        Grid.Column="1"
-                        Margin="0,2"
-                        Background="#DDE3E9" />
+                    <Border Grid.Column="1" Style="{StaticResource StatusBarDividerStyle}" />
 
                     <StackPanel
                         Grid.Column="2"
@@ -272,10 +276,9 @@
                         VerticalAlignment="Center">
 
                         <TextBlock
-                            FontFamily="{DynamicResource 全局_文字_中文字体}"
                             FontSize="13"
                             FontWeight="SemiBold"
-                            Foreground="#8793A2"
+                            Style="{StaticResource StatusBarCaptionStyle}"
                             Text="OEE 看板服务器信息" />
                         <TextBlock
                             FontFamily="{DynamicResource 全局_文字_数字字体}"
@@ -283,17 +286,14 @@
                             Foreground="#8A96A5">
                             <TextBlock.Text>
                                 <MultiBinding StringFormat="{}{0}:{1}">
-                                    <Binding Path="File_Int_Parameters.Mes_Run_Parameters.Sever_Mes_Info_IP" />
-                                    <Binding Path="File_Int_Parameters.Mes_Run_Parameters.Sever_Mes_Info_Port" />
+                                    <Binding Path="Communication.RunParameters.Sever_Mes_Info_IP" />
+                                    <Binding Path="Communication.RunParameters.Sever_Mes_Info_Port" />
                                 </MultiBinding>
                             </TextBlock.Text>
                         </TextBlock>
                     </StackPanel>
 
-                    <Border
-                        Grid.Column="3"
-                        Margin="0,2"
-                        Background="#DDE3E9" />
+                    <Border Grid.Column="3" Style="{StaticResource StatusBarDividerStyle}" />
 
                     <StackPanel
                         Grid.Column="4"
@@ -301,23 +301,21 @@
                         VerticalAlignment="Center"
                         ToolTip="Ping 仅表示主机网络可达，不代表看板端口和业务回执正常。">
                         <TextBlock
-                            FontFamily="{DynamicResource 全局_文字_中文字体}"
-                            FontSize="11"
-                            Foreground="#8793A2"
+                            Style="{StaticResource StatusBarCaptionStyle}"
                             Text="网络 Ping" />
                         <TextBlock
                             FontFamily="Consolas"
                             FontSize="15"
                             FontWeight="SemiBold"
-                            Text="{Binding Mes_Info_Parameters.Ping_Latency_Text}">
+                            Text="{Binding Communication.KanbanClient.Ping_Latency_Text}">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock">
                                     <Setter Property="Foreground" Value="#65758A" />
                                     <Style.Triggers>
-                                        <DataTrigger Binding="{Binding Mes_Info_Parameters.Ping_Is_Reachable}" Value="True">
+                                        <DataTrigger Binding="{Binding Communication.KanbanClient.Ping_Is_Reachable}" Value="True">
                                             <Setter Property="Foreground" Value="#286E4A" />
                                         </DataTrigger>
-                                        <DataTrigger Binding="{Binding Mes_Info_Parameters.Ping_Is_Reachable}" Value="False">
+                                        <DataTrigger Binding="{Binding Communication.KanbanClient.Ping_Is_Reachable}" Value="False">
                                             <Setter Property="Foreground" Value="#A14335" />
                                         </DataTrigger>
                                     </Style.Triggers>
@@ -326,10 +324,7 @@
                         </TextBlock>
                     </StackPanel>
 
-                    <Border
-                        Grid.Column="5"
-                        Margin="0,2"
-                        Background="#DDE3E9" />
+                    <Border Grid.Column="5" Style="{StaticResource StatusBarDividerStyle}" />
 
                     <!--  本机 Modbus TCP 服务端监听状态。  -->
                     <StackPanel
@@ -338,9 +333,7 @@
                         VerticalAlignment="Center"
                         ToolTip="{Binding Modbus.ModbusLastErrorText}">
                         <TextBlock
-                            FontFamily="{DynamicResource 全局_文字_中文字体}"
-                            FontSize="11"
-                            Foreground="#8793A2"
+                            Style="{StaticResource StatusBarCaptionStyle}"
                             Text="Modbus服务端" />
                         <TextBlock
                             FontFamily="{DynamicResource 全局_文字_中文字体}"
@@ -360,10 +353,7 @@
                         </TextBlock>
                     </StackPanel>
 
-                    <Border
-                        Grid.Column="7"
-                        Margin="0,2"
-                        Background="#DDE3E9" />
+                    <Border Grid.Column="7" Style="{StaticResource StatusBarDividerStyle}" />
 
                     <!--  Modbus TCP 服务端监听地址独立显示，避免与运行状态挤在同一列。  -->
                     <StackPanel
@@ -372,9 +362,7 @@
                         VerticalAlignment="Center"
                         ToolTip="{Binding Modbus.ModbusListeningAddressesToolTip}">
                         <TextBlock
-                            FontFamily="{DynamicResource 全局_文字_中文字体}"
-                            FontSize="11"
-                            Foreground="#8793A2"
+                            Style="{StaticResource StatusBarCaptionStyle}"
                             Text="本机监听地址" />
                         <TextBlock
                             FontFamily="{DynamicResource 全局_文字_数字字体}"
@@ -384,10 +372,7 @@
                             TextTrimming="CharacterEllipsis" />
                     </StackPanel>
 
-                    <Border
-                        Grid.Column="9"
-                        Margin="0,2"
-                        Background="#DDE3E9" />
+                    <Border Grid.Column="9" Style="{StaticResource StatusBarDividerStyle}" />
 
                     <!--  SCADA 客户端连接及最近一次读取状态。  -->
                     <StackPanel
@@ -396,9 +381,7 @@
                         VerticalAlignment="Center"
                         ToolTip="{Binding Modbus.ModbusScadaDetailText}">
                         <TextBlock
-                            FontFamily="{DynamicResource 全局_文字_中文字体}"
-                            FontSize="11"
-                            Foreground="#8793A2"
+                            Style="{StaticResource StatusBarCaptionStyle}"
                             Text="SCADA 客户端" />
                         <TextBlock
                             FontFamily="{DynamicResource 全局_文字_中文字体}"
@@ -426,18 +409,6 @@
             x:Name="Set_UI"
             Grid.Row="1"
             Background="Transparent">
-            <!--<Grid.Style>
-                <Style TargetType="Grid">
-                    <Setter Property="Height" Value="48" />
-                    <Setter Property="Opacity" Value="0.3" />
-                    <Style.Triggers>
-                        <DataTrigger Binding="{Binding IsMouseOver, ElementName=Set_UI}" Value="false ">
-                            <Setter Property="Height" Value="300" />
-                            <Setter Property="Opacity" Value="1" />
-                        </DataTrigger>
-                    </Style.Triggers>
-                </Style>
-            </Grid.Style>-->
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
@@ -449,9 +420,6 @@
                 Grid.Column=" 0"
                 Margin="8,0"
                 Orientation="Horizontal">
-
-
-
                 <TextBlock
                     VerticalAlignment="Center"
                     FontFamily="{DynamicResource 全局_文字_中文字体}"
@@ -473,14 +441,11 @@
                     Content="通信设置"
                     Style="{StaticResource PopupCompareButtonStyle}" />
                 <Popup
-                    AllowsTransparency="True"
                     DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}"
                     IsOpen="{Binding IsChecked, ElementName=CommunicationSettingsButton, Mode=TwoWay}"
-                    Placement="Bottom"
                     PlacementTarget="{Binding ElementName=CommunicationSettingsButton}"
-                    PopupAnimation="Fade"
-                    StaysOpen="False">
-                    <View:Client_Communication_Settings_View />
+                    Style="{StaticResource CommandBarPopupStyle}">
+                    <View:Client_Communication_Settings_View DataContext="{Binding Communication}" />
                 </Popup>
 
                 <ToggleButton
@@ -488,13 +453,10 @@
                     Content="Modbus服务端"
                     Style="{StaticResource PopupCompareButtonStyle}" />
                 <Popup
-                    AllowsTransparency="True"
                     DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}"
                     IsOpen="{Binding IsChecked, ElementName=ModbusSettingsButton, Mode=TwoWay}"
-                    Placement="Bottom"
                     PlacementTarget="{Binding ElementName=ModbusSettingsButton}"
-                    PopupAnimation="Fade"
-                    StaysOpen="False">
+                    Style="{StaticResource CommandBarPopupStyle}">
                     <View:Client_Modbus_Settings_View DataContext="{Binding Modbus}" />
                 </Popup>
 
@@ -503,14 +465,11 @@
                     Content="工艺设置"
                     Style="{StaticResource PopupCompareButtonStyle}" />
                 <Popup
-                    AllowsTransparency="True"
                     DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}"
                     IsOpen="{Binding IsChecked, ElementName=ProcessSettingsButton, Mode=TwoWay}"
-                    Placement="Bottom"
                     PlacementTarget="{Binding ElementName=ProcessSettingsButton}"
-                    PopupAnimation="Fade"
-                    StaysOpen="False">
-                    <View:Client_Process_Settings_View />
+                    Style="{StaticResource CommandBarPopupStyle}">
+                    <View:Client_Process_Settings_View DataContext="{Binding Process}" />
                 </Popup>
 
                 <ToggleButton
@@ -518,22 +477,12 @@
                     Content="仿真设置"
                     Style="{StaticResource PopupCompareButtonStyle}" />
                 <Popup
-                    AllowsTransparency="True"
                     DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}"
                     IsOpen="{Binding IsChecked, ElementName=SimulationSettingsButton, Mode=TwoWay}"
-                    Placement="Bottom"
                     PlacementTarget="{Binding ElementName=SimulationSettingsButton}"
-                    PopupAnimation="Fade"
-                    StaysOpen="False">
-                    <View:Client_Simulation_Settings_View />
+                    Style="{StaticResource CommandBarPopupStyle}">
+                    <View:Client_Simulation_Settings_View DataContext="{Binding Simulation}" />
                 </Popup>
-
-
-
-
-
-
-
             </StackPanel>
 
             <!--  视图切换胶囊置于命令栏正中，避免顶栏指标卡与主工作区之间出现孤立的标签条。  -->
@@ -565,16 +514,13 @@
                 Margin="8,0"
                 HorizontalAlignment="Right"
                 Orientation="Horizontal">
-
-
-
                 <TextBlock
                     VerticalAlignment="Center"
                     FontFamily="{DynamicResource 全局_文字_中文字体}"
                     FontSize="14"
                     FontWeight="SemiBold"
                     Foreground="#65758A"
-                    Text="参数配置" />
+                    Text="运行监视" />
 
                 <Border
                     Width="2"
@@ -583,21 +529,16 @@
                     VerticalAlignment="Center"
                     Background="{DynamicResource 全局_按钮_灰蓝颜色}" />
 
-
-
                 <ToggleButton
                     x:Name="ReceiveMonitorButton"
                     Content="通信接收"
                     Style="{StaticResource PopupCompareButtonStyle}" />
                 <Popup
-                    AllowsTransparency="True"
                     DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}"
                     IsOpen="{Binding IsChecked, ElementName=ReceiveMonitorButton, Mode=TwoWay}"
-                    Placement="Bottom"
                     PlacementTarget="{Binding ElementName=ReceiveMonitorButton}"
-                    PopupAnimation="Fade"
-                    StaysOpen="False">
-                    <View:Client_Receive_Monitor_View />
+                    Style="{StaticResource CommandBarPopupStyle}">
+                    <View:Client_Text_Monitor_View DataContext="{Binding Monitor.Receive}" />
                 </Popup>
 
                 <ToggleButton
@@ -605,14 +546,11 @@
                     Content="通信发送"
                     Style="{StaticResource PopupCompareButtonStyle}" />
                 <Popup
-                    AllowsTransparency="True"
                     DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}"
                     IsOpen="{Binding IsChecked, ElementName=SendMonitorButton, Mode=TwoWay}"
-                    Placement="Bottom"
                     PlacementTarget="{Binding ElementName=SendMonitorButton}"
-                    PopupAnimation="Fade"
-                    StaysOpen="False">
-                    <View:Client_Send_Monitor_View />
+                    Style="{StaticResource CommandBarPopupStyle}">
+                    <View:Client_Text_Monitor_View DataContext="{Binding Monitor.Send}" />
                 </Popup>
 
                 <ToggleButton
@@ -621,24 +559,13 @@
                     Content="日志"
                     Style="{StaticResource PopupCompareButtonStyle}" />
                 <Popup
-                    AllowsTransparency="True"
                     DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}"
                     IsOpen="{Binding IsChecked, ElementName=LogMonitorButton, Mode=TwoWay}"
-                    Placement="Bottom"
                     PlacementTarget="{Binding ElementName=LogMonitorButton}"
-                    PopupAnimation="Fade"
-                    StaysOpen="False">
-                    <View:Client_Log_Monitor_View />
+                    Style="{StaticResource CommandBarPopupStyle}">
+                    <View:Client_Text_Monitor_View DataContext="{Binding Monitor.Log}" />
                 </Popup>
-
-
-
-
-
             </StackPanel>
-
-
-
         </Grid>
 
         <!--  顶部概览常驻；下方工作区在“当月数据”和“三维仿真”之间切换。  -->
@@ -652,7 +579,7 @@
             <View:OEE_Top_Summary
                 Grid.Row="0"
                 Height="250"
-                DataContext="{Binding}" />
+                DataContext="{Binding Production}" />
 
             <!--  工作区：同一块空间按需切换，三维切走时不渲染。  -->
             <TabControl
@@ -661,7 +588,7 @@
                 Margin="8,8,8,8"
                 Style="{StaticResource Client_Workspace_TabControl}">
                 <TabItem x:Name="MonthlyTrendTab" Header="当月数据">
-                    <View:OEE_Monthly_Trend DataContext="{Binding}" />
+                    <View:OEE_Monthly_Trend DataContext="{Binding Production}" />
                 </TabItem>
 
                 <TabItem
@@ -681,7 +608,7 @@
                         <viewer:RobotViewer
                             x:Name="SimulationViewer"
                             Margin="0"
-                            Model="{Binding Digital_Simulation}"
+                            Model="{Binding Simulation.Model}"
                             SnapsToDevicePixels="True"
                             UseLayoutRounding="True" />
                     </Border>

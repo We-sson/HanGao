@@ -2,106 +2,83 @@
     x:Class="Robot_Info_Mes.View.Client_Communication_Settings_View"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:Enum_Converter="clr-namespace:Robot_Info_Mes.View"
     xmlns:Robot="clr-namespace:Roboto_Socket_Library.Model;assembly=Roboto_Socket_Library"
+    xmlns:View="clr-namespace:Robot_Info_Mes.View"
     xmlns:ViewModel="clr-namespace:Robot_Info_Mes.ViewModel"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-    xmlns:i="http://schemas.microsoft.com/xaml/behaviors"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-    d:DataContext="{d:DesignInstance Type=ViewModel:Robot_Info_VM,
+    d:DataContext="{d:DesignInstance Type=ViewModel:CommunicationFeature,
                                      IsDesignTimeCreatable=False}"
     mc:Ignorable="d">
+    <UserControl.Resources>
+        <Style x:Key="CommFieldLabelStyle" TargetType="TextBlock">
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="FontFamily" Value="{DynamicResource 全局_文字_中文字体}" />
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="Foreground" Value="{DynamicResource 全局_按钮_黑颜色}" />
+        </Style>
+        <Style
+            x:Key="CommFieldTextBoxStyle"
+            BasedOn="{StaticResource Vision_TextBoxStyle}"
+            TargetType="TextBox">
+            <Setter Property="Width" Value="200" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="{DynamicResource 全局_按钮_黑颜色}" />
+            <Setter Property="BorderThickness" Value="2" />
+            <Setter Property="FontFamily" Value="{DynamicResource 全局_文字_数字字体}" />
+            <Setter Property="FontSize" Value="18" />
+        </Style>
+    </UserControl.Resources>
 
-
-
-    <Grid Width=" 500">
+    <!--  通信设置弹层：控制机器人协议、看板上报连接和本机监听服务；直接绑定 CommunicationFeature。  -->
+    <Grid Width="500">
         <Grid.RowDefinitions>
             <RowDefinition Height="60" />
             <RowDefinition Height="*" />
             <RowDefinition Height="60" />
         </Grid.RowDefinitions>
 
-        <!--  标题区：说明本页同时控制机器人监听与 Client→看板的上报链路。  -->
-        <Border
-            Panel.ZIndex="1"
-            Background="{DynamicResource 全局_按钮_白颜色}"
-            BorderBrush="{DynamicResource 全局_背景_蓝颜色}"
-            BorderThickness="3,3,3,0"
-            CornerRadius="12 12 0 0"
-            Effect="{DynamicResource 全局背景阴影}">
+        <Border Style="{StaticResource SettingsPopupHeaderBorderStyle}">
             <Grid Margin="22,0,18,0">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
                 <StackPanel VerticalAlignment="Center" Orientation="Horizontal">
-                    <TextBlock
-                        VerticalAlignment="Center"
-                        FontFamily="{DynamicResource 全局_文字_中文字体}"
-                        FontSize="19"
-                        FontWeight="SemiBold"
-                        Foreground="#344F6D"
-                        Text="通信设置" />
-                    <TextBlock
-                        Margin="18,3,0,0"
-                        VerticalAlignment="Center"
-                        FontFamily="{DynamicResource 全局_文字_中文字体}"
-                        FontSize="13"
-                        Foreground="#8793A2"
-                        Text="机器人协议、看板连接和本机服务参数" />
+                    <TextBlock Style="{StaticResource SettingsPopupTitleStyle}" Text="通信设置" />
+                    <TextBlock Style="{StaticResource SettingsPopupSubtitleStyle}" Text="机器人协议、看板连接和本机服务参数" />
                 </StackPanel>
-
             </Grid>
         </Border>
 
-        <!--  当前生效的纵向表单；所有编辑值直接双向绑定 File_Int_Parameters。  -->
-
-        <Border
-            Grid.Row="1"
-            BorderBrush="{DynamicResource 全局_背景_蓝颜色}"
-            BorderThickness="3,0,3,0">
-
-            <ScrollViewer
-                Background="{DynamicResource 全局_背景_灰白颜色}"
-                HorizontalScrollBarVisibility="Disabled"
-                VerticalScrollBarVisibility="Auto">
-
-
+        <Border Grid.Row="1" Style="{StaticResource SettingsPopupBodyBorderStyle}">
+            <ScrollViewer Style="{StaticResource SettingsPopupScrollViewerStyle}">
                 <StackPanel Margin="10" Orientation="Vertical">
                     <!--  协议类型决定 Socket 库采用 KUKA、ABB、FANUC 或 Kawasaki 的编解码规则。  -->
-
-
-
-                    <Grid Height=" 35" Margin="0,8,0,8">
+                    <Grid Height="35" Margin="0,8,0,8">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="85" />
                             <ColumnDefinition />
-                            <ColumnDefinition Width=" auto" />
-                            <ColumnDefinition Width=" 30" />
+                            <ColumnDefinition Width="auto" />
+                            <ColumnDefinition Width="30" />
                         </Grid.ColumnDefinitions>
                         <TextBlock
-                            Grid.Column=" 0"
-                            HorizontalAlignment="Left"
-                            VerticalAlignment="Center"
-                            FontFamily="{DynamicResource 全局_文字_中文字体}"
-                            FontSize="16"
-                            Foreground="{DynamicResource 全局_按钮_黑颜色}"
+                            Grid.Column="0"
+                            Style="{StaticResource CommFieldLabelStyle}"
                             Text="机器类型" />
                         <ComboBox
-                            Grid.Column=" 1"
+                            Grid.Column="1"
                             HorizontalContentAlignment="Center"
                             VerticalContentAlignment="Center"
                             FontSize="16"
                             IsDropDownOpen="False"
                             IsSynchronizedWithCurrentItem="True"
-                            ItemsSource="{Enum_Converter:EnumBindingSource Robot:Socket_Robot_Protocols_Enum}"
-                            SelectedValue="{Binding File_Int_Parameters.Mes_Run_Parameters.Socket_Robot_Model}">
+                            ItemsSource="{View:EnumBindingSource Robot:Socket_Robot_Protocols_Enum}"
+                            SelectedValue="{Binding RunParameters.Socket_Robot_Model}">
                             <ComboBox.Style>
                                 <Style BasedOn="{StaticResource Data_ComboBoxStyle}" TargetType="ComboBox">
                                     <Setter Property="IsEnabled" Value="True" />
                                     <Style.Triggers>
-
-                                        <DataTrigger Binding="{Binding Robot_Info_Parameters.Sever_IsRuning}" Value="True">
+                                        <DataTrigger Binding="{Binding RobotSocket.Sever_IsRuning}" Value="True">
                                             <Setter Property="IsEnabled" Value="False" />
                                         </DataTrigger>
                                     </Style.Triggers>
@@ -117,236 +94,20 @@
                                         Text="{Binding}"
                                         TextTrimming="CharacterEllipsis"
                                         TextWrapping="Wrap" />
-
-
                                 </DataTemplate>
                             </ComboBox.ItemTemplate>
-
                         </ComboBox>
-
-
                     </Grid>
 
                     <!--  只读显示机器人 $OUT[1] 的激光输出状态，不允许从 MES 控制。  -->
-                    <Grid Height="35" Margin="0,8,0,8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="85" />
-                            <ColumnDefinition />
-                            <ColumnDefinition Width="30" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock
-                            HorizontalAlignment="Left"
-                            VerticalAlignment="Center"
-                            FontFamily="{DynamicResource 全局_文字_中文字体}"
-                            FontSize="16"
-                            Foreground="{DynamicResource 全局_按钮_黑颜色}"
-                            Text="焊接开关"
-                            ToolTip="只读：机器人通信程序 $OUT[1] 的激光输出状态" />
-                        <ToggleButton
-                            Grid.Column="1"
-                            Width="200"
-                            HorizontalAlignment="Right"
-                            Focusable="False"
-                            IsChecked="{Binding Mes_Robot_Info_Model_Data.Robot_Info_Data.Mes_Weld_State, Mode=OneWay}"
-                            IsHitTestVisible="False"
-                            Style="{DynamicResource Window_ToggleButtonStyle}">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <Label
-                                    Grid.Column="0"
-                                    Padding="0"
-                                    HorizontalAlignment="Center"
-                                    HorizontalContentAlignment="Center"
-                                    VerticalContentAlignment="Center"
-                                    Content="开启"
-                                    FontSize="14" />
-                                <Label
-                                    Grid.Column="1"
-                                    Padding="0"
-                                    HorizontalAlignment="Center"
-                                    HorizontalContentAlignment="Center"
-                                    VerticalContentAlignment="Center"
-                                    Content="关闭"
-                                    FontSize="14" />
-                            </Grid>
-                        </ToggleButton>
-                    </Grid>
+                    <View:Toggle_Field_Row DataContext="{Binding WeldState}" />
 
-                    <Grid Height="35" Margin="0,8,0,8">
+                    <!--  Slider 与 TextBox 互相绑定同一数值：本地统计及 XML 快照保存周期。  -->
+                    <View:Slider_Field_Row DataContext="{Binding SaveCycleField}" />
 
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="80" />
-                            <ColumnDefinition />
-                            <ColumnDefinition Width=" auto" />
-                            <ColumnDefinition Width=" 30" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock
-                            HorizontalAlignment="Left"
-                            VerticalAlignment="Center"
-                            FontFamily="{DynamicResource 全局_文字_中文字体}"
-                            FontSize="16"
-                            Foreground="{DynamicResource 全局_按钮_黑颜色}"
-                            Text="保存时间" />
-                        <!--  Slider 与 TextBox 互相绑定同一数值：本地统计及 XML 快照保存周期。  -->
-                        <Slider
-                            x:Name="Polling_Time_UI"
-                            Grid.Column=" 1"
-                            Margin="5"
-                            VerticalAlignment="Center"
-                            HorizontalContentAlignment="Stretch"
-                            VerticalContentAlignment="Stretch"
-                            IsSnapToTickEnabled="True"
-                            Maximum="10"
-                            Minimum="0.1"
-                            SmallChange="0.1"
-                            Style="{DynamicResource Vision_SliderStyle}"
-                            TickFrequency="0.1"
-                            Value="{Binding File_Int_Parameters.Mes_Run_Parameters.File_Save_Cycle_Time}" />
+                    <!--  Client 连续向 Server 上报完整快照时的发送间隔。  -->
+                    <View:Slider_Field_Row DataContext="{Binding KanbanUpdateField}" />
 
-                        <TextBox
-                            Grid.Column=" 2"
-                            Width=" 200"
-                            HorizontalContentAlignment="Center"
-                            VerticalContentAlignment="Center"
-                            Background="Transparent"
-                            BorderBrush="{DynamicResource 全局_按钮_黑颜色}"
-                            BorderThickness="2"
-                            FontFamily="{DynamicResource 全局_文字_数字字体}"
-                            FontSize="18"
-                            Style="{DynamicResource Vision_TextBoxStyle}"
-                            Text="{Binding ElementName=Polling_Time_UI, Path=Value, Mode=TwoWay, StringFormat={}{0:F1}}" />
-
-                        <TextBlock
-                            Grid.Column=" 3"
-                            HorizontalAlignment="Center"
-                            VerticalAlignment="Center"
-                            FontFamily="{DynamicResource 全局_文字_中文字体}"
-                            FontSize="16"
-                            Foreground="{DynamicResource 全局_按钮_黑颜色}"
-                            Text="秒" />
-                    </Grid>
-
-
-                    <Grid Height="35" Margin="0,8,0,8">
-
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="80" />
-                            <ColumnDefinition />
-                            <ColumnDefinition Width=" auto" />
-                            <ColumnDefinition Width=" 30                                                           " />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock
-                            HorizontalAlignment="Left"
-                            VerticalAlignment="Center"
-                            FontFamily="{DynamicResource 全局_文字_中文字体}"
-                            FontSize="16"
-                            Foreground="{DynamicResource 全局_按钮_黑颜色}"
-                            Text="看板更新" />
-                        <!--  Client 连续向 Server 上报完整快照时的发送间隔。  -->
-                        <Slider
-                            x:Name="Sever_Cycle_Update_Time_UI"
-                            Grid.Column=" 1"
-                            Margin="5"
-                            VerticalAlignment="Center"
-                            HorizontalContentAlignment="Stretch"
-                            VerticalContentAlignment="Stretch"
-                            IsSnapToTickEnabled="True"
-                            Maximum="10"
-                            Minimum="0.1"
-                            SmallChange="0.1"
-                            Style="{DynamicResource Vision_SliderStyle}"
-                            TickFrequency="0.1"
-                            Value="{Binding File_Int_Parameters.Mes_Run_Parameters.Sever_Cycle_Update_Time}" />
-
-                        <TextBox
-                            Grid.Column=" 2"
-                            Width=" 200"
-                            HorizontalContentAlignment="Center"
-                            VerticalContentAlignment="Center"
-                            Background="Transparent"
-                            BorderBrush="{DynamicResource 全局_按钮_黑颜色}"
-                            BorderThickness="2"
-                            FontFamily="{DynamicResource 全局_文字_数字字体}"
-                            FontSize="18"
-                            Style="{DynamicResource Vision_TextBoxStyle}"
-                            Text="{Binding ElementName=Sever_Cycle_Update_Time_UI, Path=Value, Mode=TwoWay, StringFormat={}{0:F1}}" />
-
-                        <TextBlock
-                            Grid.Column=" 3"
-                            HorizontalAlignment="Center"
-                            VerticalAlignment="Center"
-                            FontFamily="{DynamicResource 全局_文字_中文字体}"
-                            FontSize="16"
-                            Foreground="{DynamicResource 全局_按钮_黑颜色}"
-                            Text="秒" />
-                    </Grid>
-
-                    <Grid Height="35" Margin="0,8,0,8">
-
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="80" />
-                            <ColumnDefinition />
-                            <ColumnDefinition Width=" auto" />
-                            <ColumnDefinition Width=" 30" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock
-                            HorizontalAlignment="Left"
-                            VerticalAlignment="Center"
-                            FontFamily="{DynamicResource 全局_文字_中文字体}"
-                            FontSize="16"
-                            Foreground="{DynamicResource 全局_按钮_黑颜色}"
-                            Text="看板IP" />
-                        <!--  后台重连循环使用的汇总看板地址。  -->
-
-
-                        <TextBox
-                            Grid.Column=" 2"
-                            Width=" 200"
-                            HorizontalContentAlignment="Center"
-                            VerticalContentAlignment="Center"
-                            Background="Transparent"
-                            BorderBrush="{DynamicResource 全局_按钮_黑颜色}"
-                            BorderThickness="2"
-                            FontFamily="{DynamicResource 全局_文字_数字字体}"
-                            FontSize="18"
-                            Style="{DynamicResource Vision_TextBoxStyle}"
-                            Text="{Binding File_Int_Parameters.Mes_Run_Parameters.Sever_Mes_Info_IP, UpdateSourceTrigger=PropertyChanged}" />
-                    </Grid>
-
-                    <Grid Height="35" Margin="0,8,0,8">
-
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="80" />
-                            <ColumnDefinition />
-                            <ColumnDefinition Width=" auto" />
-                            <ColumnDefinition Width=" 30" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock
-                            HorizontalAlignment="Left"
-                            VerticalAlignment="Center"
-                            FontFamily="{DynamicResource 全局_文字_中文字体}"
-                            FontSize="16"
-                            Foreground="{DynamicResource 全局_按钮_黑颜色}"
-                            Text="看板端口" />
-                        <!--  与看板 IP 共同组成 Client Socket 的远端终结点。  -->
-
-
-                        <TextBox
-                            Grid.Column=" 2"
-                            Width=" 200"
-                            HorizontalContentAlignment="Center"
-                            VerticalContentAlignment="Center"
-                            Background="Transparent"
-                            BorderBrush="{DynamicResource 全局_按钮_黑颜色}"
-                            BorderThickness="2"
-                            FontFamily="{DynamicResource 全局_文字_数字字体}"
-                            FontSize="18"
-                            Style="{DynamicResource Vision_TextBoxStyle}"
-                            Text="{Binding File_Int_Parameters.Mes_Run_Parameters.Sever_Mes_Info_Port, UpdateSourceTrigger=PropertyChanged}" />
-                    </Grid>
                     <Grid Height="35" Margin="0,8,0,8">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="80" />
@@ -355,125 +116,54 @@
                             <ColumnDefinition Width="30" />
                         </Grid.ColumnDefinitions>
                         <TextBlock
-                            HorizontalAlignment="Left"
-                            VerticalAlignment="Center"
-                            FontFamily="{DynamicResource 全局_文字_中文字体}"
-                            FontSize="16"
-                            Foreground="{DynamicResource 全局_按钮_黑颜色}"
-                            Text="连接超时" />
-                        <Slider
-                            x:Name="Mes_Server_Connect_Time_UI"
-                            Grid.Column="1"
-                            Margin="5"
-                            VerticalAlignment="Center"
-                            IsSnapToTickEnabled="True"
-                            Maximum="10"
-                            Minimum="0.5"
-                            SmallChange="0.5"
-                            Style="{DynamicResource Vision_SliderStyle}"
-                            TickFrequency="0.5"
-                            Value="{Binding File_Int_Parameters.Mes_Run_Parameters.Mes_Server_Connect_Time}" />
+                            Style="{StaticResource CommFieldLabelStyle}"
+                            Text="看板IP" />
                         <TextBox
                             Grid.Column="2"
-                            Width="200"
-                            HorizontalContentAlignment="Center"
-                            VerticalContentAlignment="Center"
-                            Background="Transparent"
-                            BorderBrush="{DynamicResource 全局_按钮_黑颜色}"
-                            BorderThickness="2"
-                            FontFamily="{DynamicResource 全局_文字_数字字体}"
-                            FontSize="18"
-                            Style="{DynamicResource Vision_TextBoxStyle}"
-                            Text="{Binding ElementName=Mes_Server_Connect_Time_UI, Path=Value, Mode=TwoWay, StringFormat={}{0:F1}}" />
-                        <TextBlock
-                            Grid.Column="3"
-                            HorizontalAlignment="Center"
-                            VerticalAlignment="Center"
-                            FontFamily="{DynamicResource 全局_文字_中文字体}"
-                            FontSize="16"
-                            Foreground="{DynamicResource 全局_按钮_黑颜色}"
-                            Text="秒" />
+                            Style="{StaticResource CommFieldTextBoxStyle}"
+                            Text="{Binding RunParameters.Sever_Mes_Info_IP, UpdateSourceTrigger=PropertyChanged}" />
                     </Grid>
-                    <Grid Height="35" Margin="0,8,0,8">
 
+                    <Grid Height="35" Margin="0,8,0,8">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="80" />
                             <ColumnDefinition />
-                            <ColumnDefinition Width=" auto" />
-                            <ColumnDefinition Width=" 30" />
+                            <ColumnDefinition Width="auto" />
+                            <ColumnDefinition Width="30" />
                         </Grid.ColumnDefinitions>
                         <TextBlock
-                            HorizontalAlignment="Left"
-                            VerticalAlignment="Center"
-                            FontFamily="{DynamicResource 全局_文字_中文字体}"
-                            FontSize="16"
-                            Foreground="{DynamicResource 全局_按钮_黑颜色}"
-                            Text="看板超时" />
-                        <!--  单次上报等待 Server 确认消息的最长秒数。  -->
-                        <Slider
-                            x:Name="Mes_Server_Info_Rece_Time_UI"
-                            Grid.Column=" 1"
-                            Margin="5"
-                            VerticalAlignment="Center"
-                            HorizontalContentAlignment="Stretch"
-                            VerticalContentAlignment="Stretch"
-                            IsSnapToTickEnabled="True"
-                            Maximum="10"
-                            Minimum="0.1"
-                            SmallChange="0.1"
-                            Style="{DynamicResource Vision_SliderStyle}"
-                            TickFrequency="0.1"
-                            Value="{Binding File_Int_Parameters.Mes_Run_Parameters.Mes_Server_Info_Rece_Time}" />
-
+                            Style="{StaticResource CommFieldLabelStyle}"
+                            Text="看板端口" />
                         <TextBox
-                            Grid.Column=" 2"
-                            Width=" 200"
-                            HorizontalContentAlignment="Center"
-                            VerticalContentAlignment="Center"
-                            Background="Transparent"
-                            BorderBrush="{DynamicResource 全局_按钮_黑颜色}"
-                            BorderThickness="2"
-                            FontFamily="{DynamicResource 全局_文字_数字字体}"
-                            FontSize="18"
-                            Style="{DynamicResource Vision_TextBoxStyle}"
-                            Text="{Binding ElementName=Mes_Server_Info_Rece_Time_UI, Path=Value, Mode=TwoWay, StringFormat={}{0:F1}}" />
-
-                        <TextBlock
-                            Grid.Column=" 3"
-                            HorizontalAlignment="Center"
-                            VerticalAlignment="Center"
-                            FontFamily="{DynamicResource 全局_文字_中文字体}"
-                            FontSize="16"
-                            Foreground="{DynamicResource 全局_按钮_黑颜色}"
-                            Text="秒" />
+                            Grid.Column="2"
+                            Style="{StaticResource CommFieldTextBoxStyle}"
+                            Text="{Binding RunParameters.Sever_Mes_Info_Port, UpdateSourceTrigger=PropertyChanged}" />
                     </Grid>
 
+                    <View:Slider_Field_Row DataContext="{Binding ConnectTimeoutField}" />
 
-                    <Grid Height=" 35" Margin="0,8,0,8">
+                    <!--  单次上报等待 Server 确认消息的最长秒数。  -->
+                    <View:Slider_Field_Row DataContext="{Binding KanbanTimeoutField}" />
 
+                    <Grid Height="35" Margin="0,8,0,8">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="90" />
                             <ColumnDefinition />
-                            <ColumnDefinition Width=" 30" />
+                            <ColumnDefinition Width="30" />
                         </Grid.ColumnDefinitions>
                         <TextBlock
-                            Grid.Column=" 0"
-                            HorizontalAlignment="Left"
-                            VerticalAlignment="Center"
-                            FontFamily="{DynamicResource 全局_文字_中文字体}"
-                            FontSize="16"
-                            Foreground="{DynamicResource 全局_按钮_黑颜色}"
+                            Grid.Column="0"
+                            Style="{StaticResource CommFieldLabelStyle}"
                             Text="本机IP" />
-                        <!--  启动时枚举的本机 IPv4 列表；程序实际会逐地址创建机器人监听器。  -->
                         <ComboBox
-                            Grid.Column=" 1"
+                            Grid.Column="1"
                             HorizontalContentAlignment="Left"
                             VerticalContentAlignment="Center"
                             BorderBrush="{DynamicResource 全局_按钮_黑颜色}"
                             BorderThickness="2"
                             IsDropDownOpen="False"
                             IsSynchronizedWithCurrentItem="True"
-                            ItemsSource="{Binding Robot_Info_Parameters.Local_IP_UI}"
+                            ItemsSource="{Binding RobotSocket.Local_IP_UI}"
                             SelectedIndex="0"
                             Style="{DynamicResource Data_ComboBoxStyle}">
                             <ComboBox.ItemTemplate>
@@ -490,65 +180,43 @@
                             </ComboBox.ItemTemplate>
                         </ComboBox>
                     </Grid>
-                    <Grid Height="35" Margin="0,8,0,8">
 
+                    <Grid Height="35" Margin="0,8,0,8">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="80" />
                             <ColumnDefinition />
-                            <ColumnDefinition Width=" auto" />
-                            <ColumnDefinition Width=" 30" />
+                            <ColumnDefinition Width="auto" />
+                            <ColumnDefinition Width="30" />
                         </Grid.ColumnDefinitions>
                         <TextBlock
-                            HorizontalAlignment="Left"
-                            VerticalAlignment="Center"
-                            FontFamily="{DynamicResource 全局_文字_中文字体}"
-                            FontSize="16"
-                            Foreground="{DynamicResource 全局_按钮_黑颜色}"
+                            Style="{StaticResource CommFieldLabelStyle}"
                             Text="服务端口" />
-                        <!--  机器人控制器主动连接本采集端时使用的监听端口。  -->
-
-
                         <TextBox
-                            Grid.Column=" 2"
-                            Width=" 200"
-                            HorizontalContentAlignment="Center"
-                            VerticalContentAlignment="Center"
-                            Background="Transparent"
-                            BorderBrush="{DynamicResource 全局_按钮_黑颜色}"
-                            BorderThickness="2"
-                            FontFamily="{DynamicResource 全局_文字_数字字体}"
-                            FontSize="18"
-                            Style="{DynamicResource Vision_TextBoxStyle}"
-                            Text="{Binding File_Int_Parameters.Mes_Run_Parameters.Sever_Socket_Port, UpdateSourceTrigger=PropertyChanged}" />
+                            Grid.Column="2"
+                            Style="{StaticResource CommFieldTextBoxStyle}"
+                            Text="{Binding RunParameters.Sever_Socket_Port, UpdateSourceTrigger=PropertyChanged}" />
                     </Grid>
-
-
-
-
                 </StackPanel>
             </ScrollViewer>
         </Border>
 
-        <!--  页脚：左侧实时启停机器人监听，右侧把全部配置原子保存到 XML。  -->
-        <Border
-            Grid.Row="2"
-            Background="{DynamicResource 全局_按钮_白颜色}"
-            BorderBrush="{DynamicResource 全局_背景_蓝颜色}"
-            BorderThickness="3,0,3,3"
-            CornerRadius=" 0 0 12 12">
+        <Border Grid.Row="2" Style="{StaticResource SettingsPopupFooterBorderStyle}">
             <Grid Margin="22,8">
                 <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
                 <CheckBox
+                    Grid.Column="0"
                     Width="100"
                     Height="36"
                     d:IsChecked="True"
                     Background="{DynamicResource 全局_按钮_蓝颜色}"
-                    IsChecked="{Binding Robot_Info_Parameters.Sever_IsRuning}"
+                    Command="{Binding ToggleServerCommand}"
+                    IsChecked="{Binding RobotSocket.Sever_IsRuning}"
                     Style="{DynamicResource CheckBoxStyle1}">
                     <TextBlock
                         HorizontalAlignment="Center"
@@ -561,57 +229,27 @@
                             <Style TargetType="TextBlock">
                                 <Setter Property="Text" Value="开启服务" />
                                 <Style.Triggers>
-                                    <DataTrigger Binding="{Binding Robot_Info_Parameters.Sever_IsRuning}" Value="True">
+                                    <DataTrigger Binding="{Binding RobotSocket.Sever_IsRuning}" Value="True">
                                         <Setter Property="Text" Value="关闭服务" />
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
                         </TextBlock.Style>
                     </TextBlock>
-                    <i:Interaction.Triggers>
-                        <i:EventTrigger EventName="Click">
-                            <i:InvokeCommandAction
-                                Command="{Binding Server_End_Comm}"
-                                CommandParameter="{Binding RelativeSource={RelativeSource Mode=Self}, Path=EventArgsConverter}"
-                                PassEventArgsToCommand="True" />
-                        </i:EventTrigger>
-                    </i:Interaction.Triggers>
                 </CheckBox>
 
                 <TextBlock
                     Grid.Column="1"
                     Margin="18,0"
-                    VerticalAlignment="Center"
-                    FontSize="12"
-                    Foreground="#8793A2"
+                    Style="{StaticResource SettingsPopupFooterHintStyle}"
                     Text="参数调整后点击保存，重启软件后生效" />
 
                 <Button
-                    Grid.Column="2"
-                    Width="102"
-                    Height="36"
-                    Background="{DynamicResource 全局_按钮_蓝颜色}"
-                    Style="{DynamicResource Halcon_Window_Button}">
-                    <TextBlock
-                        HorizontalAlignment="Center"
-                        VerticalAlignment="Center"
-                        FontFamily="{DynamicResource 全局_文字_中文字体}"
-                        FontSize="13"
-                        FontWeight="SemiBold"
-                        Foreground="White"
-                        Text="保存参数" />
-                    <i:Interaction.Triggers>
-                        <i:EventTrigger EventName="Click">
-                            <i:InvokeCommandAction
-                                Command="{Binding Save_Date_File_Comm}"
-                                CommandParameter="{Binding RelativeSource={RelativeSource Mode=Self}, Path=EventArgsConverter}"
-                                PassEventArgsToCommand="True" />
-                        </i:EventTrigger>
-                    </i:Interaction.Triggers>
-                </Button>
+                    Grid.Column="3"
+                    Command="{Binding SaveCommand}"
+                    Content="保存参数"
+                    Style="{StaticResource SettingsPopupSaveButtonStyle}" />
             </Grid>
         </Border>
     </Grid>
-
 </UserControl>
-

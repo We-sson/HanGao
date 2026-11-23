@@ -25,6 +25,7 @@ internal sealed class CadModelPart
 
     public string LoadMessage => $"{Name}：{Package.FaceCount} 个面";
 
+    /// <summary>从 <c>.cad</c> 资源流加载几何与颜色调色板并预计算局部包围盒。</summary>
     public static CadModelPart Load(string name, Stream source)
     {
         var package = CadDisplayPackage.Read(source);

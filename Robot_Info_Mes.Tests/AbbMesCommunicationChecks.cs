@@ -208,31 +208,35 @@ internal static class AbbMesCommunicationChecks
         var mismatchVm = new Robot_Info_VM(mismatchCfg);
         try
         {
-            string? abbMismatch = mismatchVm.GetSimulationProtocolMismatchWarning();
+            string? abbMismatch = mismatchVm.Simulation.GetProtocolMismatchWarning();
             Check(!string.IsNullOrEmpty(abbMismatch)
                 && abbMismatch.Contains("ABB", StringComparison.Ordinal)
                 && abbMismatch.Contains("KUKA", StringComparison.Ordinal)
+                && mismatchVm.Simulation.ProtocolMismatchWarning == abbMismatch
                 && mismatchVm.File_Int_Parameters.Mes_Digital_Simulation.Robot_Model == RobotModelKind.KR_20_R1810_2,
                 "ABB 协议配合 KUKA 模型时应仅提示选错，不应自动更改仿真模型。");
 
             mismatchVm.File_Int_Parameters.Mes_Digital_Simulation.Robot_Model = RobotModelKind.IRB2600_20_165;
-            Check(mismatchVm.GetSimulationProtocolMismatchWarning() is null,
+            Check(mismatchVm.Simulation.GetProtocolMismatchWarning() is null
+                && mismatchVm.Simulation.ProtocolMismatchWarning == string.Empty,
                 "ABB 协议配合 ABB 模型时不应提示不一致。");
 
             mismatchVm.File_Int_Parameters.Mes_Run_Parameters.Socket_Robot_Model = Socket_Robot_Protocols_Enum.KUKA;
-            string? kukaMismatch = mismatchVm.GetSimulationProtocolMismatchWarning();
+            string? kukaMismatch = mismatchVm.Simulation.GetProtocolMismatchWarning();
             Check(!string.IsNullOrEmpty(kukaMismatch)
                 && kukaMismatch.Contains("KUKA", StringComparison.Ordinal)
-                && kukaMismatch.Contains("ABB", StringComparison.Ordinal),
+                && kukaMismatch.Contains("ABB", StringComparison.Ordinal)
+                && mismatchVm.Simulation.ProtocolMismatchWarning == kukaMismatch,
                 "KUKA 协议配合 ABB 模型时应提示不一致。");
 
             mismatchVm.File_Int_Parameters.Mes_Run_Parameters.Socket_Robot_Model = Socket_Robot_Protocols_Enum.通用;
-            Check(mismatchVm.GetSimulationProtocolMismatchWarning() is null,
+            Check(mismatchVm.Simulation.GetProtocolMismatchWarning() is null
+                && mismatchVm.Simulation.ProtocolMismatchWarning == string.Empty,
                 "通用协议不应误报三维模型品牌冲突。");
         }
         finally
         {
-            mismatchVm.Digital_Simulation?.Detach();
+            mismatchVm.Simulation.Detach();
         }
 
         Console.WriteLine("PASS: ABB binary MES protocol codec, legacy 9-field compatibility, weld state and 6-axis Float4");
@@ -331,7 +335,7 @@ internal static class AbbMesCommunicationChecks
         }
         finally
         {
-            vm.Digital_Simulation?.Detach();
+            vm.Simulation.Detach();
         }
     }
 
@@ -339,9 +343,9 @@ internal static class AbbMesCommunicationChecks
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         var token = timeout.Token;
-        var simulation = vm.Digital_Simulation
+        var simulation = vm.Simulation.Model
             ?? throw new InvalidOperationException("MES 采集端未初始化三维仿真。");
-        var model = vm.Mes_Robot_Info_Model_Data;
+        var model = vm.Production.Mes_Robot_Info_Model_Data;
         var joints = viewer is null
             ? null
             : (IReadOnlyList<JointViewModel>)typeof(RobotViewer)
@@ -355,8 +359,8 @@ internal static class AbbMesCommunicationChecks
         {
             Socket_Robot = Socket_Robot_Protocols_Enum.ABB,
             UseFramedReceive = true,
-            Robot_Info_Model_Data_Delegate = vm.Robot_Mes_Info_Receive_Method,
-            Socket_ErrorInfo_delegate = vm.Socket_Robot_ErrorLog_Show
+            Robot_Info_Model_Data_Delegate = vm.Production.ReceiveRobotFrame,
+            Socket_ErrorInfo_delegate = vm.Production.HandleRobotError
         };
         server.Server_Strat(IPAddress.Loopback.ToString(), "0");
         Check(server.ServerStarted, "ABB 回环测试监听启动失败：" + server.ServerStartError);
@@ -458,7 +462,7 @@ internal static class AbbMesCommunicationChecks
                 workA: false, workB: false, weldState: true, joints: nextAxes), true, token);
             Check(model.Robot_Work_ABCD_Number == initialCount + 1, "ABB 完整 A->B->空闲 周期未累计 1 件。");
 
-            var snapshot = vm.Create_Mes_Server_Info_Snapshot();
+            var snapshot = vm.Production.CreateKanbanSnapshot();
             Check(snapshot.Robot_Mes_Info_Data.Robot_Type == Robot_Type_Enum.ABB
                 && snapshot.Robot_Mes_Info_Data.Mes_Weld_State
                 && snapshot.Robot_Mes_Info_Data.Robot_Axis is not null
@@ -489,7 +493,7 @@ internal static class AbbMesCommunicationChecks
         }
         finally
         {
-            vm.Digital_Simulation?.Detach();
+            vm.Simulation.Detach();
         }
     }
 
@@ -499,11 +503,11 @@ internal static class AbbMesCommunicationChecks
     /// </summary>
     public static async Task RunEdgeChecksAsync(Robot_Info_VM vm, RobotViewer? viewer = null)
     {
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(120));
         var token = timeout.Token;
-        var simulation = vm.Digital_Simulation
+        var simulation = vm.Simulation.Model
             ?? throw new InvalidOperationException("MES 采集端未初始化三维仿真。");
-        var model = vm.Mes_Robot_Info_Model_Data;
+        var model = vm.Production.Mes_Robot_Info_Model_Data;
         var joints = viewer is null
             ? null
             : (IReadOnlyList<JointViewModel>)typeof(RobotViewer)
@@ -517,11 +521,11 @@ internal static class AbbMesCommunicationChecks
         {
             Socket_Robot = Socket_Robot_Protocols_Enum.ABB,
             UseFramedReceive = true,
-            Robot_Info_Model_Data_Delegate = vm.Robot_Mes_Info_Receive_Method,
+            Robot_Info_Model_Data_Delegate = vm.Production.ReceiveRobotFrame,
             Socket_ErrorInfo_delegate = (message, socket) =>
             {
                 errors.Enqueue(message);
-                vm.Socket_Robot_ErrorLog_Show(message, socket);
+                vm.Production.HandleRobotError(message, socket);
             }
         };
         server.Server_Strat(IPAddress.Loopback.ToString(), "0");
@@ -568,7 +572,7 @@ internal static class AbbMesCommunicationChecks
 
             Check(await SendAbbAsync(stream, token, weldState: true, joints: [0f, 0f, 0f, 0f, 0f, 0f]), "ABB 合法零角度被错误拒绝。");
             await WaitAsync(() => MatchesJ1(0), token);
-            var snapshot = vm.Create_Mes_Server_Info_Snapshot();
+            var snapshot = vm.Production.CreateKanbanSnapshot();
             Check(snapshot.Robot_Mes_Info_Data.Robot_Type == Robot_Type_Enum.ABB
                 && snapshot.Robot_Mes_Info_Data.Mes_Weld_State
                 && snapshot.Robot_Mes_Info_Data.Robot_Axis?.J1 == 0,

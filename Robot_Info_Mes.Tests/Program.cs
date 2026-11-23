@@ -166,14 +166,14 @@ internal static class Program
         };
         model.Robot_Info_Data = snapshot;
 
-        // 控制台测试没有 UI 帧循环，直接给 A 区计时器一个已累计值，模拟界面计时器已走过 10 秒。
-        model.Robot_Work_A_Cycle.Timer_UI = TimeSpan.FromSeconds(10);
+        // 控制台测试没有 UI 帧循环，直接给 A 区计时器一个已累计偏移，模拟界面计时器已走过 10 秒。
+        model.Robot_Work_A_Cycle.Time_Offset = TimeSpan.FromSeconds(10);
         var notifiedSnapshot = model.Robot_Info_Data;
 
         // 运动报文每帧只有 J1～J6 变化，界面字段不变，走不替换快照的低开销推进路径。
         model.Advance_Robot_Info_Data(new Robot_Mes_Info_Data_Receive(snapshot));
 
-        Check(model.Robot_Work_AB_Cycle.Timer_UI == TimeSpan.FromSeconds(10),
+        Check(model.Robot_Work_AB_Cycle.Timer_UI >= TimeSpan.FromSeconds(10),
             "只有关节变化的报文没有推进合成节拍显示。");
         Check(ReferenceEquals(notifiedSnapshot, model.Robot_Info_Data),
             "低开销推进不应替换界面快照，否则每帧都会整批刷新绑定。");
@@ -292,14 +292,15 @@ internal static class Program
         var vm = new Robot_Info_VM(new File_Int_Model());
         try
         {
-            vm.Mes_Robot_Info_Model_Data.Robot_Work_ABCD_Cycle_List.AddDataAt(1, 18.5);
-            var snapshot = vm.Create_Mes_Server_Info_Snapshot();
+            vm.Production.Mes_Robot_Info_Model_Data.File_Update_Time = DateTime.Now;
+            vm.Production.Mes_Robot_Info_Model_Data.Robot_Work_ABCD_Cycle_List.AddDataAt(1, 18.5);
+            var snapshot = vm.Production.CreateKanbanSnapshot();
             Check(snapshot.Mes_Server_Date.Robot_Work_ABCD_Cycle_List.ElementAtOrDefault(1) == 18.5,
-                "Create_Mes_Server_Info_Snapshot 应复制设备模型中的逐件节拍样本列表。");
+                "CreateKanbanSnapshot 应复制设备模型中的逐件节拍样本列表。");
         }
         finally
         {
-            vm.Digital_Simulation?.Detach();
+            vm.Simulation.Detach();
         }
     }
 

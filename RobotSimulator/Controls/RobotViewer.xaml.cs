@@ -47,10 +47,8 @@ public partial class RobotViewer : UserControl, IDisposable
     private bool _updateQueued;
     /// <summary>视口隐藏期间只记录最新角度，不排界面更新。</summary>
     private bool _updatesSuspended;
-    /// <summary>当前显示角度，按渲染帧逐步逼近通信目标。</summary>
-    private readonly double[] _displayAngles = new double[6];
-    /// <summary>当前显示角速度，单位度/秒；六个轴共用速度、加速度上限。</summary>
-    private readonly double[] _displayVelocities = new double[6];
+    /// <summary>六轴显示平滑器（当前角度与角速度）。</summary>
+    private readonly JointMotionSmoother _smoother = new();
     /// <summary>是否已经完成第一次角度应用；首次加载直接贴合目标。</summary>
     private bool _hasAppliedAngles;
     /// <summary>是否正在订阅渲染帧进行平滑。</summary>
@@ -69,6 +67,8 @@ public partial class RobotViewer : UserControl, IDisposable
     private bool _reloadPending;
     /// <summary>当前进行中的加载所用参数，用于识别加载期间参数是否被替换。</summary>
     private RobotViewerOptions? _loadingOptions;
+    /// <summary>最近一次已装配到场景中的参数，供增量提交比对哪些部件发生变化。</summary>
+    private RobotViewerOptions? _loadedOptions;
     /// <summary>释放标记，阻止加载或更新继续访问已销毁的控件。</summary>
     private bool _disposed;
     /// <summary>最近一次应用的相机环绕参数；仅这些参数变化时才重置相机。</summary>
@@ -99,16 +99,20 @@ public partial class RobotViewer : UserControl, IDisposable
         RenderView.IsVisibleChanged += OnViewportVisibilityChanged;
     }
 
+    /// <summary>控件进入可视树后关联宿主窗口关闭事件并同步视口可见性。</summary>
     private void OnControlLoaded(object sender, RoutedEventArgs e)
     {
         AttachOwnerWindow();
         UpdateViewportVisibility();
     }
 
+    /// <summary>控件从可视树卸载时折叠内部视口与浮层。</summary>
     private void OnControlUnloaded(object sender, RoutedEventArgs e) => UpdateViewportVisibility();
 
+    /// <summary>控件自身可见性改变时同步折叠或恢复三维视口。</summary>
     private void OnControlVisibilityChanged(object sender, DependencyPropertyChangedEventArgs e) => UpdateViewportVisibility();
 
+    /// <summary>根据控件加载与可见状态切换内部 ViewportPanel 显隐并更新浮层。</summary>
     private void UpdateViewportVisibility()
     {
         if (_disposed) return;
@@ -118,6 +122,7 @@ public partial class RobotViewer : UserControl, IDisposable
         RefreshOverlayState();
     }
 
+    /// <summary>订阅宿主窗口 Closing/Closed，使控件随窗口退出彻底释放原生视口。</summary>
     private void AttachOwnerWindow()
     {
         var window = Window.GetWindow(this);
@@ -129,6 +134,7 @@ public partial class RobotViewer : UserControl, IDisposable
         }
     }
 
+    /// <summary>内部 ViewportPanel 就绪时通知首帧加载流程并解除暂停标志。</summary>
     private void OnViewportLoaded(object sender, RoutedEventArgs e)
     {
         AttachOwnerWindow();
@@ -137,8 +143,10 @@ public partial class RobotViewer : UserControl, IDisposable
         SetUpdatesSuspended(!RenderView.IsVisible);
     }
 
+    /// <summary>ViewportPanel 暂时从标签页移除时暂停关节平滑以节省渲染开销。</summary>
     private void OnViewportUnloaded(object sender, RoutedEventArgs e) => SetUpdatesSuspended(true);
 
+    /// <summary>视口可见性变化时重设画质并在恢复可见后补全挂起的关节帧。</summary>
     private void OnViewportVisibilityChanged(object sender, DependencyPropertyChangedEventArgs e)
     {
         if (Model?.Options is { } options) ApplyRenderQuality(options.RenderQuality);
@@ -146,8 +154,10 @@ public partial class RobotViewer : UserControl, IDisposable
         RefreshOverlayState();
     }
 
+    /// <summary>宿主窗口关闭时主动触发控件及场景释放。</summary>
     private void OnOwnerClosed(object? sender, EventArgs e) => Dispose();
 
+    /// <summary>暂停或恢复视口隐藏期间的关节插值刷新，恢复时立即补算最新目标。</summary>
     private void SetUpdatesSuspended(bool suspended)
     {
         lock (_updateSync)
@@ -203,7 +213,6 @@ public partial class RobotViewer : UserControl, IDisposable
         {
             await _viewerReady.Task;
             ObjectDisposedException.ThrowIf(_disposed, this);
-            var robotId = ModelCatalog.GetId(options.Robot);
             var scene = _sceneFactory(RenderView);
             _scene = scene;
             if (scene is RobotSceneService liveScene) liveScene.AdjustingStateChanged += OnSceneAdjustingStateChanged;
@@ -211,60 +220,23 @@ public partial class RobotViewer : UserControl, IDisposable
             var liveOptions = Model?.Options ?? options;
             ApplyRenderQuality(liveOptions.RenderQuality);
 
-            var robot = RobotConfigurationStore.LoadBuiltIn(robotId);
-            await scene.LoadRobotAsync(robot, robotId);
-            ObjectDisposedException.ThrowIf(_disposed, this);
-            _joints = robot.Joints.Select((joint, index) => new JointViewModel(index, joint)).ToArray();
-            // 先用初始角完成机器人装配，避免加载 Tool/工装期间显示散开的 STEP 零件。
-            scene.ApplyAll(_joints);
-
-            var toolId = ModelCatalog.GetId(options.Tool);
-            var tool = ToolConfigurationStore.LoadBuiltIn(toolId);
-            await scene.LoadToolAsync(toolId, tool);
-            ObjectDisposedException.ThrowIf(_disposed, this);
-            if (options.ToolTcp is not null) scene.SetToolTcp(options.ToolTcp);
-
-            var workId = ModelCatalog.GetId(options.Work);
-            var work = WorkConfigurationStore.LoadBuiltIn(workId);
-            await scene.LoadWorkAsync(workId, work);
-            ObjectDisposedException.ThrowIf(_disposed, this);
-            if (options.WorkPose is not null) scene.SetWorkPose(options.WorkPose);
+            await LoadRobotPartAsync(scene, options.Robot, clearAxesBeforeLoad: false);
+            await LoadToolPartAsync(scene, options);
+            await LoadWorkPartAsync(scene, options);
 
             liveOptions = Model?.Options ?? options;
-            scene.SetCoordinateVisibility(
-                liveOptions.ShowBaseCoordinates,
-                liveOptions.ShowFlangeCoordinates,
-                liveOptions.ShowTcpCoordinates);
-            scene.SetWeldBeamVisible(liveOptions.ShowWeldBeam);
+            ApplyDisplayOptionsToScene(scene, liveOptions);
 
-            // 初始加载直接定位到配置的环绕起始角；SetView 的原生动画会与紧接着的
-            // SetOrbit 起始方向冲突，因此只在用户主动切换标准视角时使用动画。
-            var orbit = (liveOptions.OrbitSpeedDegreesPerSecond, liveOptions.OrbitStartAngleDegrees, liveOptions.OrbitElevationDegrees);
-            scene.SetOrbit(orbit.OrbitSpeedDegreesPerSecond, orbit.OrbitStartAngleDegrees, orbit.OrbitElevationDegrees);
-            _appliedOrbit = orbit;
-
-            // 完整加载前不消费通信帧；仅对未收到输入的轴填入初始角。
-            var home = _joints.Select(joint => joint.HomeAngle).ToArray();
-            double[] angles;
-            lock (_updateSync)
-            {
-                for (var index = 0; index < home.Length; index++)
-                    if (!_pendingAxes[index]) _pendingAngles[index] = home[index];
-                _hasPendingAngles = false;
-                _loaded = true;
-                angles = CaptureJointTargetsLocked();
-            }
-            Array.Copy(angles, _displayAngles, _displayAngles.Length);
-            Array.Clear(_displayVelocities, 0, _displayVelocities.Length);
-            _hasAppliedAngles = true;
-            StopSmoothing();
-            ApplyAngles(angles);
+            // 初始加载直接定位到配置的环绕起始角；仅对未收到输入的轴填入初始角。
+            FinalizeLoadedJoints(markLoaded: true);
+            _loadedOptions = options;
 
             SetStatus("模型已加载");
         }
         catch (Exception exception)
         {
             _loaded = false;
+            _loadedOptions = null;
             _joints = [];
             if (_scene is RobotSceneService failedLiveScene)
                 failedLiveScene.AdjustingStateChanged -= OnSceneAdjustingStateChanged;
@@ -283,6 +255,151 @@ public partial class RobotViewer : UserControl, IDisposable
                 StartLoadIfReady();
             }
         }
+    }
+
+    /// <summary>按提交后的参数增量更新变化部件（机器人/Tool/工装或位姿），避免无谓销毁并重建整个视口场景。</summary>
+    private async Task ApplyAssemblyChangesAsync(RobotViewerOptions target)
+    {
+        if (_disposed || !_loaded || _scene is not { } scene)
+        {
+            StartLoadIfReady();
+            return;
+        }
+
+        var previous = _loadedOptions ?? _loadingOptions ?? target;
+        if (previous.HasSameAssembly(target))
+        {
+            ApplyLiveOptions(Model?.Options ?? target);
+            return;
+        }
+
+        _loading = true;
+        _loadingOptions = target;
+        SetStatus("正在加载三维模型…");
+        try
+        {
+            var robotChanged = previous.Robot != target.Robot;
+            if (robotChanged)
+            {
+                await LoadRobotPartAsync(scene, target.Robot, clearAxesBeforeLoad: true);
+            }
+
+            if (previous.Tool != target.Tool)
+            {
+                await LoadToolPartAsync(scene, target);
+            }
+            else if (!RobotViewerOptions.ArePosesEqual(previous.ToolTcp, target.ToolTcp) && target.ToolTcp is not null)
+            {
+                scene.SetToolTcp(target.ToolTcp);
+            }
+
+            if (previous.Work != target.Work)
+            {
+                await LoadWorkPartAsync(scene, target);
+            }
+            else if (!RobotViewerOptions.ArePosesEqual(previous.WorkPose, target.WorkPose) && target.WorkPose is not null)
+            {
+                scene.SetWorkPose(target.WorkPose);
+            }
+
+            if (robotChanged)
+            {
+                FinalizeLoadedJoints(markLoaded: false);
+            }
+
+            _loadedOptions = target;
+            ApplyDisplayOptionsToScene(scene, Model?.Options ?? target);
+            RefreshOverlayState();
+            SetStatus("模型已加载");
+        }
+        catch (Exception exception)
+        {
+            ResetForReload();
+            if (!_disposed) SetStatus($"三维模型加载失败：{exception.Message}");
+        }
+        finally
+        {
+            _loading = false;
+            _loadingOptions = null;
+            if (_reloadPending)
+            {
+                _reloadPending = false;
+                StartLoadIfReady();
+            }
+        }
+    }
+
+    /// <summary>加载内置机器人七轴部件并在场景中初始化六轴状态。</summary>
+    private async Task LoadRobotPartAsync(IRobotSceneService scene, RobotModelKind robotKind, bool clearAxesBeforeLoad)
+    {
+        if (clearAxesBeforeLoad)
+        {
+            lock (_updateSync) Array.Clear(_pendingAxes, 0, _pendingAxes.Length);
+        }
+
+        var robotId = ModelCatalog.GetId(robotKind);
+        var robot = RobotConfigurationStore.LoadBuiltIn(robotId);
+        await scene.LoadRobotAsync(robot, robotId);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        _joints = robot.Joints.Select((joint, index) => new JointViewModel(index, joint)).ToArray();
+        // 先用初始角完成机器人装配，避免加载 Tool/工装期间显示散开的 STEP 零件。
+        scene.ApplyAll(_joints);
+    }
+
+    /// <summary>加载内置末端工具模型并在指定时应用 TCP 偏移。</summary>
+    private async Task LoadToolPartAsync(IRobotSceneService scene, RobotViewerOptions options)
+    {
+        var toolId = ModelCatalog.GetId(options.Tool);
+        var tool = ToolConfigurationStore.LoadBuiltIn(toolId);
+        await scene.LoadToolAsync(toolId, tool);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (options.ToolTcp is not null) scene.SetToolTcp(options.ToolTcp);
+    }
+
+    /// <summary>加载内置工装模型并在指定时应用相对基坐标系的安装位姿。</summary>
+    private async Task LoadWorkPartAsync(IRobotSceneService scene, RobotViewerOptions options)
+    {
+        var workId = ModelCatalog.GetId(options.Work);
+        var work = WorkConfigurationStore.LoadBuiltIn(workId);
+        await scene.LoadWorkAsync(workId, work);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (options.WorkPose is not null) scene.SetWorkPose(options.WorkPose);
+    }
+
+    /// <summary>用初始角填补未收到外部输入的关节，并直接贴合到三维场景。</summary>
+    private void FinalizeLoadedJoints(bool markLoaded)
+    {
+        var home = _joints.Select(joint => joint.HomeAngle).ToArray();
+        double[] angles;
+        lock (_updateSync)
+        {
+            for (var index = 0; index < home.Length; index++)
+                if (!_pendingAxes[index]) _pendingAngles[index] = home[index];
+            _hasPendingAngles = false;
+            if (markLoaded) _loaded = true;
+            angles = CaptureJointTargetsLocked();
+        }
+        _smoother.Snap(angles);
+        _hasAppliedAngles = true;
+        StopSmoothing();
+        ApplyAngles(_smoother.Angles);
+    }
+
+    /// <summary>同步相机环绕、参考坐标轴显隐和焊接光状态到三维场景。</summary>
+    private void ApplyDisplayOptionsToScene(IRobotSceneService scene, RobotViewerOptions liveOptions)
+    {
+        // 只有环绕参数真的变化时才重置相机；焊接状态、坐标开关变化不能把自动旋转拉回起点。
+        var orbit = (liveOptions.OrbitSpeedDegreesPerSecond, liveOptions.OrbitStartAngleDegrees, liveOptions.OrbitElevationDegrees);
+        if (_appliedOrbit != orbit)
+        {
+            scene.SetOrbit(orbit.OrbitSpeedDegreesPerSecond, orbit.OrbitStartAngleDegrees, orbit.OrbitElevationDegrees);
+            _appliedOrbit = orbit;
+        }
+        scene.SetCoordinateVisibility(
+            liveOptions.ShowBaseCoordinates,
+            liveOptions.ShowFlangeCoordinates,
+            liveOptions.ShowTcpCoordinates);
+        scene.SetWeldBeamVisible(liveOptions.ShowWeldBeam);
     }
 
     /// <summary>从通信线程推送六根轴的有限角度，单位度；有任一轴异常时保留上一帧。</summary>
@@ -334,7 +451,8 @@ public partial class RobotViewer : UserControl, IDisposable
         RenderView.IsVisibleChanged -= OnViewportVisibilityChanged;
         if (_ownerWindow is not null) _ownerWindow.Closed -= OnOwnerClosed;
         _ownerWindow = null;
-        if (Model is not null) Model.PropertyChanged -= OnModelPropertyChanged;
+        UnsubscribeModel(Model);
+        if (!ReferenceEquals(_boundModel, Model)) UnsubscribeModel(_boundModel);
         _boundModel = null;
         if (_scene is RobotSceneService liveScene) liveScene.AdjustingStateChanged -= OnSceneAdjustingStateChanged;
         _scene?.Dispose();
@@ -347,16 +465,54 @@ public partial class RobotViewer : UserControl, IDisposable
     private static void OnModelPropertyChanged(DependencyObject dependencyObject, DependencyPropertyChangedEventArgs eventArgs)
     {
         var viewer = (RobotViewer)dependencyObject;
-        if (eventArgs.OldValue is IRobotViewerModel oldModel)
-            oldModel.PropertyChanged -= viewer.OnModelPropertyChanged;
+        viewer.UnsubscribeModel(eventArgs.OldValue as IRobotViewerModel);
         viewer._boundModel = eventArgs.NewValue as IRobotViewerModel;
         if (eventArgs.NewValue is IRobotViewerModel newModel)
         {
             newModel.PropertyChanged += viewer.OnModelPropertyChanged;
+            if (newModel is Digital_Simulation newSimulation)
+                newSimulation.AssemblyCommitRequested += viewer.OnAssemblyCommitRequested;
             viewer.ApplyBoundJoints(newModel.Joints);
             viewer.StartLoadIfReady();
         }
         viewer.QueueOverlayRefresh();
+    }
+
+    /// <summary>解除视图控件在宿主模型上的属性变更及装配提交事件订阅。</summary>
+    private void UnsubscribeModel(IRobotViewerModel? model)
+    {
+        if (model is null) return;
+        model.PropertyChanged -= OnModelPropertyChanged;
+        if (model is Digital_Simulation simulation)
+            simulation.AssemblyCommitRequested -= OnAssemblyCommitRequested;
+    }
+
+    /// <summary>响应宿主提交的装配更改事件，在 UI 线程触发增量模型刷新。</summary>
+    private void OnAssemblyCommitRequested(object? sender, RobotViewerOptions target)
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (ReferenceEquals(sender, _boundModel)) OnAssemblyCommitRequested(sender, target);
+            }));
+            return;
+        }
+
+        if (_disposed || !ReferenceEquals(sender, _boundModel)) return;
+        if (_loading)
+        {
+            _reloadPending = true;
+            return;
+        }
+
+        if (!_loaded || _scene is null)
+        {
+            StartLoadIfReady();
+            return;
+        }
+
+        _loadTask = ApplyAssemblyChangesAsync(target);
     }
 
     /// <summary>Model 的 Joints 更新时推送角度；Options 变化时重新尝试加载。</summary>
@@ -384,24 +540,11 @@ public partial class RobotViewer : UserControl, IDisposable
         if (!_loaded || _scene is null)
         {
             // 加载完成时会读取最新的显示设置，只有装配相关参数变化才需要再加载。
-            if (_loadingOptions is { } loading
-                && (loading.Robot, loading.Tool, loading.Work, loading.ToolTcp, loading.WorkPose)
-                    == (options.Robot, options.Tool, options.Work, options.ToolTcp, options.WorkPose)) return;
+            if (_loadingOptions is { } loading && loading.HasSameAssembly(options)) return;
             StartLoadIfReady();
             return;
         }
-        // 只有环绕参数真的变化时才重置相机；焊接状态、坐标开关变化不能把自动旋转拉回起点。
-        var orbit = (options.OrbitSpeedDegreesPerSecond, options.OrbitStartAngleDegrees, options.OrbitElevationDegrees);
-        if (_appliedOrbit != orbit)
-        {
-            _scene.SetOrbit(orbit.OrbitSpeedDegreesPerSecond, orbit.OrbitStartAngleDegrees, orbit.OrbitElevationDegrees);
-            _appliedOrbit = orbit;
-        }
-        _scene.SetCoordinateVisibility(
-            options.ShowBaseCoordinates,
-            options.ShowFlangeCoordinates,
-            options.ShowTcpCoordinates);
-        _scene.SetWeldBeamVisible(options.ShowWeldBeam);
+        ApplyDisplayOptionsToScene(_scene, options);
         RefreshOverlayState();
     }
 
@@ -444,6 +587,7 @@ public partial class RobotViewer : UserControl, IDisposable
         _scene?.Dispose();
         _scene = null;
         _joints = [];
+        _loadedOptions = null;
         lock (_updateSync)
         {
             _loaded = false;
@@ -507,10 +651,9 @@ public partial class RobotViewer : UserControl, IDisposable
         {
             double[] angles;
             lock (_updateSync) angles = CaptureJointTargetsLocked();
-            Array.Copy(angles, _displayAngles, _displayAngles.Length);
-            Array.Clear(_displayVelocities, 0, _displayVelocities.Length);
+            _smoother.Snap(angles);
             _hasAppliedAngles = true;
-            ApplyAngles(_displayAngles);
+            ApplyAngles(_smoother.Angles);
             return;
         }
 
@@ -555,30 +698,20 @@ public partial class RobotViewer : UserControl, IDisposable
         _lastRenderTime = renderArgs.RenderingTime;
         if (deltaSeconds <= 0) return;
         // 窗口卡顿或断线恢复时限制单帧步长，避免一帧跳很远。
-        deltaSeconds = Math.Min(deltaSeconds, 0.05);
+        deltaSeconds = Math.Min(deltaSeconds, JointMotionSmoother.MaxFrameDeltaSeconds);
 
         double[] target;
         lock (_updateSync) target = CaptureJointTargetsLocked();
 
         var options = Model?.Options;
-        var response = options?.JointResponseFrequencyHz ?? 0;
-        var maxSpeed = Math.Max(options?.JointMaxSpeedDegreesPerSecond ?? 0, 0);
-        var maxAcceleration = Math.Max(options?.JointMaxAccelerationDegreesPerSecondSquared ?? 1e-3, 1e-3);
-        var tolerance = Math.Max(JointPositionToleranceDegrees, 0);
-
-        var settled = true;
-        for (var index = 0; index < _displayAngles.Length; index++)
-        {
-            JointMotion.Step(ref _displayAngles[index], ref _displayVelocities[index], target[index],
-                deltaSeconds, response, maxSpeed, maxAcceleration, tolerance);
-            var joint = _joints[index];
-            var angle = Math.Clamp(_displayAngles[index], joint.Minimum, joint.Maximum);
-            if (angle != _displayAngles[index]) _displayVelocities[index] = 0;
-            _displayAngles[index] = angle;
-            if (Math.Abs(target[index] - _displayAngles[index]) > tolerance
-                || Math.Abs(_displayVelocities[index]) > 0.5)
-                settled = false;
-        }
+        var settled = _smoother.Step(
+            target,
+            _joints,
+            deltaSeconds,
+            options?.JointResponseFrequencyHz ?? 0,
+            options?.JointMaxSpeedDegreesPerSecond ?? 0,
+            options?.JointMaxAccelerationDegreesPerSecondSquared ?? 1e-3,
+            JointPositionToleranceDegrees);
 
         // 插值每帧都算，但三维位置按 JointApplyRateHz 限速写入：
         // 减少视口刷新次数，给节拍等界面绑定留出时间。
@@ -588,7 +721,7 @@ public partial class RobotViewer : UserControl, IDisposable
         if (applyDue || settled)
         {
             _lastApplyTime = renderArgs.RenderingTime;
-            ApplyAngles(_displayAngles);
+            ApplyAngles(_smoother.Angles);
         }
         if (settled) StopSmoothing();
     }
@@ -621,6 +754,7 @@ public partial class RobotViewer : UserControl, IDisposable
         RefreshOverlayState();
     }
 
+    /// <summary>将底部状态浮层的数据上下文绑定到独立的状态对象，避免被 ViewportPanel 默认上下文覆盖。</summary>
     private void AttachOverlayDataContext()
     {
         if (RenderView.OverlayContent is FrameworkElement overlay)
@@ -629,8 +763,10 @@ public partial class RobotViewer : UserControl, IDisposable
         }
     }
 
+    /// <summary>场景相机交互状态改变时触发浮层摘要刷新。</summary>
     private void OnSceneAdjustingStateChanged() => QueueOverlayRefresh();
 
+    /// <summary>确保在 UI 线程安全刷新底部状态与关节角度浮层。</summary>
     private void QueueOverlayRefresh()
     {
         if (_disposed) return;
@@ -638,6 +774,7 @@ public partial class RobotViewer : UserControl, IDisposable
         else Dispatcher.BeginInvoke(new Action(() => RefreshOverlayState()));
     }
 
+    /// <summary>按可选节流间隔汇总当前状态文本、焊接/自转摘要和六轴角度写入浮层。</summary>
     private void RefreshOverlayState(bool throttled = false)
     {
         if (_disposed) return;
@@ -681,6 +818,7 @@ public partial class RobotViewer : UserControl, IDisposable
         _overlayState.Update(status, weldAndOrbit, jointSummary, _loaded, adjusting, viewportVisible);
     }
 
+    /// <summary>三维视口内浮层条绑定的单一状态视图模型，消除控件内部多层局部依赖属性。</summary>
     private sealed class SimulationOverlayState : ObservableObject
     {
         private string _statusMessage = string.Empty;
@@ -693,16 +831,34 @@ public partial class RobotViewer : UserControl, IDisposable
         private bool _isAdjusting;
         private bool _isViewportVisible;
 
+        /// <summary>浮层左侧加载与提示状态文本。</summary>
         public string StatusMessage { get => _statusMessage; private set => SetProperty(ref _statusMessage, value); }
+
+        /// <summary>焊接光与相机自转组合摘要文本。</summary>
         public string WeldAndOrbitSummary { get => _weldAndOrbitSummary; private set => SetProperty(ref _weldAndOrbitSummary, value); }
+
+        /// <summary>六轴当前实时角度摘要文本。</summary>
         public string JointAnglesSummary { get => _jointAnglesSummary; private set => SetProperty(ref _jointAnglesSummary, value); }
+
+        /// <summary>是否显示加载状态提示条。</summary>
         public bool HasStatus { get => _hasStatus; private set => SetProperty(ref _hasStatus, value); }
+
+        /// <summary>是否显示焊接光与自转状态摘要。</summary>
         public bool HasWeldAndOrbit { get => _hasWeldAndOrbit; private set => SetProperty(ref _hasWeldAndOrbit, value); }
+
+        /// <summary>是否显示六轴角度实时读数条。</summary>
         public bool HasJointAngles { get => _hasJointAngles; private set => SetProperty(ref _hasJointAngles, value); }
+
+        /// <summary>当前模型是否已完成加载。</summary>
         public bool IsLoaded { get => _isLoaded; private set => SetProperty(ref _isLoaded, value); }
+
+        /// <summary>相机是否处于交互调整中，用于显示提示角标。</summary>
         public bool IsAdjusting { get => _isAdjusting; private set => SetProperty(ref _isAdjusting, value); }
+
+        /// <summary>视口宿主控件当前是否处于可见区域内。</summary>
         public bool IsViewportVisible { get => _isViewportVisible; private set => SetProperty(ref _isViewportVisible, value); }
 
+        /// <summary>一次性更新浮层展示的全部状态字段与可见性。</summary>
         public void Update(
             string statusMessage,
             string weldAndOrbitSummary,

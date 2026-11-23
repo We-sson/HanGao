@@ -2,6 +2,7 @@
     x:Class="RobotSimulator.Views.RobotSetupWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:i="http://schemas.microsoft.com/xaml/behaviors"
     Title="新机器人配置向导 · 开发工具"
     Width="1320"
     Height="900"
@@ -11,6 +12,11 @@
     FontSize="14"
     Foreground="White"
     WindowStartupLocation="CenterOwner">
+    <i:Interaction.Triggers>
+        <i:EventTrigger EventName="Closing">
+            <i:InvokeCommandAction Command="{Binding ClosingCommand}" PassEventArgsToCommand="True" />
+        </i:EventTrigger>
+    </i:Interaction.Triggers>
     <Window.Resources>
         <Style TargetType="TextBlock">
             <Setter Property="TextWrapping" Value="Wrap" />
@@ -37,6 +43,38 @@
             <Setter Property="Background" Value="White" />
             <Setter Property="Padding" Value="6" />
             <Setter Property="Margin" Value="0,6,0,12" />
+        </Style>
+        <Style x:Key="Step0PanelStyle" TargetType="StackPanel">
+            <Setter Property="Visibility" Value="Collapsed" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding StepIndex}" Value="0">
+                    <Setter Property="Visibility" Value="Visible" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="Step1PanelStyle" TargetType="StackPanel">
+            <Setter Property="Visibility" Value="Collapsed" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding StepIndex}" Value="1">
+                    <Setter Property="Visibility" Value="Visible" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="Step2PanelStyle" TargetType="StackPanel">
+            <Setter Property="Visibility" Value="Collapsed" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding StepIndex}" Value="2">
+                    <Setter Property="Visibility" Value="Visible" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="Step3PanelStyle" TargetType="StackPanel">
+            <Setter Property="Visibility" Value="Collapsed" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding StepIndex}" Value="3">
+                    <Setter Property="Visibility" Value="Visible" />
+                </DataTrigger>
+            </Style.Triggers>
         </Style>
     </Window.Resources>
     <Grid Margin="24">
@@ -89,21 +127,11 @@
                         HorizontalScrollBarVisibility="Disabled"
                         VerticalScrollBarVisibility="Auto">
                         <Grid Margin="0,0,12,0">
-                            <StackPanel>
-                                <StackPanel.Style>
-                                    <Style TargetType="StackPanel">
-                                        <Setter Property="Visibility" Value="Collapsed" />
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding StepIndex}" Value="0">
-                                                <Setter Property="Visibility" Value="Visible" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </StackPanel.Style>
+                            <StackPanel Style="{StaticResource Step0PanelStyle}">
                                 <Button
                                     Margin="0,0,0,12"
                                     HorizontalAlignment="Left"
-                                    Click="ChooseDirectory"
+                                    Command="{Binding ChooseDirectoryCommand}"
                                     Content="选择机器人 STEP 目录…" />
                                 <TextBlock Text="模型源目录" />
                                 <TextBox
@@ -132,17 +160,7 @@
                                 <TextBlock Style="{StaticResource HelpText}" Text="{Binding OutputPath}" />
                                 <TextBlock Foreground="{StaticResource MutedBrush}" Text="可选择尚未配置的新型号目录，也可打开已有源配置继续修改。STEP 不会被移动、复制或覆盖。" />
                             </StackPanel>
-                            <StackPanel>
-                                <StackPanel.Style>
-                                    <Style TargetType="StackPanel">
-                                        <Setter Property="Visibility" Value="Collapsed" />
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding StepIndex}" Value="1">
-                                                <Setter Property="Visibility" Value="Visible" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </StackPanel.Style>
+                            <StackPanel Style="{StaticResource Step1PanelStyle}">
                                 <TextBlock
                                     Margin="0,0,0,10"
                                     FontSize="17"
@@ -268,60 +286,40 @@
                                     Command="{Binding PreviousJointCommand}"
                                     Content="返回上一个关节" />
                             </StackPanel>
-                            <StackPanel>
-                                <StackPanel.Style>
-                                    <Style TargetType="StackPanel">
-                                        <Setter Property="Visibility" Value="Collapsed" />
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding StepIndex}" Value="2">
-                                                <Setter Property="Visibility" Value="Visible" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </StackPanel.Style>
+                            <StackPanel Style="{StaticResource Step2PanelStyle}">
                                 <TextBlock Margin="0,0,0,8" Text="法兰安装中心 · CAD 全局坐标（mm）" />
                                 <UniformGrid Columns="3">
                                     <StackPanel Style="{StaticResource Field}">
                                         <TextBlock Text="X" />
-                                        <TextBox AutomationProperties.Name="法兰 X，毫米" Text="{Binding FlangeX, UpdateSourceTrigger=PropertyChanged}" />
+                                        <TextBox AutomationProperties.Name="法兰 X，毫米" Text="{Binding Flange.X, UpdateSourceTrigger=PropertyChanged}" />
                                     </StackPanel>
                                     <StackPanel Style="{StaticResource Field}">
                                         <TextBlock Text="Y" />
-                                        <TextBox AutomationProperties.Name="法兰 Y，毫米" Text="{Binding FlangeY, UpdateSourceTrigger=PropertyChanged}" />
+                                        <TextBox AutomationProperties.Name="法兰 Y，毫米" Text="{Binding Flange.Y, UpdateSourceTrigger=PropertyChanged}" />
                                     </StackPanel>
                                     <StackPanel Style="{StaticResource Field}">
                                         <TextBlock Text="Z" />
-                                        <TextBox AutomationProperties.Name="法兰 Z，毫米" Text="{Binding FlangeZ, UpdateSourceTrigger=PropertyChanged}" />
+                                        <TextBox AutomationProperties.Name="法兰 Z，毫米" Text="{Binding Flange.Z, UpdateSourceTrigger=PropertyChanged}" />
                                     </StackPanel>
                                 </UniformGrid>
                                 <TextBlock Margin="0,8,0,8" Text="法兰原始朝向 · Rz(A) · Ry(B) · Rx(C)（°）" />
                                 <UniformGrid Columns="3">
                                     <StackPanel Style="{StaticResource Field}">
                                         <TextBlock Text="A · 绕 Z" />
-                                        <TextBox AutomationProperties.Name="法兰 A 绕 Z，度" Text="{Binding FlangeA, UpdateSourceTrigger=PropertyChanged}" />
+                                        <TextBox AutomationProperties.Name="法兰 A 绕 Z，度" Text="{Binding Flange.A, UpdateSourceTrigger=PropertyChanged}" />
                                     </StackPanel>
                                     <StackPanel Style="{StaticResource Field}">
                                         <TextBlock Text="B · 绕 Y" />
-                                        <TextBox AutomationProperties.Name="法兰 B 绕 Y，度" Text="{Binding FlangeB, UpdateSourceTrigger=PropertyChanged}" />
+                                        <TextBox AutomationProperties.Name="法兰 B 绕 Y，度" Text="{Binding Flange.B, UpdateSourceTrigger=PropertyChanged}" />
                                     </StackPanel>
                                     <StackPanel Style="{StaticResource Field}">
                                         <TextBlock Text="C · 绕 X" />
-                                        <TextBox AutomationProperties.Name="法兰 C 绕 X，度" Text="{Binding FlangeC, UpdateSourceTrigger=PropertyChanged}" />
+                                        <TextBox AutomationProperties.Name="法兰 C 绕 X，度" Text="{Binding Flange.C, UpdateSourceTrigger=PropertyChanged}" />
                                     </StackPanel>
                                 </UniformGrid>
                                 <TextBlock Style="{StaticResource HelpText}" Text="这些数值描述原始 STEP 装配姿态下的法兰。Tool 自身的 TCP 在主界面的 Tool 坐标页配置。" />
                             </StackPanel>
-                            <StackPanel>
-                                <StackPanel.Style>
-                                    <Style TargetType="StackPanel">
-                                        <Setter Property="Visibility" Value="Collapsed" />
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding StepIndex}" Value="3">
-                                                <Setter Property="Visibility" Value="Visible" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </StackPanel.Style>
+                            <StackPanel Style="{StaticResource Step3PanelStyle}">
                                 <TextBlock
                                     FontSize="17"
                                     FontWeight="SemiBold"
@@ -359,17 +357,7 @@
                             FontWeight="SemiBold"
                             Text="参数从哪里取得 · 通用图解" />
                         <TextBlock Style="{StaticResource HelpText}" Text="图示说明本工具支持的六个旋转关节的配置方法。先看当前动作，再按说明填写。图片仅作原理示意，数值来自对应型号的手册、控制器及 CAD 测量。" />
-                        <StackPanel>
-                            <StackPanel.Style>
-                                <Style TargetType="StackPanel">
-                                    <Setter Property="Visibility" Value="Collapsed" />
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding StepIndex}" Value="0">
-                                            <Setter Property="Visibility" Value="Visible" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </StackPanel.Style>
+                        <StackPanel Style="{StaticResource Step0PanelStyle}">
                             <TextBlock FontWeight="SemiBold" Text="模型准备：统一全局坐标，再拆分零件" />
                             <Border Style="{StaticResource GuideImage}">
                                 <Image
@@ -383,17 +371,7 @@
                             <TextBlock FontWeight="SemiBold" Text="导出前保留两类记录" />
                             <TextBlock Style="{StaticResource HelpText}" Text="记录 CAD 全局坐标基准，以及导出姿态对应的示教器角度或厂家姿态对照。STEP 几何本身通常不保存控制器关节角度。" />
                         </StackPanel>
-                        <StackPanel>
-                            <StackPanel.Style>
-                                <Style TargetType="StackPanel">
-                                    <Setter Property="Visibility" Value="Collapsed" />
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding StepIndex}" Value="1">
-                                            <Setter Property="Visibility" Value="Visible" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </StackPanel.Style>
+                        <StackPanel Style="{StaticResource Step1PanelStyle}">
                             <TextBlock
                                 Margin="0,0,0,10"
                                 FontSize="16"
@@ -428,17 +406,7 @@
                             <TextBlock FontWeight="SemiBold" Text="最后点右下角的检查按钮" />
                             <TextBlock Style="{StaticResource HelpText}" Text="数值正确后自动切换到下一轴。J6 检查完成才进入法兰页；此前任何一轴被改坏，也会定位到对应关节。保存并重新构建后，每次仅把一个轴增加几度，确认转向和所有下游零件随动。" />
                         </StackPanel>
-                        <StackPanel>
-                            <StackPanel.Style>
-                                <Style TargetType="StackPanel">
-                                    <Setter Property="Visibility" Value="Collapsed" />
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding StepIndex}" Value="2">
-                                            <Setter Property="Visibility" Value="Visible" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </StackPanel.Style>
+                        <StackPanel Style="{StaticResource Step2PanelStyle}">
                             <TextBlock FontWeight="SemiBold" Text="先找末端安装面，再量它的中心" />
                             <Border Style="{StaticResource GuideImage}">
                                 <Image
@@ -456,17 +424,7 @@
                             </Expander>
                             <TextBlock Style="{StaticResource HelpText}" Text="法兰参数描述机器人的安装接口。工具 TCP 是相对于法兰的另一组参数，在主界面的 Tool 坐标页单独配置。" />
                         </StackPanel>
-                        <StackPanel>
-                            <StackPanel.Style>
-                                <Style TargetType="StackPanel">
-                                    <Setter Property="Visibility" Value="Collapsed" />
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding StepIndex}" Value="3">
-                                            <Setter Property="Visibility" Value="Visible" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </StackPanel.Style>
+                        <StackPanel Style="{StaticResource Step3PanelStyle}">
                             <TextBlock FontWeight="SemiBold" Text="保存前：按来源逐项核对" />
                             <TextBlock Style="{StaticResource HelpText}" Text="对应型号手册 / 控制器：六轴行程、角度定义及正转方向。&#10;原始 CAD 装配：轴线、轴线上一点、法兰安装中心及基准方向。&#10;导出姿态记录：CAD 参考角。&#10;项目启动要求：行程内的启动 / 复位角。" />
                             <Border Style="{StaticResource GuideImage}">
@@ -513,7 +471,7 @@
                 <Button
                     Margin="0"
                     Background="{StaticResource AccentBrush}"
-                    Click="SaveConfiguration"
+                    Command="{Binding SaveCommand}"
                     Content="保存机器人源配置"
                     FontWeight="SemiBold"
                     Foreground="#11141A"

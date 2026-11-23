@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
@@ -30,9 +31,6 @@ public sealed class RobotSceneService : IRobotSceneService
     const double OrbitApplyInterval = 1.0 / 24.0;
     const double MinRedrawCooldown = 0.016;
     const double CameraResumeDelay = 2.0;
-    const double AxisBaseLength = 64.0;
-    const double AxisFlangeLength = 48.0;
-    const double AxisTcpLength = 64.0;
     const double FitMargin = 0.08;
 
     readonly ViewportPanel _panel;
@@ -68,15 +66,18 @@ public sealed class RobotSceneService : IRobotSceneService
     long _lastRedrawTimestamp;
     (double Ox, double Oy, double Oz, double Ux, double Uy, double Uz)? _pendingEye;
 
+    /// <summary>创建绑定指定视口面板的场景服务实例。</summary>
     public RobotSceneService(ViewportPanel panel)
     {
         _panel = panel ?? throw new ArgumentNullException(nameof(panel));
     }
 
+    /// <summary>判断用户当前是否正在鼠标拖拽或触发了自动环绕冷却。</summary>
     public bool IsUserAdjustingView => _pointerHeld || _userAdjusting || (_orbitActive && _orbitPaused);
 
     internal event Action? AdjustingStateChanged;
 
+    /// <summary>获取已映射到原生窗口且可用的三维视图；未就绪时返回 null。</summary>
     static V3d_View? ReadyView
     {
         get
@@ -95,6 +96,7 @@ public sealed class RobotSceneService : IRobotSceneService
         }
     }
 
+    /// <summary>获取当前 Macad 工作区的交互显示上下文。</summary>
     static AIS_InteractiveContext? AisContext
     {
         get
@@ -110,6 +112,7 @@ public sealed class RobotSceneService : IRobotSceneService
         }
     }
 
+    /// <summary>初始化三维视口、绑定鼠标转盘控制及渲染帧回调。</summary>
     public void InitializeViewport()
     {
         MacadViewportBootstrap.EnsureContext();
@@ -136,16 +139,17 @@ public sealed class RobotSceneService : IRobotSceneService
         }
     }
 
+    /// <summary>视口重新显示时重置相机配置状态并请求重新适配模型。</summary>
     void OnPanelVisibilityChanged(object sender, DependencyPropertyChangedEventArgs args)
     {
-        if (!_panel.IsVisible) return;
-        _configuredView = null;
-        _pendingZoomAll = true;
-        _cameraTracked = false;
-        _userAdjusting = false;
+        if (_panel.IsVisible) ResetViewportTracking();
     }
 
-    void OnPanelLoaded(object sender, RoutedEventArgs args)
+    /// <summary>面板重载后清除旧视图缓存并请求重新适配视口。</summary>
+    void OnPanelLoaded(object sender, RoutedEventArgs args) => ResetViewportTracking();
+
+    /// <summary>复位视图配置与相机跟踪状态，在面板可见或加载完成时复用。</summary>
+    void ResetViewportTracking()
     {
         _configuredView = null;
         _pendingZoomAll = true;
@@ -153,6 +157,7 @@ public sealed class RobotSceneService : IRobotSceneService
         _userAdjusting = false;
     }
 
+    /// <summary>在后台解析机器人七个部件的 CAD 缓存，并在 UI 线程替换当前机器人场景。</summary>
     public async Task LoadRobotAsync(
         RobotConfiguration configuration,
         string modelId,
@@ -168,58 +173,72 @@ public sealed class RobotSceneService : IRobotSceneService
         Attach(RobotSceneContent.Create(context, parts, configuration));
     }
 
-    public async Task LoadToolAsync(
+    /// <summary>在后台加载工具 CAD 模型并替换当前末端工具与 TCP 偏移。</summary>
+    public Task LoadToolAsync(
         string toolId,
         ToolConfiguration configuration,
         IProgress<RobotLoadProgress>? progress = null)
     {
         ArgumentNullException.ThrowIfNull(configuration);
-        InitializeViewport();
-
-        var owner = _content ?? throw new InvalidOperationException("请先加载机器人。");
-        progress?.Report(new RobotLoadProgress(0, 1, $"正在读取 Tool：{configuration.ToolName}"));
-
-        var part = await Task.Run(() =>
-        {
-            using var source = ModelResources.OpenTool(toolId, configuration.ModelFile);
-            return CadModelPart.Load("Tool", source);
-        });
-
-        if (_disposed || !ReferenceEquals(owner, _content))
-            throw new ObjectDisposedException(nameof(RobotSceneService));
-
-        owner.ReplaceTool(part);
-        owner.SetToolTcp(configuration.Tcp);
-        ZoomAll();
-        progress?.Report(new RobotLoadProgress(1, 1, part.LoadMessage));
+        return LoadAttachmentAsync(
+            "Tool",
+            configuration.ToolName,
+            () => ModelResources.OpenTool(toolId, configuration.ModelFile),
+            (owner, part) =>
+            {
+                owner.ReplaceTool(part);
+                owner.SetToolTcp(configuration.Tcp);
+            },
+            progress);
     }
 
-    public async Task LoadWorkAsync(
+    /// <summary>在后台加载工装 CAD 模型并应用相对于机器人基坐标的安装位姿。</summary>
+    public Task LoadWorkAsync(
         string workId,
         WorkConfiguration configuration,
         IProgress<RobotLoadProgress>? progress = null)
     {
         ArgumentNullException.ThrowIfNull(configuration);
+        return LoadAttachmentAsync(
+            "Work",
+            configuration.WorkName,
+            () => ModelResources.OpenWork(workId, configuration.ModelFile),
+            (owner, part) =>
+            {
+                owner.ReplaceWork(part);
+                owner.SetWorkPose(configuration.Pose);
+            },
+            progress);
+    }
+
+    /// <summary>Tool 与 Work 共用的异步读取与场景挂接模板，保持实例版本校验逻辑一致。</summary>
+    async Task LoadAttachmentAsync(
+        string partLabel,
+        string displayName,
+        Func<Stream> openStream,
+        Action<RobotSceneContent, CadModelPart> applyAttachment,
+        IProgress<RobotLoadProgress>? progress)
+    {
         InitializeViewport();
 
         var owner = _content ?? throw new InvalidOperationException("请先加载机器人。");
-        progress?.Report(new RobotLoadProgress(0, 1, $"正在读取 Work：{configuration.WorkName}"));
+        progress?.Report(new RobotLoadProgress(0, 1, $"正在读取 {partLabel}：{displayName}"));
 
         var part = await Task.Run(() =>
         {
-            using var source = ModelResources.OpenWork(workId, configuration.ModelFile);
-            return CadModelPart.Load("Work", source);
+            using var source = openStream();
+            return CadModelPart.Load(partLabel, source);
         });
 
         if (_disposed || !ReferenceEquals(owner, _content))
             throw new ObjectDisposedException(nameof(RobotSceneService));
 
-        owner.ReplaceWork(part);
-        owner.SetWorkPose(configuration.Pose);
+        applyAttachment(owner, part);
         ZoomAll();
         progress?.Report(new RobotLoadProgress(1, 1, part.LoadMessage));
     }
 
+    /// <summary>挂载新机器人场景并移交已有附件后释放旧场景。</summary>
     void Attach(RobotSceneContent content)
     {
         InitializeViewport();
@@ -232,6 +251,7 @@ public sealed class RobotSceneService : IRobotSceneService
         ZoomAll();
     }
 
+    /// <summary>批量更新全部关节角度并标记场景需要重绘。</summary>
     public void ApplyAll(IEnumerable<JointViewModel> joints)
     {
         ArgumentNullException.ThrowIfNull(joints);
@@ -241,6 +261,7 @@ public sealed class RobotSceneService : IRobotSceneService
         _sceneDirty = true;
     }
 
+    /// <summary>单轴调节后触发运动链重算并请求视口重绘。</summary>
     public void ApplyJoint(JointViewModel joint)
     {
         ArgumentNullException.ThrowIfNull(joint);
@@ -249,30 +270,35 @@ public sealed class RobotSceneService : IRobotSceneService
         _sceneDirty = true;
     }
 
+    /// <summary>控制底座、法兰与 TCP 三组参考坐标轴的显隐状态。</summary>
     public void SetCoordinateVisibility(bool showBaseAxes, bool showFlangeAxes, bool showTcpAxes)
     {
         _content?.SetCoordinateVisibility(showBaseAxes, showFlangeAxes, showTcpAxes);
         RequestRedraw();
     }
 
+    /// <summary>控制末端焊接光束的显示或隐藏。</summary>
     public void SetWeldBeamVisible(bool visible)
     {
         _content?.SetWeldBeamVisible(visible);
         RequestRedraw();
     }
 
+    /// <summary>更新工具 TCP 相对于法兰的位姿矩阵并刷新视图。</summary>
     public void SetToolTcp(PoseConfiguration pose)
     {
         _content?.SetToolTcp(pose);
         RequestRedraw();
     }
 
+    /// <summary>更新工装相对于机器人基坐标系的安装位姿并刷新视图。</summary>
     public void SetWorkPose(PoseConfiguration pose)
     {
         _content?.SetWorkPose(pose);
         RequestRedraw();
     }
 
+    /// <summary>切换标准观察视角并停止自动环绕。</summary>
     public void SetView(RobotView view)
     {
         _orbitSpeed = 0;
@@ -291,13 +317,12 @@ public sealed class RobotSceneService : IRobotSceneService
         NotifyAdjustingStateIfChanged();
     }
 
+    /// <summary>将当前模型包围盒居中添加边距并适配到视口窗口。</summary>
     public void ZoomAll()
     {
         _pendingZoomAll = true;
-        if (ReadyView is null) return;
+        if (ReadyView is not { } view) return;
         _pendingZoomAll = false;
-
-        var view = ReadyView!;
         var box = _content?.GetModelBounds();
         if (box is not null && !box.IsVoid())
         {
@@ -315,6 +340,7 @@ public sealed class RobotSceneService : IRobotSceneService
         RememberCamera(view);
     }
 
+    /// <summary>设置相机自动环绕速度、起始方位角及固定仰角。</summary>
     public void SetOrbit(double speedDegreesPerSecond, double startAngleDegrees, double elevationDegrees)
     {
         if (!double.IsFinite(speedDegreesPerSecond)
@@ -334,6 +360,7 @@ public sealed class RobotSceneService : IRobotSceneService
         NotifyAdjustingStateIfChanged();
     }
 
+    /// <summary>切换多重采样及超采样画质并重绘视口。</summary>
     public void SetRenderQuality(RenderQuality quality)
     {
         _quality = quality;
@@ -345,6 +372,7 @@ public sealed class RobotSceneService : IRobotSceneService
 
     // ── 内部：原生鼠标操作检测 ─────────────────────────────────────────
 
+    /// <summary>记录鼠标按下/释放交互并暂停自动环绕。</summary>
     void OnPointerInteraction(bool pointerHeld)
     {
         var now = Stopwatch.GetTimestamp();
@@ -358,6 +386,7 @@ public sealed class RobotSceneService : IRobotSceneService
         NotifyAdjustingStateIfChanged();
     }
 
+    /// <summary>仅当视角交互状态变化时才通知外层浮层刷新。</summary>
     void NotifyAdjustingStateIfChanged()
     {
         var current = IsUserAdjustingView;
@@ -366,6 +395,7 @@ public sealed class RobotSceneService : IRobotSceneService
         AdjustingStateChanged?.Invoke();
     }
 
+    /// <summary>检测当前是否仍有任意鼠标键处于按下状态。</summary>
     static bool IsAnyMouseButtonPressed()
         => Mouse.LeftButton == MouseButtonState.Pressed
            || Mouse.RightButton == MouseButtonState.Pressed
@@ -400,6 +430,7 @@ public sealed class RobotSceneService : IRobotSceneService
         return false;
     }
 
+    /// <summary>记录当前相机位姿，用于识别后续外部相机变化。</summary>
     void RememberCamera(V3d_View view)
     {
         var camera = view.Camera();
@@ -409,6 +440,7 @@ public sealed class RobotSceneService : IRobotSceneService
         _cameraTracked = true;
     }
 
+    /// <summary>在浮点容差内比较两个三维坐标点是否重合。</summary>
     static bool SamePoint(Pnt a, Pnt b)
         => Math.Abs(a.X - b.X) <= 1e-6
            && Math.Abs(a.Y - b.Y) <= 1e-6
@@ -416,6 +448,7 @@ public sealed class RobotSceneService : IRobotSceneService
 
     // ── 视口/相机 ─────────────────────────────────────────────────────
 
+    /// <summary>每渲染帧推进视图初始化、相机交互检测、自动环绕与节流重绘。</summary>
     void OnRendering(object? sender, EventArgs args)
     {
         if (_disposed || !_panel.IsVisible) return;
@@ -470,6 +503,7 @@ public sealed class RobotSceneService : IRobotSceneService
         NotifyAdjustingStateIfChanged();
     }
 
+    /// <summary>初始化视图渐变背景、画质档位及正交相机。</summary>
     void ApplyViewSettings(V3d_View view)
     {
         view.SetImmediateUpdate(false);
@@ -486,6 +520,7 @@ public sealed class RobotSceneService : IRobotSceneService
         RememberCamera(view);
     }
 
+    /// <summary>按观察方向向量设置相机；视图尚未映射时暂存并在首帧应用。</summary>
     void ApplyEyeDirection(double ox, double oy, double oz, double ux, double uy, double uz)
     {
         var view = ReadyView;
@@ -499,6 +534,7 @@ public sealed class RobotSceneService : IRobotSceneService
         ApplyEyeDirectionCore(view, ox, oy, oz, ux, uy, uz);
     }
 
+    /// <summary>归一化观察向量并定位正交相机。</summary>
     void ApplyEyeDirectionCore(V3d_View view, double ox, double oy, double oz, double ux, double uy, double uz)
     {
         var length = Math.Sqrt(ox * ox + oy * oy + oz * oz);
@@ -507,6 +543,7 @@ public sealed class RobotSceneService : IRobotSceneService
         ApplyCameraPose(view, new Vec(ox / length, oy / length, oz / length), new Dir(ux, uy, uz), fitModelBox: false);
     }
 
+    /// <summary>根据起始方位角与固定仰角计算初始环绕相机位置。</summary>
     void ApplyOrbitPose()
     {
         var view = ReadyView;
@@ -553,6 +590,7 @@ public sealed class RobotSceneService : IRobotSceneService
         RememberCamera(view);
     }
 
+    /// <summary>按时间步推进相机绕模型中心的自动旋转，在用户操作后延时恢复。</summary>
     void TickOrbit(V3d_View view)
     {
         if (!_orbitActive || _orbitSpeed == 0) return;
@@ -608,6 +646,7 @@ public sealed class RobotSceneService : IRobotSceneService
         ApplyCameraOrbit(view, degrees, 0.0);
     }
 
+    /// <summary>响应鼠标左键转盘拖拽，按 Z-up 约束绕模型中心旋转相机。</summary>
     internal void OrbitByPointer(double yawDegrees, double pitchDegrees)
     {
         var view = ReadyView;
@@ -734,6 +773,7 @@ public sealed class RobotSceneService : IRobotSceneService
 
     // ── 坐标轴/像素尺寸 ────────────────────────────────────────────────
 
+    /// <summary>根据当前视口像素尺寸等比缩放三组坐标轴箭头。</summary>
     void UpdateCoordinateScale()
     {
         var content = _content;
@@ -745,6 +785,7 @@ public sealed class RobotSceneService : IRobotSceneService
         content.UpdateCoordinateScale(pixelSize);
     }
 
+    /// <summary>在面板可见时通知工作区失效重绘。</summary>
     void RequestRedraw()
     {
         if (_panel.IsVisible) InteractiveContext.Current?.WorkspaceController?.Invalidate();
@@ -761,6 +802,7 @@ public sealed class RobotSceneService : IRobotSceneService
         parameters.RenderResolutionScale = quality == RenderQuality.Ultra ? 1.5f : 1.0f;
     }
 
+    /// <summary>将渲染画质枚举映射为 OpenGL 多重采样数。</summary>
     static int MsaaSamples(RenderQuality quality) => quality switch
     {
         RenderQuality.Performance => 2,
@@ -770,6 +812,7 @@ public sealed class RobotSceneService : IRobotSceneService
         _ => 4,
     };
 
+    /// <summary>计算三维包围盒的几何中心点。</summary>
     static Pnt BoxCenter(Bnd_Box box)
     {
         var min = box.CornerMin();
@@ -777,6 +820,7 @@ public sealed class RobotSceneService : IRobotSceneService
         return new Pnt((min.X + max.X) / 2.0, (min.Y + max.Y) / 2.0, (min.Z + max.Z) / 2.0);
     }
 
+    /// <summary>计算三维包围盒的对角线长度，用于推算初始相机视距。</summary>
     static double BoxDiagonal(Bnd_Box box)
     {
         var min = box.CornerMin();
@@ -787,6 +831,7 @@ public sealed class RobotSceneService : IRobotSceneService
         return Math.Sqrt(dx * dx + dy * dy + dz * dz);
     }
 
+    /// <summary>解除渲染与面板事件并释放当前机器人场景资源。</summary>
     public void Dispose()
     {
         if (_disposed) return;

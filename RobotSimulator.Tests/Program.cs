@@ -128,79 +128,79 @@ internal static class Program
         var vm = new MainViewModel(robots, [first, second], [work, secondWork], service);
         var errors = new List<string>();
         vm.ErrorOccurred += (message, _) => errors.Add(message);
-        Check(!vm.CanOperate && !vm.CanEditTool, "Controls were enabled before the viewer was ready.");
+        Check(!vm.CanOperate && !vm.Tool.CanEdit, "Controls were enabled before the viewer was ready.");
         await vm.ViewerReadyCommand.ExecuteAsync(null);
         Check(vm.IsLoaded && service.RobotLoadCount == 1 && service.ToolLoadCount == 1 && service.WorkLoadCount == 1,
             "Initial independent scene loading failed.");
         Check(service.Visibility == (true, true, true), "Coordinate visibility was not initialized.");
         CameraViewChecks.Run(vm);
-        vm.ToolTcpZ = 123.45;
+        vm.Tool.Z = 123.45;
         Check(service.LastTcp?.Z == 123.45, "Live TCP edits did not update the scene.");
         var tcpUpdates = service.TcpUpdates;
-        vm.ToolTcpX = double.NaN;
+        vm.Tool.X = double.NaN;
         Check(service.TcpUpdates == tcpUpdates, "Invalid TCP reached the scene.");
-        vm.ToolTcpX = 0;
-        vm.WorkX = 125;
-        vm.WorkA = 90;
+        vm.Tool.X = 0;
+        vm.Work.X = 125;
+        vm.Work.A = 90;
         Check(service.LastWorkPose?.X == 125 && service.LastWorkPose.A == 90, "Live Work placement did not update.");
         var workUpdates = service.WorkPoseUpdates;
-        vm.WorkB = double.NaN;
+        vm.Work.B = double.NaN;
         Check(service.WorkPoseUpdates == workUpdates, "Invalid Work placement reached the scene.");
-        vm.WorkB = 0;
-        vm.SaveWorkConfigurationCommand.Execute(null);
+        vm.Work.B = 0;
+        vm.Work.SaveCommand.Execute(null);
         Check(WorkConfigurationStore.Load(work.ConfigurationPath).Pose.X == 125, "Work placement was not saved.");
-        vm.SaveToolConfigurationCommand.Execute(null);
+        vm.Tool.SaveCommand.Execute(null);
         Check(ToolConfigurationStore.Load(first.ConfigurationPath).Tcp.Z == 123.45, "The Tool TCP was not saved.");
         var anotherRobot = robots.Single(robot => robot.Id == Kr35ModelId);
         vm.SelectedRobot = anotherRobot;
         await vm.SelectRobotCommand.ExecuteAsync(anotherRobot);
-        Check(service.RobotLoadCount == 2 && service.ToolLoadCount == 1 && vm.SelectedTool == first && vm.ToolTcpZ == 123.45,
+        Check(service.RobotLoadCount == 2 && service.ToolLoadCount == 1 && vm.Tool.Selected == first && vm.Tool.Z == 123.45,
             "Robot switching changed the selected Tool or its TCP.");
-        Check(service.WorkLoadCount == 1 && vm.SelectedWork == work && vm.WorkX == 125 && vm.WorkA == 90,
+        Check(service.WorkLoadCount == 1 && vm.Work.Selected == work && vm.Work.X == 125 && vm.Work.A == 90,
             "Robot switching lost the selected Work or its edited placement.");
         var joints = vm.Joints;
         vm.Joints[0].Angle = 30;
-        vm.SelectedTool = second;
-        await vm.SelectToolCommand.ExecuteAsync(second);
-        Check(service.RobotLoadCount == 2 && ReferenceEquals(joints, vm.Joints) && vm.Joints[0].Angle == 30 && vm.ToolTcpZ == 222,
+        vm.Tool.Selected = second;
+        await vm.Tool.SelectCommand.ExecuteAsync(second);
+        Check(service.RobotLoadCount == 2 && ReferenceEquals(joints, vm.Joints) && vm.Joints[0].Angle == 30 && vm.Tool.Z == 222,
             "Tool switching reloaded the robot or reset its pose.");
-        vm.ToolTcpZ = 333;
-        vm.SaveToolConfigurationCommand.Execute(null);
+        vm.Tool.Z = 333;
+        vm.Tool.SaveCommand.Execute(null);
         Check(ToolConfigurationStore.Load(secondPath).Tcp.Z == 333 && ToolConfigurationStore.Load(first.ConfigurationPath).Tcp.Z == 123.45,
             "Saving one Tool changed another Tool's settings.");
-        vm.SelectedTool = first;
-        await vm.SelectToolCommand.ExecuteAsync(first);
-        Check(vm.ToolTcpZ == 123.45 && service.RobotLoadCount == 2, "Returning to a Tool did not restore its own TCP.");
+        vm.Tool.Selected = first;
+        await vm.Tool.SelectCommand.ExecuteAsync(first);
+        Check(vm.Tool.Z == 123.45 && service.RobotLoadCount == 2, "Returning to a Tool did not restore its own TCP.");
         ToolConfigurationStore.Save(first.ConfigurationPath, MakeTool(first.DisplayName, 456.7));
-        await vm.ReloadToolCommand.ExecuteAsync(null);
-        Check(vm.ToolTcpZ == 456.7 && service.RobotLoadCount == 2 && ReferenceEquals(joints, vm.Joints) && vm.Joints[0].Angle == 30,
+        await vm.Tool.ReloadCommand.ExecuteAsync(null);
+        Check(vm.Tool.Z == 456.7 && service.RobotLoadCount == 2 && ReferenceEquals(joints, vm.Joints) && vm.Joints[0].Angle == 30,
             "Tool reload touched the fixed robot or its pose.");
         service.FailNextTool = true;
-        vm.SelectedTool = second;
-        await vm.SelectToolCommand.ExecuteAsync(second);
-        Check(vm.SelectedTool == first && vm.ToolTcpZ == 456.7 && vm.IsLoaded && !vm.IsBusy && errors.Count == 1,
+        vm.Tool.Selected = second;
+        await vm.Tool.SelectCommand.ExecuteAsync(second);
+        Check(vm.Tool.Selected == first && vm.Tool.Z == 456.7 && vm.IsLoaded && !vm.IsBusy && errors.Count == 1,
             "A failed Tool selection did not preserve the active Tool and robot.");
         var toolLoads = service.ToolLoadCount;
-        vm.SelectedWork = secondWork;
-        await vm.SelectWorkCommand.ExecuteAsync(secondWork);
+        vm.Work.Selected = secondWork;
+        await vm.Work.SelectCommand.ExecuteAsync(secondWork);
         Check(service.RobotLoadCount == 2 && service.ToolLoadCount == toolLoads && ReferenceEquals(joints, vm.Joints)
-            && vm.Joints[0].Angle == 30 && vm.ToolTcpZ == 456.7 && vm.WorkX == 222,
+            && vm.Joints[0].Angle == 30 && vm.Tool.Z == 456.7 && vm.Work.X == 222,
             "Switching Work reloaded the robot or Tool, or reset its pose.");
-        vm.WorkX = 333;
-        vm.SaveWorkConfigurationCommand.Execute(null);
+        vm.Work.X = 333;
+        vm.Work.SaveCommand.Execute(null);
         Check(WorkConfigurationStore.Load(secondWorkPath).Pose.X == 333
             && WorkConfigurationStore.Load(work.ConfigurationPath).Pose.X == 125, "Saving Work changed another fixture.");
-        vm.SelectedWork = work;
-        await vm.SelectWorkCommand.ExecuteAsync(work);
-        Check(vm.WorkX == 125 && vm.WorkA == 90, "Returning to Work lost its own placement.");
+        vm.Work.Selected = work;
+        await vm.Work.SelectCommand.ExecuteAsync(work);
+        Check(vm.Work.X == 125 && vm.Work.A == 90, "Returning to Work lost its own placement.");
         WorkConfigurationStore.Save(work.ConfigurationPath, MakeWork(work.DisplayName, 456.7));
-        await vm.ReloadWorkCommand.ExecuteAsync(null);
-        Check(vm.WorkX == 456.7 && service.RobotLoadCount == 2 && service.ToolLoadCount == toolLoads
+        await vm.Work.ReloadCommand.ExecuteAsync(null);
+        Check(vm.Work.X == 456.7 && service.RobotLoadCount == 2 && service.ToolLoadCount == toolLoads
             && ReferenceEquals(joints, vm.Joints) && vm.Joints[0].Angle == 30, "Reloading Work changed the robot or Tool.");
         service.FailNextWork = true;
-        vm.SelectedWork = secondWork;
-        await vm.SelectWorkCommand.ExecuteAsync(secondWork);
-        Check(vm.SelectedWork == work && vm.WorkX == 456.7 && vm.IsLoaded && !vm.IsBusy && errors.Count == 2,
+        vm.Work.Selected = secondWork;
+        await vm.Work.SelectCommand.ExecuteAsync(secondWork);
+        Check(vm.Work.Selected == work && vm.Work.X == 456.7 && vm.IsLoaded && !vm.IsBusy && errors.Count == 2,
             "Failed Work loading did not preserve the previous fixture and release the UI.");
         var previousRobot = vm.SelectedRobot;
         var previousJoints = vm.Joints;
@@ -219,12 +219,12 @@ internal static class Program
         var oldAngle = vm.Joints[0].Angle;
         vm.Joints[0].Angle = double.NaN;
         Check(vm.Joints[0].Angle == oldAngle, "Invalid joint angle was accepted.");
-        vm.ShowBaseCoordinates = false;
-        vm.ShowFlangeCoordinates = false;
-        vm.UpdateCoordinateVisibilityCommand.Execute(null);
+        vm.Viewport.ShowBaseCoordinates = false;
+        vm.Viewport.ShowFlangeCoordinates = false;
+        vm.Viewport.UpdateCoordinateVisibilityCommand.Execute(null);
         Check(service.Visibility == (false, false, true), "Coordinate controls are no longer independent.");
-        vm.ShowWeldBeam = false;
-        vm.UpdateCoordinateVisibilityCommand.Execute(null);
+        vm.Viewport.ShowWeldBeam = false;
+        vm.Viewport.UpdateCoordinateVisibilityCommand.Execute(null);
         Check(!service.WeldBeamVisible, "The weld beam visibility control did not reach the scene.");
 
         var window = new System.Windows.Window
@@ -236,18 +236,18 @@ internal static class Program
         {
             window.Show();
             var before = service.ApplyAllCount;
-            vm.PlayCommand.Execute(null);
+            vm.ExampleMotion.PlayCommand.Execute(null);
             await Task.Delay(250);
-            Check(vm.IsPlaying && service.ApplyAllCount > before, "Animation did not update the scene.");
-            vm.PlayCommand.Execute(null);
+            Check(vm.ExampleMotion.IsPlaying && service.ApplyAllCount > before, "Animation did not update the scene.");
+            vm.ExampleMotion.PlayCommand.Execute(null);
             var stopped = service.ApplyAllCount;
             await Task.Delay(120);
-            Check(!vm.IsPlaying && service.ApplyAllCount == stopped, "Animation continued after stopping.");
-            vm.PlayCommand.Execute(null);
+            Check(!vm.ExampleMotion.IsPlaying && service.ApplyAllCount == stopped, "Animation continued after stopping.");
+            vm.ExampleMotion.PlayCommand.Execute(null);
             service.PendingToolLoad = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             var pending = service.PendingToolLoad;
-            var loading = vm.ReloadToolCommand.ExecuteAsync(null);
-            Check(vm.IsBusy && !vm.CanEditTool && !vm.IsPlaying, "Loading did not stop animation and lock configuration editing.");
+            var loading = vm.Tool.ReloadCommand.ExecuteAsync(null);
+            Check(vm.IsBusy && !vm.Tool.CanEdit && !vm.ExampleMotion.IsPlaying, "Loading did not stop animation and lock configuration editing.");
             var closing = new CancelEventArgs();
             var closeRequested = false;
             vm.CloseRequested += () => closeRequested = true;
@@ -261,13 +261,13 @@ internal static class Program
         }
         finally
         {
-            if (vm.IsPlaying) vm.PlayCommand.Execute(null);
+            if (vm.ExampleMotion.IsPlaying) vm.ExampleMotion.PlayCommand.Execute(null);
             window.Close();
         }
         var emptyService = new FakeSceneService();
         var noTool = new MainViewModel(robots, [], [], emptyService);
         await noTool.ViewerReadyCommand.ExecuteAsync(null);
-        Check(noTool.IsLoaded && !noTool.CanEditTool && emptyService.ToolLoadCount == 0, "Robot-only operation failed.");
+        Check(noTool.IsLoaded && !noTool.Tool.CanEdit && emptyService.ToolLoadCount == 0, "Robot-only operation failed.");
         noTool.ClosingCommand.Execute(new CancelEventArgs());
         var failedService = new FakeSceneService { FailInitialization = true };
         var failedViewer = new MainViewModel(robots, [], [], failedService);
@@ -279,13 +279,13 @@ internal static class Program
         var failedWorkService = new FakeSceneService { FailNextWork = true };
         var failedWorkViewer = new MainViewModel(robots, [first], [work], failedWorkService);
         await failedWorkViewer.ViewerReadyCommand.ExecuteAsync(null);
-        Check(failedWorkViewer.IsLoaded && failedWorkService.ToolLoadCount == 1 && failedWorkViewer.WorkStatus.Contains("加载失败"),
+        Check(failedWorkViewer.IsLoaded && failedWorkService.ToolLoadCount == 1 && failedWorkViewer.Work.Status.Contains("加载失败"),
             "Initial Work failure disabled the robot or prevented Tool loading.");
         failedWorkViewer.ClosingCommand.Execute(new CancelEventArgs());
         var failedToolService = new FakeSceneService { FailNextTool = true };
         var failedToolViewer = new MainViewModel(robots, [first], [work], failedToolService);
         await failedToolViewer.ViewerReadyCommand.ExecuteAsync(null);
-        Check(failedToolViewer.IsLoaded && failedToolService.WorkLoadCount == 1 && failedToolViewer.ToolStatus.Contains("加载失败"),
+        Check(failedToolViewer.IsLoaded && failedToolService.WorkLoadCount == 1 && failedToolViewer.Tool.Status.Contains("加载失败"),
             "Initial Tool failure prevented independent Work loading.");
         failedToolViewer.ClosingCommand.Execute(new CancelEventArgs());
     }

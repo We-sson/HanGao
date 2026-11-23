@@ -1,5 +1,8 @@
 ﻿# KopBuilder Mapping File
 # Format: sourcePath => targetPath | flags
 # Example: file.txt => KrcSetup | ReadOnly | Hidden
-# Created with: iiQWorks.App Builder V:1.2.4.14 at 2026/9/30
+# Created with: iiQWorks.App Builder V:1.2.4.14 at 2026/11/23
 
+LaserMain.dat => . | IgnoreFileHistoryOnReinstall | IgnoreFileHistoryOnUpdate | +visible | +writable
+HG_EKRL.dat => . | +visible | +writable
+HG_EKRL.src => . | +visible | +writable

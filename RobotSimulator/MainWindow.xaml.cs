@@ -21,22 +21,17 @@ public partial class MainWindow : Window
 
         var scene = new RobotSceneService(RenderView);
         var viewModel = new MainViewModel(robotModels, toolModels, workModels, scene);
-        // 弹窗和真正关闭窗口属于视图职责，ViewModel 只发出请求，不直接依赖窗口控件。
+        // 弹窗、向导打开和真正关闭窗口属于视图职责，ViewModel 只发出请求，不直接依赖窗口控件。
         viewModel.ErrorOccurred += (message, title) =>
             System.Windows.MessageBox.Show(this, message, title, MessageBoxButton.OK, MessageBoxImage.Error);
         viewModel.CloseRequested += () => Dispatcher.BeginInvoke(Close);
+#if DEBUG
+        viewModel.RobotSetupRequested += () => new Views.RobotSetupWindow { Owner = this }.ShowDialog();
+#endif
         DataContext = viewModel;
         // ViewportPanel 构造时把 ViewportPanelModel 设为自身 DataContext，XAML 命令和浮层绑定都拿不到本窗口的 ViewModel；
         // 视口就绪改成这里订阅，浮层内容也显式接到同一个 ViewModel，加载进度才能显示。
         if (RenderView.OverlayContent is FrameworkElement overlay) overlay.DataContext = viewModel;
         RenderView.Loaded += (_, _) => viewModel.ViewerReadyCommand.Execute(null);
-#if DEBUG
-        RobotSetupButton.Visibility = Visibility.Visible;
-        RobotSetupButton.Click += (_, _) =>
-        {
-            if (viewModel.IsPlaying) viewModel.PlayCommand.Execute(null);
-            new Views.RobotSetupWindow { Owner = this }.ShowDialog();
-        };
-#endif
     }
 }

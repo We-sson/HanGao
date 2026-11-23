@@ -4,20 +4,45 @@ using RobotSimulator.Services;
 
 namespace RobotSimulator.Models;
 
+/// <summary>三维仿真跨项目共享的默认选项，供视口参数与 MES 持久化配置共同引用。</summary>
+public static class SimulationDefaults
+{
+    /// <summary>默认选用的内置机器人型号。</summary>
+    public const RobotModelKind Robot = RobotModelKind.KR_20_R1810_2;
+    /// <summary>默认选用的内置工具。</summary>
+    public const ToolKind Tool = ToolKind.Default;
+    /// <summary>默认选用的内置工装。</summary>
+    public const WorkKind Work = WorkKind.RSideWelding;
+    /// <summary>默认三维抗锯齿渲染档位。</summary>
+    public const RenderQuality RenderQuality = Models.RenderQuality.High;
+    /// <summary>默认显示机器人基坐标轴。</summary>
+    public const bool ShowBaseCoordinates = true;
+    /// <summary>默认显示末端法兰坐标轴。</summary>
+    public const bool ShowFlangeCoordinates = true;
+    /// <summary>默认显示工具中心点（TCP）坐标轴。</summary>
+    public const bool ShowTcpCoordinates = true;
+    /// <summary>默认相机自动环绕角速度（度/秒）。</summary>
+    public const double OrbitSpeedDegreesPerSecond = 15;
+    /// <summary>默认相机环绕起始方位角（度，对应标准等轴测视图）。</summary>
+    public const double OrbitStartAngleDegrees = -45;
+    /// <summary>默认相机环绕固定仰角（度，对应标准等轴测俯视角）。</summary>
+    public const double OrbitElevationDegrees = 35.264;
+}
+
 /// <summary>固定机器人、Tool 和工装组合；宿主在本地配置一次，运行时只推送关节角度。</summary>
 public sealed class RobotViewerOptions
 {
     /// <summary>内置机器人型号。</summary>
-    public RobotModelKind Robot { get; init; } = RobotModelKind.KR_20_R1810_2;
+    public RobotModelKind Robot { get; init; } = SimulationDefaults.Robot;
 
     /// <summary>内置 Tool；未配置时使用枚举的第一项。</summary>
-    public ToolKind Tool { get; init; } = ToolKind.Default;
+    public ToolKind Tool { get; init; } = SimulationDefaults.Tool;
 
     /// <summary>内置工装；未配置时使用枚举的第一项。</summary>
-    public WorkKind Work { get; init; } = WorkKind.RSideWelding;
+    public WorkKind Work { get; init; } = SimulationDefaults.Work;
 
     /// <summary>三维视口抗锯齿档位。</summary>
-    public RenderQuality RenderQuality { get; init; } = RenderQuality.High;
+    public RenderQuality RenderQuality { get; init; } = SimulationDefaults.RenderQuality;
 
     /// <summary>覆盖 Tool 配置中的 TCP；为空时使用内置配置。</summary>
     public PoseConfiguration? ToolTcp { get; init; }
@@ -26,25 +51,25 @@ public sealed class RobotViewerOptions
     public PoseConfiguration? WorkPose { get; init; }
 
     /// <summary>是否显示机器人基坐标箭头。</summary>
-    public bool ShowBaseCoordinates { get; init; } = true;
+    public bool ShowBaseCoordinates { get; init; } = SimulationDefaults.ShowBaseCoordinates;
 
     /// <summary>是否显示法兰坐标箭头。</summary>
-    public bool ShowFlangeCoordinates { get; init; } = true;
+    public bool ShowFlangeCoordinates { get; init; } = SimulationDefaults.ShowFlangeCoordinates;
 
     /// <summary>是否显示 TCP 坐标箭头。</summary>
-    public bool ShowTcpCoordinates { get; init; } = true;
+    public bool ShowTcpCoordinates { get; init; } = SimulationDefaults.ShowTcpCoordinates;
 
     /// <summary>是否显示 TCP 前方的焊接光显示模型；仅用于视觉效果。</summary>
     public bool ShowWeldBeam { get; init; } = false;
 
     /// <summary>相机环绕速度，度/秒；0 表示不旋转，默认加载完成后缓慢旋转。</summary>
-    public double OrbitSpeedDegreesPerSecond { get; init; } = 15;
+    public double OrbitSpeedDegreesPerSecond { get; init; } = SimulationDefaults.OrbitSpeedDegreesPerSecond;
 
     /// <summary>相机环绕起始方位角，单位度；默认 -45 对应标准等轴测方向。</summary>
-    public double OrbitStartAngleDegrees { get; init; } = -45;
+    public double OrbitStartAngleDegrees { get; init; } = SimulationDefaults.OrbitStartAngleDegrees;
 
     /// <summary>相机环绕仰角，单位度；默认值对应标准等轴测方向。</summary>
-    public double OrbitElevationDegrees { get; init; } = 35.264;
+    public double OrbitElevationDegrees { get; init; } = SimulationDefaults.OrbitElevationDegrees;
 
     /// <summary>关节跟随响应频率，单位 Hz；越低越柔和。</summary>
     public double JointResponseFrequencyHz { get; init; } = JointMotion.DefaultResponseFrequencyHz;
@@ -57,6 +82,24 @@ public sealed class RobotViewerOptions
 
     /// <summary>三维关节位置刷新频率，单位 Hz；低于渲染帧率可减轻 UI 线程压力。</summary>
     public double JointApplyRateHz { get; init; } = JointMotion.DefaultApplyRateHz;
+
+    /// <summary>判断两份参数中的模型装配与覆盖位姿是否一致，用于区分增量切换与仅显示参数调整。</summary>
+    public bool HasSameAssembly(RobotViewerOptions? other) =>
+        other is not null
+        && Robot == other.Robot
+        && Tool == other.Tool
+        && Work == other.Work
+        && ArePosesEqual(ToolTcp, other.ToolTcp)
+        && ArePosesEqual(WorkPose, other.WorkPose);
+
+    /// <summary>比较两组覆盖位姿是否数值一致。</summary>
+    public static bool ArePosesEqual(PoseConfiguration? first, PoseConfiguration? second)
+    {
+        if (ReferenceEquals(first, second)) return true;
+        if (first is null || second is null) return false;
+        return first.X == second.X && first.Y == second.Y && first.Z == second.Z
+            && first.A == second.A && first.B == second.B && first.C == second.C;
+    }
 }
 
 /// <summary>三维视口的多重采样抗锯齿档位。</summary>
@@ -98,10 +141,11 @@ public enum RobotModelKind
     IRB2600_20_165,
 }
 
-/// <summary>从内嵌 <c>.robot.json</c> 配置文件读取机器人品牌，供界面或宿主核对协议一致性。</summary>
+/// <summary>从内嵌配置文件读取机器人品牌及各内置模型（机器人、Tool、工装）的界面显示名称。</summary>
 public static class RobotModelCatalog
 {
     private static readonly Lazy<IReadOnlyDictionary<RobotModelKind, string>> Brands = new(LoadBrands);
+    private static readonly Lazy<IReadOnlyDictionary<Enum, string>> DisplayNames = new(LoadDisplayNames);
 
     /// <summary>获取内置机器人型号配置文件中声明的控制器品牌。</summary>
     public static string GetBrand(RobotModelKind model)
@@ -109,6 +153,11 @@ public static class RobotModelCatalog
             ? brand
             : throw new InvalidOperationException($"机器人型号 {model} 未配置有效品牌。");
 
+    /// <summary>获取内置模型枚举在配置文件中声明的显示名称，避免各界面维护重复映射。</summary>
+    public static bool TryGetDisplayName(Enum value, out string displayName)
+        => DisplayNames.Value.TryGetValue(value, out displayName!);
+
+    /// <summary>从全部内置机器人配置读取控制器品牌并缓存映射表。</summary>
     private static IReadOnlyDictionary<RobotModelKind, string> LoadBrands()
     {
         var map = new Dictionary<RobotModelKind, string>();
@@ -117,6 +166,31 @@ public static class RobotModelCatalog
             string modelId = ModelCatalog.GetId(model);
             RobotConfiguration config = RobotConfigurationStore.LoadBuiltIn(modelId);
             map[model] = config.Brand.Trim();
+        }
+
+        return map;
+    }
+
+    /// <summary>分别读取机器人、工具和工装的内嵌配置文件以汇总界面显示名称。</summary>
+    private static IReadOnlyDictionary<Enum, string> LoadDisplayNames()
+    {
+        var map = new Dictionary<Enum, string>();
+        foreach (RobotModelKind model in Enum.GetValues<RobotModelKind>())
+        {
+            var name = RobotConfigurationStore.LoadBuiltIn(ModelCatalog.GetId(model)).ModelName.Trim();
+            if (!string.IsNullOrEmpty(name)) map[model] = name;
+        }
+
+        foreach (ToolKind tool in Enum.GetValues<ToolKind>())
+        {
+            var name = ToolConfigurationStore.LoadBuiltIn(ModelCatalog.GetId(tool)).ToolName.Trim();
+            if (!string.IsNullOrEmpty(name)) map[tool] = name;
+        }
+
+        foreach (WorkKind work in Enum.GetValues<WorkKind>())
+        {
+            var name = WorkConfigurationStore.LoadBuiltIn(ModelCatalog.GetId(work)).WorkName.Trim();
+            if (!string.IsNullOrEmpty(name)) map[work] = name;
         }
 
         return map;

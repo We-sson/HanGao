@@ -13,6 +13,22 @@ internal static class CadResourceChecks
         Check(ModelResources.RobotIds.Count > 0 && ModelResources.ToolIds.Count > 0 && ModelResources.WorkIds.Count > 0,
             "内置模型资源为空。");
 
+        foreach (RobotModelKind model in Enum.GetValues<RobotModelKind>())
+        {
+            Check(RobotModelCatalog.TryGetDisplayName(model, out var displayName) && !string.IsNullOrWhiteSpace(displayName),
+                $"RobotModelCatalog 缺少机器人 {model} 的显示名称。");
+        }
+        foreach (ToolKind tool in Enum.GetValues<ToolKind>())
+        {
+            Check(RobotModelCatalog.TryGetDisplayName(tool, out var displayName) && !string.IsNullOrWhiteSpace(displayName),
+                $"RobotModelCatalog 缺少工具 {tool} 的显示名称。");
+        }
+        foreach (WorkKind work in Enum.GetValues<WorkKind>())
+        {
+            Check(RobotModelCatalog.TryGetDisplayName(work, out var displayName) && !string.IsNullOrWhiteSpace(displayName),
+                $"RobotModelCatalog 缺少工装 {work} 的显示名称。");
+        }
+
         var loadedParts = 0;
         foreach (var robotId in ModelResources.RobotIds)
         {

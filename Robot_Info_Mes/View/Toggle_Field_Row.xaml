@@ -1,0 +1,65 @@
+<UserControl
+    x:Class="Robot_Info_Mes.View.Toggle_Field_Row"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ViewModel="clr-namespace:Robot_Info_Mes.ViewModel"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    HorizontalContentAlignment="Stretch"
+    VerticalContentAlignment="Stretch"
+    d:DataContext="{d:DesignInstance Type=ViewModel:ToggleSettingField,
+                                     IsDesignTimeCreatable=False}"
+    ToolTip="{Binding ToolTip}"
+    mc:Ignorable="d">
+
+    <!--  参数弹层的“标签 + 开启/关闭 ToggleButton”表单行；直接绑定 ToggleSettingField。  -->
+    <Grid Height="35" Margin="0,8,0,8">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="85" />
+            <ColumnDefinition />
+            <ColumnDefinition Width="auto" />
+            <ColumnDefinition Width="30" />
+        </Grid.ColumnDefinitions>
+        <TextBlock
+            Grid.Column="0"
+            HorizontalAlignment="Left"
+            VerticalAlignment="Center"
+            FontFamily="{DynamicResource 全局_文字_中文字体}"
+            FontSize="16"
+            Foreground="{DynamicResource 全局_按钮_黑颜色}"
+            Text="{Binding Label}" />
+        <ToggleButton
+            Grid.Column="1"
+            Width="200"
+            HorizontalAlignment="Right"
+            HorizontalContentAlignment="Stretch"
+            VerticalContentAlignment="Center"
+            Focusable="{Binding IsInteractive}"
+            IsChecked="{Binding IsChecked, Mode=TwoWay}"
+            IsHitTestVisible="{Binding IsInteractive}"
+            Style="{DynamicResource Window_ToggleButtonStyle}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Label
+                    Grid.Column="0"
+                    Padding="0"
+                    HorizontalAlignment="Center"
+                    HorizontalContentAlignment="Center"
+                    VerticalContentAlignment="Center"
+                    Content="{Binding OnText}"
+                    FontSize="14" />
+                <Label
+                    Grid.Column="1"
+                    Padding="0"
+                    HorizontalAlignment="Center"
+                    HorizontalContentAlignment="Center"
+                    VerticalContentAlignment="Center"
+                    Content="{Binding OffText}"
+                    FontSize="14" />
+            </Grid>
+        </ToggleButton>
+    </Grid>
+</UserControl>

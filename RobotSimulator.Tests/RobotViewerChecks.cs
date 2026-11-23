@@ -134,9 +134,20 @@ internal static class RobotViewerChecks
             // 机器人选择变化只更新实时参数，加载快照保持原值，宿主据此判断保存时是否重建。
             var loadedRobot = viewer.Model is Digital_Simulation digital ? digital.LoadOptions.Robot : default;
             liveConfig.Robot_Model = RobotModelKind.KR_10_R1440_2;
-            Check(viewer.Model is Digital_Simulation current
-                  && current.LoadOptions.Robot == loadedRobot && current.Options.Robot == liveConfig.Robot_Model,
+            var current = (Digital_Simulation)viewer.Model!;
+            Check(current.LoadOptions.Robot == loadedRobot && current.Options.Robot == liveConfig.Robot_Model
+                  && current.HasPendingAssemblyChange,
                 "机器人选择变化没有保留加载快照。");
+            liveConfig.Robot_Model = loadedRobot;
+            var toolLoadsBeforeWorkSwitch = liveScene.ToolLoadCount;
+            var workLoadsBeforeWorkSwitch = liveScene.WorkLoadCount;
+            var robotLoadsBeforeWorkSwitch = liveScene.RobotLoadCount;
+            liveConfig.Work_Model = WorkKind.DoubleSpotWelding;
+            Check(current.CommitAssembly(), "切换工装时 CommitAssembly 应该返回 true。");
+            await WaitUntilAsync(() => liveScene.WorkLoadCount == workLoadsBeforeWorkSwitch + 1);
+            Check(liveScene.RobotLoadCount == robotLoadsBeforeWorkSwitch
+                  && liveScene.ToolLoadCount == toolLoadsBeforeWorkSwitch,
+                "仅切换工装时不应重新加载机器人或工具。");
         }
 
         var partialScene = new RecordingScene();
@@ -258,6 +269,8 @@ internal static class RobotViewerChecks
         public TaskCompletionSource<bool>? RobotGate { get; init; }
         public bool FailInitialization { get; init; }
         public int RobotLoadCount { get; private set; }
+        public int ToolLoadCount { get; private set; }
+        public int WorkLoadCount { get; private set; }
         public int ApplyCount { get; private set; }
         public int ZoomAllCount { get; private set; }
         public int OrbitCount { get; private set; }
@@ -273,8 +286,16 @@ internal static class RobotViewerChecks
             RobotLoadCount++;
             if (RobotGate is not null) await RobotGate.Task;
         }
-        public Task LoadToolAsync(string toolId, ToolConfiguration configuration, IProgress<RobotLoadProgress>? progress = null) => Task.CompletedTask;
-        public Task LoadWorkAsync(string workId, WorkConfiguration configuration, IProgress<RobotLoadProgress>? progress = null) => Task.CompletedTask;
+        public Task LoadToolAsync(string toolId, ToolConfiguration configuration, IProgress<RobotLoadProgress>? progress = null)
+        {
+            ToolLoadCount++;
+            return Task.CompletedTask;
+        }
+        public Task LoadWorkAsync(string workId, WorkConfiguration configuration, IProgress<RobotLoadProgress>? progress = null)
+        {
+            WorkLoadCount++;
+            return Task.CompletedTask;
+        }
         public void ApplyAll(IEnumerable<JointViewModel> joints)
         {
             ObjectDisposedException.ThrowIf(Disposed, this);
