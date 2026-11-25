@@ -5,6 +5,8 @@ using System.Net.Sockets;
 using System.Xml.Serialization;
 using Generic_Extension;
 using HanGao.RobotInfo.Modbus;
+using LiveChartsCore.Kernel.Sketches;
+using LiveChartsCore.SkiaSharpView.SKCharts;
 using Robot_Info_Mes.Model;
 using Robot_Info_Mes.ViewModel;
 using RobotSimulator.Models;
@@ -33,6 +35,7 @@ internal static class Program
         Check_SimulationQuality_RestoresFromXml();
         Check_UserLog_Rollover_KeepsEntry501();
         Check_MesDateInt_ShrinksExcessDays();
+        Check_TrendChart_SeriesSectionsAndAxesStayAligned();
         Check_Snapshot_RetainsRobotCycleList();
         Check_ModbusServerHost_PublishesLiveDelegateValues();
         RobotAxisValidationChecks.Run();
@@ -284,6 +287,96 @@ internal static class Program
             && series.Robot_Work_Time_List.Count == expectedDays
             && series.Robot_Work_ABCD_Cycle_Mean_List.Count == expectedDays,
             "Mes_Date_Int 应将其余月度趋势集合一并裁剪到当月天数。");
+    }
+
+    /// <summary>切换六个趋势指标时，曲线、参考线及可见 X/Y 轴索引必须保持一致且具备有效数据范围。</summary>
+    private static void Check_TrendChart_SeriesSectionsAndAxesStayAligned()
+    {
+        var model = new Work_Factor_Seried_Model();
+        model.Mes_Date_Int();
+        model.ApplyStandardTargets(60, 90, 200, 30, 8);
+
+        model.Work_Availability_Factor_List[0] = 40;
+        model.Work_Availability_Factor_List[1] = 85;
+        model.Work_Performance_Factor_List[0] = 110;
+        model.Work_Performance_Factor_List[1] = 113;
+        model.Robot_Work_ABCD_Number_List[0] = 120;
+        model.Robot_Work_ABCD_Number_List[1] = 150;
+        model.Robot_Work_ABCD_Cycle_Mean_List[0] = 25;
+        model.Robot_Work_ABCD_Cycle_Mean_List[1] = 28;
+        model.Robot_Work_Time_List[0] = 4.5;
+        model.Robot_Work_Time_List[1] = 6.2;
+        model.Robot_Robot_Time_Outside_List.Add(12);
+        model.Robot_Robot_Time_Outside_List.Add(18);
+        model.SetTimeOutsideMean(15);
+
+        (int Index, int ScalesXAt, int ScalesYAt, string YAxisName)[] expectations =
+        [
+            (1, 0, 0, "达成率"),
+            (2, 0, 1, "生产数量"),
+            (3, 0, 2, "平均节拍"),
+            (4, 0, 3, "作业时间"),
+            (5, 1, 4, "节拍外时间"),
+            (0, 0, 0, "达成率"),
+        ];
+
+        foreach (var (index, expectedX, expectedY, expectedYAxisName) in expectations)
+        {
+            var series = (ICartesianSeries)model.Mes_Data_View_List_Series[index];
+            var section = model.Mes_Data_View_List_Sections[index];
+            Check(series.ScalesYAt == expectedY && section.ScalesYAt == expectedY,
+                $"指标 {index} 的曲线或参考线 Y 轴索引未对齐到 {expectedY}。");
+            Check(series.ScalesXAt == expectedX && section.ScalesXAt == expectedX,
+                $"指标 {index} 的曲线或参考线 X 轴索引未对齐到 {expectedX}。");
+
+            model.Mes_Data_View_Selected_Index = index;
+
+            for (int i = 0; i < model.Mes_Data_View_List_Series.Count; i++)
+            {
+                Check(model.Mes_Data_View_List_Series[i].IsVisible == (i == index),
+                    $"切换到指标 {index} 后曲线 {i} 可见性错误。");
+            }
+
+            for (int i = 0; i < model.Mes_Data_View_List_Sections.Count; i++)
+            {
+                Check(model.Mes_Data_View_List_Sections[i].IsVisible == (i == index),
+                    $"切换到指标 {index} 后参考线 {i} 可见性错误。");
+            }
+
+            for (int i = 0; i < model.YAxes.Count; i++)
+            {
+                Check(model.YAxes[i].IsVisible == (i == expectedY),
+                    $"切换到指标 {index} 后 Y 轴 {i} 可见性错误。");
+            }
+
+            for (int i = 0; i < model.XAxes.Count; i++)
+            {
+                Check(model.XAxes[i].IsVisible == (i == expectedX),
+                    $"切换到指标 {index} 后 X 轴 {i} 可见性错误。");
+            }
+
+            Check(model.YAxes[expectedY].Name == expectedYAxisName,
+                $"指标 {index} 应显示 Y 轴 {expectedYAxisName}，实际为 {model.YAxes[expectedY].Name}。");
+
+            var chart = new SKCartesianChart
+            {
+                Width = 1200,
+                Height = 300,
+                Series = model.Mes_Data_View_List_Series,
+                Sections = model.Mes_Data_View_List_Sections,
+                XAxes = model.XAxes,
+                YAxes = model.YAxes,
+            };
+            using var image = chart.GetImage();
+            Check(image is not null, $"指标 {index} 离屏渲染图表失败。");
+
+            var yBounds = model.YAxes[expectedY].DataBounds;
+            var xBounds = model.XAxes[expectedX].DataBounds;
+            Check(double.IsFinite(yBounds.Min) && double.IsFinite(yBounds.Max) && yBounds.Min <= yBounds.Max,
+                $"指标 {index} 的 Y 轴数据范围无效：[{yBounds.Min}, {yBounds.Max}]。");
+            Check(double.IsFinite(xBounds.Min) && double.IsFinite(xBounds.Max) && xBounds.Min <= xBounds.Max,
+                $"指标 {index} 的 X 轴数据范围无效：[{xBounds.Min}, {xBounds.Max}]。");
+        }
     }
 
     /// <summary>Client 上报快照应携带机器人逐件节拍样本，而不是空的 Work_Factor_Seried 集合。</summary>

@@ -33,6 +33,14 @@ namespace Robot_Info_Mes.Model
     [AddINotifyPropertyChangedInterface]
     public class Work_Factor_Seried_Model
     {
+        private const int RateYAxisIndex = 0;
+        private const int QuantityYAxisIndex = 1;
+        private const int CycleMeanYAxisIndex = 2;
+        private const int WorkHoursYAxisIndex = 3;
+        private const int TimeOutsideYAxisIndex = 4;
+        private const int DateXAxisIndex = 0;
+        private const int SampleXAxisIndex = 1;
+
         /// <summary>
         /// 按固定索引构造六条趋势曲线、对应参考线及坐标轴。
         /// </summary>
@@ -43,34 +51,34 @@ namespace Robot_Info_Mes.Model
             Mes_Data_View_List_Series = new ObservableCollection<ISeries>
             {
                 // 时间稼动率：百分比轴，默认作为首屏可见指标。
-                CreateLineSeries("时间稼动率", Work_Availability_Factor_List, Line_蓝_主颜色, 0, string.Empty, "%", 14, smoothness: 1, visible: true),
+                CreateLineSeries("时间稼动率", Work_Availability_Factor_List, Line_蓝_主颜色, RateYAxisIndex, string.Empty, "%", 14, smoothness: 1, visible: true),
                 // 性能稼动率：百分比轴。
-                CreateLineSeries("性能稼动率", Work_Performance_Factor_List, Line_绿色_配颜色, 0, string.Empty, "%", 14, smoothness: 1),
+                CreateLineSeries("性能稼动率", Work_Performance_Factor_List, Line_绿色_配颜色, RateYAxisIndex, string.Empty, "%", 14, smoothness: 1),
                 // 每日生产数量：使用独立的件数轴。
-                CreateLineSeries("生产数量", Robot_Work_ABCD_Number_List, Line_棕红_配颜色, 1, string.Empty, "Psc", 13, smoothness: 1),
+                CreateLineSeries("生产数量", Robot_Work_ABCD_Number_List, Line_棕红_配颜色, QuantityYAxisIndex, string.Empty, "Psc", 13, smoothness: 1),
                 // 每日平均节拍：使用秒轴。
-                CreateLineSeries("平均节拍", Robot_Work_ABCD_Cycle_Mean_List, Line_浅绿_配颜色, 2, "F0", "秒", 14, smoothness: 1),
+                CreateLineSeries("平均节拍", Robot_Work_ABCD_Cycle_Mean_List, Line_浅绿_配颜色, CycleMeanYAxisIndex, "F0", "秒", 14, smoothness: 1),
                 // 每日实际作业时长：使用小时轴。
-                CreateLineSeries("作业时间", Robot_Work_Time_List, Line_黑色_配颜色, 3, "F1", "时", 14),
+                CreateLineSeries("作业时间", Robot_Work_Time_List, Line_黑色_配颜色, WorkHoursYAxisIndex, "F1", "时", 14),
                 // 按产品序号记录的节拍外时间，因此切换到第二条 X 轴。
-                CreateLineSeries("节拍外时间", Robot_Robot_Time_Outside_List, Line_深蓝_配颜色, 4, "F0", string.Empty, 12, geometrySize: 8, scalesXAt: 1),
+                CreateLineSeries("节拍外时间", Robot_Robot_Time_Outside_List, Line_深蓝_配颜色, TimeOutsideYAxisIndex, "F0", string.Empty, 12, geometrySize: 8, scalesXAt: SampleXAxisIndex),
             };
 
             // 每条曲线都有同索引的水平参考线，切换指标时二者同步显示。
             Mes_Data_View_List_Sections = new ObservableCollection<RectangularSection>
             {
                 // 时间稼动率目标线。
-                CreateTargetSection("合格线", Work_Availability_Factor_Max, 0, visible: true),
+                CreateTargetSection("合格线", Work_Availability_Factor_Max, RateYAxisIndex, visible: true),
                 // 性能稼动率目标线。
-                CreateTargetSection("合格线", Work_Performance_Factor_Max, 1),
+                CreateTargetSection("合格线", Work_Performance_Factor_Max, RateYAxisIndex),
                 // 每日产量目标线。
-                CreateTargetSection("合格线", Robot_Work_ABCD_Number_Max, 2),
+                CreateTargetSection("合格线", Robot_Work_ABCD_Number_Max, QuantityYAxisIndex),
                 // 标准节拍线。
-                CreateTargetSection("合格线", Work_Standard_Time_Max, 3),
+                CreateTargetSection("合格线", Work_Standard_Time_Max, CycleMeanYAxisIndex),
                 // 每日计划作业时长线。
-                CreateTargetSection("合格线", Robot_Work_Time_Max, 4),
+                CreateTargetSection("合格线", Robot_Work_Time_Max, WorkHoursYAxisIndex),
                 // 节拍外时间不使用固定目标，显示当前样本平均线。
-                CreateTargetSection("平均线", 0, 4, scalesXAt: 1),
+                CreateTargetSection("平均线", 0, TimeOutsideYAxisIndex, scalesXAt: SampleXAxisIndex),
             };
 
             // 构造阶段只建立图表对象，轮播需在业务数据和周期参数装载后由 Mes_Data_View_Int 启动。
@@ -86,7 +94,7 @@ namespace Robot_Info_Mes.Model
             string unit,
             int dataLabelsSize,
             double geometrySize = 10,
-            int scalesXAt = 0,
+            int scalesXAt = DateXAxisIndex,
             bool visible = false,
             double? smoothness = null)
         {
@@ -113,7 +121,7 @@ namespace Robot_Info_Mes.Model
 
         /// <summary>按统一的红色虚线样式创建目标线或平均线。</summary>
         private static RectangularSection CreateTargetSection(
-            string label, double value, int scalesYAt, bool visible = false, int scalesXAt = 0)
+            string label, double value, int scalesYAt, bool visible = false, int scalesXAt = DateXAxisIndex)
             => new()
             {
                 IsVisible = visible,
@@ -658,23 +666,28 @@ namespace Robot_Info_Mes.Model
                     Mes_Data_View_List_Sections[i].IsVisible = i == selectedIndex;
                 }
 
-                foreach (ICartesianAxis axis in YAxes)
+                // 直接以当前展示曲线（回退到对应参考线）绑定的 X/Y 轴索引控制坐标轴可见性，避免因配置错位隐藏有效数据轴。
+                int selectedYAxisIndex;
+                int selectedXAxisIndex;
+                if (Mes_Data_View_List_Series[selectedIndex] is ICartesianSeries selectedSeries)
                 {
-                    axis.IsVisible = false;
+                    selectedYAxisIndex = selectedSeries.ScalesYAt;
+                    selectedXAxisIndex = selectedSeries.ScalesXAt;
+                }
+                else
+                {
+                    selectedYAxisIndex = Mes_Data_View_List_Sections[selectedIndex].ScalesYAt;
+                    selectedXAxisIndex = Mes_Data_View_List_Sections[selectedIndex].ScalesXAt;
                 }
 
-                // 参考线和曲线使用相同 Y 轴索引，读取参考线即可确定要展示的轴。
-                int selectedYAxisIndex = Mes_Data_View_List_Sections[selectedIndex].ScalesYAt;
-                if (selectedYAxisIndex >= 0 && selectedYAxisIndex < YAxes.Count)
+                for (int i = 0; i < YAxes.Count; i++)
                 {
-                    YAxes[selectedYAxisIndex].IsVisible = true;
+                    YAxes[i].IsVisible = i == selectedYAxisIndex;
                 }
 
-                // 第六项为逐产品样本，其他五项均为逐日数据。
-                if (XAxes.Count >= 2)
+                for (int i = 0; i < XAxes.Count; i++)
                 {
-                    XAxes[0].IsVisible = selectedIndex != 5;
-                    XAxes[1].IsVisible = selectedIndex == 5;
+                    XAxes[i].IsVisible = i == selectedXAxisIndex;
                 }
             }
         }
