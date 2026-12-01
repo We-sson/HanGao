@@ -13,6 +13,8 @@ public sealed class RobotConfiguration
     public required string ModelName { get; init; }
     /// <summary>当前机器人资源目录中的基座 STEP 文件名。</summary>
     public required string BaseFile { get; init; }
+    /// <summary>J2 对 J3 的平行连杆耦合系数（如 FANUC 控制器示教器角为 1，非耦合机型为 0）。</summary>
+    public double J23CouplingFactor { get; init; }
     /// <summary>CAD 全局坐标下的法兰安装中心，单位 mm。</summary>
     public required VectorConfiguration FlangeOrigin { get; init; }
     /// <summary>法兰在 CAD 原始姿态下的 ABC 朝向，单位度，同时决定 Tool 安装方向。</summary>
@@ -136,6 +138,8 @@ public static class RobotConfigurationStore
             || string.IsNullOrWhiteSpace(configuration.BaseFile)
             || configuration.Joints is null || configuration.Joints.Count != 6)
             throw new InvalidDataException("机器人必须具有品牌、型号名称、基座和 J1～J6 六个关节。");
+        if (!double.IsFinite(configuration.J23CouplingFactor))
+            throw new InvalidDataException("J2/J3 耦合系数必须是有限数值。");
         for (var index = 0; index < configuration.Joints.Count; index++)
             ValidateJoint(configuration.Joints[index], index);
         ValidateVector(configuration.FlangeOrigin, "法兰中心");

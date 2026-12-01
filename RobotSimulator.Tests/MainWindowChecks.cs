@@ -52,7 +52,7 @@ internal static class MainWindowChecks
             view.Dump(dumpPath);
             Check(File.Exists(dumpPath) && new FileInfo(dumpPath).Length > 10_000, "主窗口视口截图没有生成。");
             var (bodyPixels, edgePixels) = CountRobotPixels(dumpPath);
-            // 默认机器人是 ABB IRB2600，机身为 215 灰白，不能沿用 KR10 的橙色判据。
+            // 默认首台机器人按目录排序为 BA013N_AC01，机身为浅灰白，与原生黑色边线共同校验渲染非空。
             Check(bodyPixels >= 2000, $"主窗口视口里没有渲染出机器人白色机身（{bodyPixels} 像素）。");
             Check(edgePixels >= 2000, $"主窗口视口里没有渲染出模型边线（{edgePixels} 像素）。");
             Console.WriteLine($"PASS: main window loads robot and tool into Macad viewport ({viewModel.SelectedRobot?.Id}, {bodyPixels} body px, {edgePixels} edge px): {dumpPath}");

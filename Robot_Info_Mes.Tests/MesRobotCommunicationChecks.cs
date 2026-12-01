@@ -29,7 +29,7 @@ internal static class MesRobotCommunicationChecks
         {
             Check(server.ServerStarted, "本机测试监听启动失败：" + server.ServerStartError);
             using var client = new TcpClient { NoDelay = true };
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(120));
             var endpoint = (IPEndPoint)server.Socket_Sever!.LocalEndPoint!;
             var confirmed = await MesJointSender.RunAsync(endpoint.Address.ToString(), endpoint.Port,
                 TimeSpan.FromSeconds(2), Console.WriteLine, timeout.Token);

@@ -139,8 +139,14 @@ namespace Roboto_Socket_Library
 
                 case Socket_Robot_Protocols_Enum.FANUC or Socket_Robot_Protocols_Enum.川崎:
                     // FANUC 与川崎文本帧统一以“功能码:字段列表;”开头，冒号前即枚举名称。
-                    string delimitedModelString = Encoding.ASCII.GetString(Receice_byte.ToArray()).Split(':')[0];
+                    string delimitedText = Encoding.ASCII.GetString(CollectionsMarshal.AsSpan(Receice_byte));
+                    int colonIndex = delimitedText.IndexOf(':');
+                    if (colonIndex <= 0)
+                    {
+                        throw new InvalidDataException("FANUC/川崎 报文缺少功能码分隔符 ':'。");
+                    }
 
+                    string delimitedModelString = delimitedText[..colonIndex].Trim();
                     if (!Enum.IsDefined(typeof(Vision_Model_Enum), delimitedModelString))
                     {
                         throw new Exception("通讯协议无该功能码，请联系开发者！");
@@ -641,28 +647,7 @@ namespace Roboto_Socket_Library
 
 
                 case Socket_Robot_Protocols_Enum.FANUC or Socket_Robot_Protocols_Enum.川崎:
-                    // 文本布局：Vision_Model:Robot,Mode,Program,Process,A,B,C,D;。
-                    _Mes_Robot_Data_Receive.Vision_Model = Enum.Parse<Vision_Model_Enum>(Encoding.ASCII.GetString(Receice_byte.ToArray()).Split(':')[0]);
-
-
-                    string Receice_byte_Start = Encoding.ASCII.GetString(Receice_byte.ToArray()).Split(':')[1];
-                    string Receice_byte_Date = Receice_byte_Start.Split(';')[0];
-
-
-                    List<string> Receice_byte_List = new List<string>(Receice_byte_Date.Split(','));
-
-                    // 后续映射固定依赖八个字段；先校验数量再按索引转换。
-                    if (Receice_byte_List.Count<8)
-                    { throw new Exception("协议内容缺失！");}
-
-                    _Mes_Robot_Data_Receive.Robot_Type = Enum.Parse<Robot_Type_Enum>( Receice_byte_List[0]);
-                    _Mes_Robot_Data_Receive.Mes_Robot_Mode = Enum.Parse<KUKA_Mode_OP_Enum>(Receice_byte_List[1]);
-                    _Mes_Robot_Data_Receive.Mes_Programs_Name = Receice_byte_List[2];
-                    _Mes_Robot_Data_Receive.Robot_Process_Int = Enum.Parse<Robot_Process_Int_Enum>(Receice_byte_List[3]);
-                    _Mes_Robot_Data_Receive.Mes_Work_A_State = bool.Parse(Receice_byte_List[4]);
-                    _Mes_Robot_Data_Receive.Mes_Work_B_State = bool.Parse(Receice_byte_List[5]);
-                    _Mes_Robot_Data_Receive.Mes_Work_C_State = bool.Parse(Receice_byte_List[6]);
-                    _Mes_Robot_Data_Receive.Mes_Work_D_State = bool.Parse(Receice_byte_List[7]);
+                    ParseDelimitedMesRobotInfo(CollectionsMarshal.AsSpan(Receice_byte), _Mes_Robot_Data_Receive);
                     break;
 
                 default:
@@ -754,6 +739,75 @@ namespace Roboto_Socket_Library
             }
 
             throw new InvalidDataException($"ABB MES 报文包含未识别的尾部数据（剩余 {remaining} 字节）。");
+        }
+
+        /// <summary>
+        /// 解码 FANUC/川崎 文本 MES 报文：前 8 段兼容历史报文，可选扩展字段 9（焊接开关）及字段 10～15（J1～J6 角度）。
+        /// </summary>
+        private static void ParseDelimitedMesRobotInfo(ReadOnlySpan<byte> frame, Robot_Mes_Info_Data_Receive target)
+        {
+            string text = Encoding.ASCII.GetString(frame);
+            int colonIndex = text.IndexOf(':');
+            int semicolonIndex = colonIndex >= 0 ? text.IndexOf(';', colonIndex + 1) : -1;
+            if (colonIndex <= 0 || semicolonIndex < 0)
+            {
+                throw new InvalidDataException("FANUC/川崎 MES 报文缺少 ':' 或 ';' 分隔符。");
+            }
+
+            target.Vision_Model = Enum.Parse<Vision_Model_Enum>(text[..colonIndex].Trim());
+
+            string[] fields = text[(colonIndex + 1)..semicolonIndex].Split(',');
+            for (int i = 0; i < fields.Length; i++)
+            {
+                fields[i] = fields[i].Trim();
+            }
+
+            if (fields.Length < 8)
+            {
+                throw new InvalidDataException("协议内容缺失！");
+            }
+
+            target.Robot_Type = Enum.Parse<Robot_Type_Enum>(fields[0]);
+            target.Mes_Robot_Mode = Enum.Parse<KUKA_Mode_OP_Enum>(fields[1]);
+            target.Mes_Programs_Name = fields[2];
+            target.Robot_Process_Int = Enum.Parse<Robot_Process_Int_Enum>(fields[3]);
+            target.Mes_Work_A_State = bool.Parse(fields[4]);
+            target.Mes_Work_B_State = bool.Parse(fields[5]);
+            target.Mes_Work_C_State = bool.Parse(fields[6]);
+            target.Mes_Work_D_State = bool.Parse(fields[7]);
+
+            // 兼容旧版 8 字段文本报文：焊接状态保持 false，轴组保持 null。
+            if (fields.Length == 8)
+            {
+                return;
+            }
+
+            target.Mes_Weld_State = bool.Parse(fields[8]);
+            if (fields.Length == 9)
+            {
+                return;
+            }
+
+            // 轴段数量不足 6 轴时保留缺轴对象，由上层按无效轴帧拒收并维持最近有效姿态。
+            if (fields.Length < 15)
+            {
+                target.Robot_Axis = new Robot_Axis_Model();
+                return;
+            }
+
+            if (fields.Length > 15)
+            {
+                throw new InvalidDataException($"FANUC/川崎 MES 报文包含未识别的多余字段（共 {fields.Length} 段）。");
+            }
+
+            var axis = new Robot_Axis_Model();
+            if (double.TryParse(fields[9], NumberStyles.Float, CultureInfo.InvariantCulture, out double j1)) axis.J1 = j1;
+            if (double.TryParse(fields[10], NumberStyles.Float, CultureInfo.InvariantCulture, out double j2)) axis.J2 = j2;
+            if (double.TryParse(fields[11], NumberStyles.Float, CultureInfo.InvariantCulture, out double j3)) axis.J3 = j3;
+            if (double.TryParse(fields[12], NumberStyles.Float, CultureInfo.InvariantCulture, out double j4)) axis.J4 = j4;
+            if (double.TryParse(fields[13], NumberStyles.Float, CultureInfo.InvariantCulture, out double j5)) axis.J5 = j5;
+            if (double.TryParse(fields[14], NumberStyles.Float, CultureInfo.InvariantCulture, out double j6)) axis.J6 = j6;
+            target.Robot_Axis = axis;
         }
 
         /// <summary>

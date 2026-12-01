@@ -1130,7 +1130,7 @@ namespace Roboto_Socket_Library.Model
         /// <summary>ABB 长度前缀二进制协议。</summary>
         ABB,
 
-        /// <summary>川崎分隔文本协议（仅部分 MES 功能已实现）。</summary>
+        /// <summary>川崎分号分隔文本协议（支持 8/9 字段状态与 15 字段六轴扩展 MES 帧及 8 字节二进制应答）。</summary>
         川崎,
 
         /// <summary>FANUC 分隔文本协议（仅部分 MES 功能已实现）。</summary>
@@ -1259,7 +1259,7 @@ namespace Roboto_Socket_Library.Model
         [Description("ABB")]
         ABB,
         /// <summary>川崎机器人；枚举名称使用英文以便跨协议解析。</summary>
-        [Description("川崎)")]
+        [Description("川崎")]
         Kawasaki,
         /// <summary>FANUC 机器人。</summary>
         [Description("FANUC")]

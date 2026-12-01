@@ -118,13 +118,20 @@ namespace Robot_Info_Mes.ViewModel
 
             RobotModelKind model = Config.Robot_Model;
             string modelBrand = RobotModelCatalog.GetBrand(model);
-            if (string.Equals(modelBrand, protocol.ToString(), StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(modelBrand, GetProtocolBrand(protocol), StringComparison.OrdinalIgnoreCase))
             {
                 return null;
             }
 
             return $"提示：当前通讯协议为 {protocol}，但三维仿真模型 {model} 属于 {modelBrand} 品牌，请检查通信设置或仿真设置是否选择错误。";
         }
+
+        /// <summary>将线上通讯协议枚举映射为机器人配置中声明的标准品牌名称。</summary>
+        private static string GetProtocolBrand(Socket_Robot_Protocols_Enum protocol) => protocol switch
+        {
+            Socket_Robot_Protocols_Enum.川崎 => "Kawasaki",
+            _ => protocol.ToString(),
+        };
 
         /// <summary>更新品牌冲突提醒文本，并在要求时写入一次运行日志。</summary>
         public void RefreshProtocolMismatchWarning(bool logWarning)

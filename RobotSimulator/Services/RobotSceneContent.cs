@@ -32,6 +32,7 @@ internal sealed class RobotSceneContent : IDisposable
     readonly AIS_Trihedron _tcpAxes;
     readonly AIS_ColoredShape _weldSpot;
     readonly Trsf _flangePose;
+    readonly double _j23CouplingFactor;
 
     CadModelPart? _toolPart;
     CadModelPart? _workPart;
@@ -56,6 +57,7 @@ internal sealed class RobotSceneContent : IDisposable
     RobotSceneContent(AIS_InteractiveContext context, IReadOnlyList<CadModelPart> parts, RobotConfiguration configuration)
     {
         _context = context;
+        _j23CouplingFactor = configuration.J23CouplingFactor;
         var origin = configuration.FlangeOrigin;
         var orientation = configuration.FlangeOrientation;
         _flangePose = PoseTransform(new PoseConfiguration
@@ -338,7 +340,12 @@ internal sealed class RobotSceneContent : IDisposable
         for (var i = 0; i < JointCount; i++)
         {
             if (_joints is { Count: >= JointCount })
-                jointWorld = jointWorld.Multiplied(JointTransform(_joints[i]));
+            {
+                var extraAngle = i == 2 && _j23CouplingFactor != 0
+                    ? _j23CouplingFactor * (_joints[1].Angle - _joints[1].ModelReferenceAngle)
+                    : 0.0;
+                jointWorld = jointWorld.Multiplied(JointTransform(_joints[i], extraAngle));
+            }
             _partWorlds[i + 1] = jointWorld;
         }
         _flangeWorld = jointWorld.Multiplied(_flangePose);
@@ -457,7 +464,10 @@ internal sealed class RobotSceneContent : IDisposable
     }
 
     /// <summary>关节旋转变换：绕轴心旋转 (当前角 - 模型参考角)。</summary>
-    internal static Trsf JointTransform(JointViewModel joint)
+    internal static Trsf JointTransform(JointViewModel joint) => JointTransform(joint, 0.0);
+
+    /// <summary>关节旋转变换：绕轴心旋转 (当前角 - 模型参考角 + 联动补偿角)。</summary>
+    internal static Trsf JointTransform(JointViewModel joint, double extraAngleDegrees)
     {
         var lengthSquared = joint.AxisDirectionX * joint.AxisDirectionX
                             + joint.AxisDirectionY * joint.AxisDirectionY
@@ -466,7 +476,7 @@ internal sealed class RobotSceneContent : IDisposable
 
         var origin = new Pnt(joint.AxisOriginX, joint.AxisOriginY, joint.AxisOriginZ);
         var direction = new Dir(joint.AxisDirectionX, joint.AxisDirectionY, joint.AxisDirectionZ);
-        var angle = (joint.Angle - joint.ModelReferenceAngle) * Math.PI / 180.0;
+        var angle = (joint.Angle - joint.ModelReferenceAngle + extraAngleDegrees) * Math.PI / 180.0;
         return new Trsf(new Ax1(origin, direction), angle);
     }
 

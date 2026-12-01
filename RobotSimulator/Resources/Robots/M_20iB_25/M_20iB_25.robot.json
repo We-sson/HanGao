@@ -1,0 +1,52 @@
+{
+  "modelName": "FANUC M-20iB/25",
+  "brand": "FANUC",
+  "baseFile": "Base.STEP",
+  "j23CouplingFactor": 1,
+  "flangeOrigin": { "x": 1040, "y": 0, "z": 1675 },
+  "flangeOrientation": { "a": 0, "b": 90, "c": 0 },
+  "joints": [
+    {
+      "name": "J1", "modelFile": "J1.STEP",
+      "minimum": -180, "maximum": 180,
+      "homeAngle": 0, "modelReferenceAngle": 0,
+      "axisOrigin": { "x": 0, "y": 0, "z": 650 },
+      "axisDirection": { "x": 0, "y": 0, "z": 1 }
+    },
+    {
+      "name": "J2", "modelFile": "J2.STEP",
+      "minimum": -100, "maximum": 140,
+      "homeAngle": 0, "modelReferenceAngle": 0,
+      "axisOrigin": { "x": 75, "y": 0, "z": 650 },
+      "axisDirection": { "x": 0, "y": 1, "z": 0 }
+    },
+    {
+      "name": "J3", "modelFile": "J3.STEP",
+      "minimum": -185, "maximum": 265,
+      "homeAngle": 0, "modelReferenceAngle": 0,
+      "axisOrigin": { "x": 75, "y": 0, "z": 1555 },
+      "axisDirection": { "x": 0, "y": -1, "z": 0 }
+    },
+    {
+      "name": "J4", "modelFile": "J4.STEP",
+      "minimum": -200, "maximum": 200,
+      "homeAngle": 0, "modelReferenceAngle": 0,
+      "axisOrigin": { "x": 940, "y": 0, "z": 1675 },
+      "axisDirection": { "x": -1, "y": 0, "z": 0 }
+    },
+    {
+      "name": "J5", "modelFile": "J5.STEP",
+      "minimum": -145, "maximum": 145,
+      "homeAngle": 0, "modelReferenceAngle": 0,
+      "axisOrigin": { "x": 940, "y": 0, "z": 1675 },
+      "axisDirection": { "x": 0, "y": -1, "z": 0 }
+    },
+    {
+      "name": "J6", "modelFile": "J6.STEP",
+      "minimum": -270, "maximum": 270,
+      "homeAngle": 0, "modelReferenceAngle": 0,
+      "axisOrigin": { "x": 1040, "y": 0, "z": 1675 },
+      "axisDirection": { "x": -1, "y": 0, "z": 0 }
+    }
+  ]
+}

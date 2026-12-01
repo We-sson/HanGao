@@ -1,0 +1,226 @@
+PROGRAM HIGOLD_MES
+%STACKSIZE = 4000
+%NOLOCKGROUP	--解锁动作轴组
+%NOABORT = ERROR + COMMAND + TPENABLE
+%NOPAUSE = ERROR + COMMAND + TPENABLE
+%SYSTEM			--作为系统程序
+%RWACCESS		--运行执行其他程序
+%NOBUSYLAMP	--不显示处理中
+--%INVISIBLE	--隐藏程序 不显示在列表
+%NOPAUSESHFT --忽略SHIFT
+%ENVIRONMENT uif
+%ENVIRONMENT sysdef
+%ENVIRONMENT memo
+%ENVIRONMENT kclop
+%ENVIRONMENT bynam
+%ENVIRONMENT fdev
+%ENVIRONMENT flbt
+%ENVIRONMENT REGOPE --寄存器访问
+%INCLUDE klevccdf
+%INCLUDE klevkeys
+%INCLUDE klevkmsk
+CONST
+tag_name = 'C2:'
+VAR
+status:INTEGER
+myfile:FILE
+s_str:STRING[1]
+con_str:STRING[20]
+entry : INTEGER
+r_val:INTEGER
+str_num:INTEGER
+count:INTEGER
+
+rcvLen:INTEGER
+data_type:ARRAY[3] OF INTEGER
+int_val:INTEGER
+real_val:REAL
+str_val:STRING[10]
+real_flag:BOOLEAN
+
+rcvbuf:STRING[100]		--接收数组
+n_bytes :INTEGER --缓存区的字节数
+
+-------------------------------------------------
+mes_Type:STRING[30]				-- 通讯类型  固定 Mes_Info_Data 
+mes_RobotType:STRING[30]		-- 机器人类型 FANUC
+mes_Mode:STRING[30] 			-- 机器人模式 T1/T2/AUTO
+mes_ProgramState:STRING[30] 	-- 机器人状态 ProgramRun/ProgramPause/Standby
+mes_Fault:STRING[30]			-- 机器人错误 
+mes_ProgramName:STRING[30]		-- 机器人程序名称 
+mes_ProcessType:STRING[30]		-- 机器人工艺类型 LaserCutting_1
+mes_Station_A_State:STRING[30]	-- A工位运行状态
+mes_Station_B_State:STRING[30]	-- B工位运行状态
+mes_Station_C_State:STRING[30]	-- C工位运行状态
+mes_Station_D_State:STRING[30]	-- D工位运行状态
+-------------------------------------------------
+writeData:STRING[200]
+
+
+--清空所有接收
+ROUTINE READBUFF(NONE:INTEGER)
+BEGIN
+
+END READBUFF
+
+
+BEGIN
+RESTR::
+DELAY 5000
+
+--连接
+WRITE('C2:RePing',CR)
+MSG_PING('192.168.0.100',status)
+IF (status <> 0) THEN--如果错误则断开
+	WRITE('C2:PingError!',CR)
+	DELAY 500
+	GOTO RESTR
+ELSE
+	WRITE('C2:PingSuccessful!',CR)
+ENDIF
+DELAY 500
+WRITE('C2:Connectting...',CR)
+MSG_CONNECT(tag_name,status)
+IF (status <> 0) THEN--如果错误则断开
+	WRITE( status,CR)
+	WRITE('C2:ConnectError!',CR)
+	MSG_DISCO(tag_name,status)
+	WRITE('C2:DisConnected',CR)
+	DELAY 500
+	GOTO RESTR
+ENDIF
+
+WRITE('C2:ConnectSuccessful!',CR)
+
+--文件绑定端口
+SET_FILE_ATR(myfile,ATR_IA)--交互，无CR立即输出
+SET_FILE_ATR(myfile,ATR_IA,2)--256Byte Buffer
+OPEN FILE myfile('RW',tag_name)
+status = IO_STATUS(myfile)
+IF(status<>0) THEN
+CLOSE FILE myfile
+CLR_IO_STAT(myfile)
+OPEN FILE myfile('RW',tag_name)
+ENDIF
+
+--参数初始化
+mes_Type = 'Mes_Info_Data'			-- 通讯类型 Mes_Info_Data
+mes_RobotType = 'FANUC'				-- 机器人类型 FANUC
+mes_Mode = ''						-- 机器人模式 T1/T2/AUTO
+mes_ProgramState = ''				-- 机器人状态 ProgramRun/ProgramPause/Standby
+mes_Fault = ''						-- 机器人错误 
+mes_ProgramName = ''				-- 机器人程序名称 
+mes_ProcessType = 'LaserCutting_1'	-- 机器人工艺类型 LaserCutting_1
+mes_Station_A_State = ''			-- A工位运行状态
+mes_Station_B_State	 = ''			-- B工位运行状态
+mes_Station_C_State	 = ''			-- C工位运行状态
+mes_Station_D_State	 = ''			-- D工位运行状态
+writeData = ''
+
+--使能程序名称输出
+SET_VAR(entry,'*SYSTEM*','$ALM_IF.$ENABLE',TRUE ,entry)
+DELAY 1000
+LOOP::
+FLG[1024] = ON
+
+--机器人状态获取
+
+--程序运行状态
+--运行
+--ProgramRun=ON AND AUTO=ON
+IF ((UOUT[3] = ON) AND (DOUT[301] = ON)) THEN
+	mes_ProgramState = 'Run'
+ENDIF
+
+--错误
+--FAULT
+IF (UOUT[6] = ON) AND (DOUT[301] = ON) THEN
+	mes_ProgramState = 'Error'
+ELSE
+	--调试
+	--ProgramRun=OFF
+	IF ((UOUT[3] = OFF)) THEN
+		mes_ProgramState = 'T1'
+	ENDIF
+ENDIF
+
+
+GET_VAR(entry,'*SYSTEM*','$ALM_IF.$CURR_PROG',mes_ProgramName ,entry)
+
+--工位运行状态
+--工位1
+IF FLG[102]=ON THEN
+mes_Station_A_State = 'TRUE'
+ELSE
+mes_Station_A_State = 'FALSE'
+ENDIF
+
+--工位2
+IF FLG[112]=ON THEN
+mes_Station_B_State = 'TRUE'	
+ELSE
+mes_Station_B_State = 'FALSE'	
+ENDIF
+
+--工位3
+IF FLG[122]=ON THEN
+mes_Station_C_State = 'TRUE'	
+ELSE
+mes_Station_C_State = 'FALSE'
+ENDIF
+
+--工位4
+IF FLG[132]=ON THEN
+mes_Station_D_State = 'TRUE'	
+ELSE
+mes_Station_D_State = 'FALSE'
+ENDIF
+--清空发送变量
+writeData = ''
+--字符串连接
+writeData = writeData + mes_Type + CHR(58)
+writeData = writeData + mes_RobotType + CHR(44)
+writeData = writeData + mes_ProgramState + CHR(44)
+writeData = writeData + mes_ProgramName+ CHR(44)
+writeData = writeData + mes_ProcessType+ CHR(44)
+writeData = writeData + mes_Station_A_State+ CHR(44)
+writeData = writeData + mes_Station_B_State+ CHR(44)
+writeData = writeData + mes_Station_C_State+ CHR(44)
+writeData = writeData + mes_Station_D_State
+writeData = writeData + CHR(59)
+
+--发送数据
+WRITE myfile(writeData)
+
+DELAY 30
+status = IO_STATUS(myfile)
+IF status = 0 THEN
+	WRITE('C2:Running!',CR)
+	--接收处理
+	BYTES_AHEAD(myfile,n_bytes,status)
+	IF (UNINIT(n_bytes)=FALSE) THEN
+		IF (n_bytes > 0)AND (status = 0) THEN
+			WRITE(n_bytes,CR)
+			READ myfile(rcvbuf::n_bytes) --读取所有字符
+		ENDIF
+	ENDIF
+	CLOSE FILE myfile
+	CLR_IO_STAT(myfile)
+	OPEN FILE myfile('RW',tag_name)
+	DELAY 1
+ELSE
+	WRITE ('C2:DisConnected!',CR)
+	CLOSE FILE myfile
+	MSG_DISCO(tag_name,status)
+	SET_FILE_ATR(myfile,ATR_IA)--交互，无CR立即输出
+	SET_FILE_ATR(myfile,ATR_IA,2)--256Byte Buffer
+	MSG_CONNECT(tag_name,status)
+	OPEN FILE myfile('RW',tag_name)
+ENDIF
+
+GOTO LOOP	
+FINISH::    	
+	CLOSE FILE myfile
+	MSG_DISCO(tag_name,status)
+END HIGOLD_MES
+

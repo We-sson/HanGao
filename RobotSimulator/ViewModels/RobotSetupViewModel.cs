@@ -16,6 +16,7 @@ public sealed partial class RobotSetupViewModel : ObservableObject
     private JointSetupViewModel[] _joints = CreateJoints();
     private JointSetupViewModel _selectedJoint;
     private int _stepIndex;
+    private double _j23CouplingFactor;
     private bool _validated;
     private bool _hasUnsavedChanges;
     private string _validationMessage = string.Empty;
@@ -174,6 +175,7 @@ public sealed partial class RobotSetupViewModel : ObservableObject
         if (existing is not null)
         {
             for (var i = 0; i < _joints.Length; i++) _joints[i].Load(existing.Joints[i]);
+            _j23CouplingFactor = existing.J23CouplingFactor;
             Brand = existing.Brand;
             ModelName = existing.ModelName;
             BaseFile = existing.BaseFile;
@@ -181,6 +183,7 @@ public sealed partial class RobotSetupViewModel : ObservableObject
         }
         else
         {
+            _j23CouplingFactor = 0;
             Brand = string.Empty;
             ModelName = new DirectoryInfo(directory).Name;
             BaseFile = MatchFile("Base.STEP");
@@ -359,6 +362,7 @@ public sealed partial class RobotSetupViewModel : ObservableObject
             Brand = Brand.Trim(),
             ModelName = ModelName.Trim(),
             BaseFile = BaseFile,
+            J23CouplingFactor = _j23CouplingFactor,
             Joints = Joints.Select(ValidateJointDraft).ToArray(),
             FlangeOrigin = includeFlange ? Flange.ToOrigin() : new VectorConfiguration(),
             FlangeOrientation = includeFlange ? Flange.ToOrientation() : new OrientationConfiguration()

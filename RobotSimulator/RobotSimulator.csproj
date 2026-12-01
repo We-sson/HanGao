@@ -114,7 +114,8 @@
       <StepJobFile>$([System.IO.Path]::Combine('$(StepJobDir)', 'step-job.txt'))</StepJobFile>
     </PropertyGroup>
     <MakeDir Directories="%(_StepDisplayModel.CadDir);$(StepJobDir)" />
-    <!-- 中英文路径使用同一份 UTF-8 响应文件。 -->
+    <!-- 中英文路径使用同一份 UTF-8 响应文件；共享目录上 WriteLinesToFile 覆盖已有文件可能触发 MSB3491，写入前先清除旧响应文件。 -->
+    <Delete Files="$(StepJobFile)" Condition="Exists('$(StepJobFile)')" />
     <WriteLinesToFile File="$(StepJobFile)" Lines="%(_StepDisplayModel.FullPath)|%(_StepDisplayModel.CadPath)" Overwrite="true" Encoding="UTF-8" />
     <Exec Command="&quot;$(StepPython)&quot; -X utf8 &quot;$(StepConverter)&quot; --site-dir &quot;$(StepDependencies)&quot; --job &quot;$(StepJobFile)&quot;" WorkingDirectory="$(MSBuildProjectDirectory)" UseUtf8Encoding="Always" />
   </Target>

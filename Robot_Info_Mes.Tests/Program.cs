@@ -43,6 +43,9 @@ internal static class Program
         AbbMesCommunicationChecks.RunXmlPersistenceChecks();
         AbbMesCommunicationChecks.RunHeadlessLoopbackAsync().GetAwaiter().GetResult();
         AbbMesCommunicationChecks.RunHeadlessEdgeChecksAsync().GetAwaiter().GetResult();
+        FanucMesCommunicationChecks.RunProtocolChecks();
+        FanucMesCommunicationChecks.RunHeadlessLoopbackAsync().GetAwaiter().GetResult();
+        FanucMesCommunicationChecks.RunHeadlessEdgeChecksAsync().GetAwaiter().GetResult();
         SocketLifecycleChecks.RunAsync().GetAwaiter().GetResult();
         Check_MesViewport();
 

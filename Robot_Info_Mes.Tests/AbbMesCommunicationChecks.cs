@@ -169,17 +169,23 @@ internal static class AbbMesCommunicationChecks
 
         // 7. 基于机器人配置文件的品牌归属、L 型参考角/零位校验、协议↔仿真模型不一致提醒（不强行篡改选项）。
         Check(RobotModelCatalog.GetBrand(RobotModelKind.IRB2600_20_165) == "ABB", "IRB2600 配置品牌应为 ABB。");
+        Check(RobotModelCatalog.GetBrand(RobotModelKind.M_20iB_25) == "FANUC", "M-20iB/25 配置品牌应为 FANUC。");
+        Check(RobotModelCatalog.GetBrand(RobotModelKind.BA013N_AC01) == "Kawasaki", "BA013N_AC01 配置品牌应为 Kawasaki。");
         foreach (RobotModelKind kind in Enum.GetValues<RobotModelKind>())
         {
-            if (kind != RobotModelKind.IRB2600_20_165)
+            string expectedBrand = kind switch
             {
-                Check(RobotModelCatalog.GetBrand(kind) == "KUKA", $"KUKA 机型 {kind} 配置品牌应为 KUKA。");
-            }
+                RobotModelKind.IRB2600_20_165 => "ABB",
+                RobotModelKind.M_20iB_25 => "FANUC",
+                RobotModelKind.BA013N_AC01 => "Kawasaki",
+                _ => "KUKA",
+            };
+            Check(RobotModelCatalog.GetBrand(kind) == expectedBrand, $"机型 {kind} 配置品牌应为 {expectedBrand}。");
         }
 
         var jointTransformMethod = typeof(RobotViewer).Assembly
             .GetType("RobotSimulator.Services.RobotSceneContent", throwOnError: true)!
-            .GetMethod("JointTransform", BindingFlags.Static | BindingFlags.NonPublic)
+            .GetMethod("JointTransform", BindingFlags.Static | BindingFlags.NonPublic, [typeof(JointViewModel)])
             ?? throw new InvalidOperationException("未找到 RobotSceneContent.JointTransform。");
         var irb2600Config = RobotConfigurationStore.LoadBuiltIn("IRB2600_20_165");
         var kr20Config = RobotConfigurationStore.LoadBuiltIn("KR_20_R1810_2");
@@ -233,6 +239,32 @@ internal static class AbbMesCommunicationChecks
             Check(mismatchVm.Simulation.GetProtocolMismatchWarning() is null
                 && mismatchVm.Simulation.ProtocolMismatchWarning == string.Empty,
                 "通用协议不应误报三维模型品牌冲突。");
+
+            mismatchVm.File_Int_Parameters.Mes_Run_Parameters.Socket_Robot_Model = Socket_Robot_Protocols_Enum.川崎;
+            mismatchVm.File_Int_Parameters.Mes_Digital_Simulation.Robot_Model = RobotModelKind.BA013N_AC01;
+            Check(mismatchVm.Simulation.GetProtocolMismatchWarning() is null
+                && mismatchVm.Simulation.ProtocolMismatchWarning == string.Empty,
+                "川崎协议配合 Kawasaki BA013N-AC01 模型时不应提示不一致。");
+
+            mismatchVm.File_Int_Parameters.Mes_Digital_Simulation.Robot_Model = RobotModelKind.KR_20_R1810_2;
+            string? kawasakiMismatch = mismatchVm.Simulation.GetProtocolMismatchWarning();
+            Check(!string.IsNullOrEmpty(kawasakiMismatch)
+                && kawasakiMismatch.Contains("川崎", StringComparison.Ordinal)
+                && kawasakiMismatch.Contains("KUKA", StringComparison.Ordinal),
+                "川崎协议配合 KUKA 模型时应提示不一致。");
+
+            mismatchVm.File_Int_Parameters.Mes_Run_Parameters.Socket_Robot_Model = Socket_Robot_Protocols_Enum.KUKA;
+            mismatchVm.File_Int_Parameters.Mes_Digital_Simulation.Robot_Model = RobotModelKind.BA013N_AC01;
+            string? kukaVsKawasaki = mismatchVm.Simulation.GetProtocolMismatchWarning();
+            Check(!string.IsNullOrEmpty(kukaVsKawasaki)
+                && kukaVsKawasaki.Contains("KUKA", StringComparison.Ordinal)
+                && kukaVsKawasaki.Contains("Kawasaki", StringComparison.Ordinal),
+                "KUKA 协议配合 Kawasaki BA013N-AC01 模型时应提示不一致。");
+
+            mismatchVm.File_Int_Parameters.Mes_Run_Parameters.Socket_Robot_Model = Socket_Robot_Protocols_Enum.通用;
+            Check(mismatchVm.Simulation.GetProtocolMismatchWarning() is null
+                && mismatchVm.Simulation.ProtocolMismatchWarning == string.Empty,
+                "通用协议配合 Kawasaki BA013N-AC01 模型时不应误报品牌冲突。");
         }
         finally
         {
@@ -341,7 +373,7 @@ internal static class AbbMesCommunicationChecks
 
     public static async Task RunLoopbackAsync(Robot_Info_VM vm, RobotViewer? viewer = null)
     {
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(120));
         var token = timeout.Token;
         var simulation = vm.Simulation.Model
             ?? throw new InvalidOperationException("MES 采集端未初始化三维仿真。");

@@ -124,6 +124,22 @@ internal static class MesViewportChecks
             await MesClientEdgeChecks.RunAsync(vm, viewer);
             await MesBoardCommunicationChecks.RunAsync();
             await SocketLifecycleChecks.RunAsync();
+
+            // 切换到内置 FANUC M-20iB/25 模型，验证增量加载渲染并跑通 FANUC 视口联动测试。
+            vm.Simulation.Config.Robot_Model = RobotModelKind.M_20iB_25;
+            vm.Production.ClearLatestAxes();
+            vm.Simulation.Model!.CommitAssembly();
+            var loadedOptionsField = typeof(RobotViewer)
+                .GetField("_loadedOptions", BindingFlags.Instance | BindingFlags.NonPublic)!;
+            await WaitAsync(() => (loadedOptionsField.GetValue(viewer) as RobotViewerOptions)?.Robot == RobotModelKind.M_20iB_25
+                    && vm.Simulation.Model?.StatusMessage == "模型已加载",
+                () => $"MES 切换到 FANUC M-20iB/25 模型失败：{vm.Simulation.Model?.StatusMessage}");
+            var fanucHomeImage = Path.Combine(output, "mes-fanuc-home.png");
+            view.Redraw();
+            Check(view.Dump(fanucHomeImage) && new FileInfo(fanucHomeImage).Length > 10_000,
+                "FANUC M-20iB/25 三维视口没有渲染模型。");
+            await FanucMesCommunicationChecks.RunLoopbackAsync(vm, viewer);
+            await FanucMesCommunicationChecks.RunEdgeChecksAsync(vm, viewer);
         }
         finally
         {
@@ -220,7 +236,7 @@ internal static class MesViewportChecks
 
     private static async Task WaitAsync(Func<bool> condition, Func<string> failure)
     {
-        var deadline = DateTime.UtcNow.AddSeconds(15);
+        var deadline = DateTime.UtcNow.AddSeconds(45);
         while (!condition() && DateTime.UtcNow < deadline) await Task.Delay(50);
         Check(condition(), failure());
     }

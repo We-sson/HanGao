@@ -126,6 +126,75 @@ internal static class CadResourceChecks
         Check(Near(translated.X, 10) && Near(translated.Y, 20) && Near(translated.Z, 30), "姿态平移没有写入世界变换。");
         var turned = new Pnt(1, 0, 0).Transformed(RobotSceneContent.PoseTransform(new PoseConfiguration { A = 90 }));
         Check(Near(turned.X, 0) && Near(turned.Y, 1) && Near(turned.Z, 0), "A 角没有按 Z 轴旋转。");
+
+        // 验证 FANUC M-20iB/25 平行连杆 J2/J3 耦合（j23CouplingFactor == 1）：
+        // 示教器 J2=+30°、J3=0° 时，小臂方向仍应保持水平 (1, 0, 0)；再把 J3 置为 +20° 时小臂沿 J3 正方向抬升 20°。
+        var fanucConfig = RobotConfigurationStore.LoadBuiltIn("M_20iB_25");
+        Check(Near(fanucConfig.J23CouplingFactor, 1.0), "FANUC M-20iB/25 的 J2/J3 耦合系数应为 1。");
+        var fanucJ2 = new JointViewModel(1, fanucConfig.Joints[1]) { Angle = 30.0 };
+        var fanucJ3 = new JointViewModel(2, fanucConfig.Joints[2]) { Angle = 0.0 };
+        var coupledExtra = fanucConfig.J23CouplingFactor * (fanucJ2.Angle - fanucJ2.ModelReferenceAngle);
+        var worldAfterJ3 = RobotSceneContent.JointTransform(fanucJ2)
+            .Multiplied(RobotSceneContent.JointTransform(fanucJ3, coupledExtra));
+        var forearmZeroDir = new Vec(1, 0, 0).Transformed(worldAfterJ3);
+        Check(Near(forearmZeroDir.X, 1) && Near(forearmZeroDir.Y, 0) && Near(forearmZeroDir.Z, 0),
+            $"FANUC J2=+30°、J3=0° 耦合后小臂应保持水平，实际方向=({forearmZeroDir.X:F4}, {forearmZeroDir.Y:F4}, {forearmZeroDir.Z:F4})。");
+
+        fanucJ3.Angle = 20.0;
+        var worldAfterJ3Tilted = RobotSceneContent.JointTransform(fanucJ2)
+            .Multiplied(RobotSceneContent.JointTransform(fanucJ3, coupledExtra));
+        var forearmTiltedDir = new Vec(1, 0, 0).Transformed(worldAfterJ3Tilted);
+        var expectedCos = Math.Cos(20.0 * Math.PI / 180.0);
+        var expectedSin = Math.Sin(20.0 * Math.PI / 180.0);
+        Check(Near(forearmTiltedDir.X, expectedCos) && Near(forearmTiltedDir.Y, 0) && Near(forearmTiltedDir.Z, expectedSin),
+            $"FANUC J2=+30°、J3=+20° 耦合后小臂应向上抬升 20°，实际方向=({forearmTiltedDir.X:F4}, {forearmTiltedDir.Y:F4}, {forearmTiltedDir.Z:F4})。");
+
+        // 验证 Kawasaki BA013N-AC01 运动学、L 型启动法兰位姿及官方吊装姿态方向。
+        var ba013Config = RobotConfigurationStore.LoadBuiltIn("BA013N_AC01");
+        Check(ba013Config.Brand == "Kawasaki", "BA013N_AC01 配置品牌应为 Kawasaki。");
+        Check(Near(ba013Config.J23CouplingFactor, 0.0), "Kawasaki BA013N-AC01 的 J2/J3 耦合系数应为 0。");
+        Check(ba013Config.Joints.All(j => Near(j.ModelReferenceAngle, 0.0)), "BA013N_AC01 模型参考角应全为 0。");
+        double[] expectedBa013Homes = [0, 0, -90, 0, 0, 0];
+        for (var i = 0; i < 6; i++)
+        {
+            Check(Near(ba013Config.Joints[i].HomeAngle, expectedBa013Homes[i]),
+                $"BA013N_AC01 J{i + 1} 默认启动角应为 {expectedBa013Homes[i]}°。");
+        }
+
+        var ba013HomeJ3 = new JointViewModel(2, ba013Config.Joints[2]);
+        var ba013FlangePose = RobotSceneContent.PoseTransform(new PoseConfiguration
+        {
+            X = ba013Config.FlangeOrigin.X,
+            Y = ba013Config.FlangeOrigin.Y,
+            Z = ba013Config.FlangeOrigin.Z,
+            A = ba013Config.FlangeOrientation.A,
+            B = ba013Config.FlangeOrientation.B,
+            C = ba013Config.FlangeOrientation.C
+        });
+        var ba013HomeFlange = RobotSceneContent.JointTransform(ba013HomeJ3).Multiplied(ba013FlangePose);
+        var homeOrigin = Pnt.Origin.Transformed(ba013HomeFlange);
+        var homeX = new Vec(1, 0, 0).Transformed(ba013HomeFlange);
+        var homeY = new Vec(0, 1, 0).Transformed(ba013HomeFlange);
+        var homeZ = new Vec(0, 0, 1).Transformed(ba013HomeFlange);
+        Check(Near(homeOrigin.X, 0) && Near(homeOrigin.Y, 1035) && Near(homeOrigin.Z, 1240),
+            $"BA013N_AC01 默认 L 型姿态法兰位置应为 (0, 1035, 1240)，实际为 ({homeOrigin.X:F3}, {homeOrigin.Y:F3}, {homeOrigin.Z:F3})。");
+        Check(Near(homeX.X, 0) && Near(homeX.Y, 0) && Near(homeX.Z, -1)
+            && Near(homeY.X, -1) && Near(homeY.Y, 0) && Near(homeY.Z, 0)
+            && Near(homeZ.X, 0) && Near(homeZ.Y, 1) && Near(homeZ.Z, 0),
+            $"BA013N_AC01 默认 L 型姿态法兰方向错误：X=({homeX.X:F3},{homeX.Y:F3},{homeX.Z:F3}), Y=({homeY.X:F3},{homeY.Y:F3},{homeY.Z:F3}), Z=({homeZ.X:F3},{homeZ.Y:F3},{homeZ.Z:F3})。");
+
+        var ba013HoistJ2 = new JointViewModel(1, ba013Config.Joints[1]) { Angle = -95.0 };
+        var ba013HoistJ3 = new JointViewModel(2, ba013Config.Joints[2]) { Angle = -185.0 };
+        var ba013HoistJ5 = new JointViewModel(4, ba013Config.Joints[4]) { Angle = -90.0 };
+        var hoistedAfterJ3 = RobotSceneContent.JointTransform(ba013HoistJ2)
+            .Multiplied(RobotSceneContent.JointTransform(ba013HoistJ3));
+        var hoistedArmDir = new Vec(0, 0, 1).Transformed(hoistedAfterJ3);
+        Check(Near(hoistedArmDir.X, 0) && Near(hoistedArmDir.Y, 1) && Near(hoistedArmDir.Z, 0),
+            $"BA013N_AC01 官方吊装姿态下小臂应水平向前 (0, 1, 0)，实际为 ({hoistedArmDir.X:F4}, {hoistedArmDir.Y:F4}, {hoistedArmDir.Z:F4})。");
+        var hoistedAfterJ5 = hoistedAfterJ3.Multiplied(RobotSceneContent.JointTransform(ba013HoistJ5));
+        var hoistedFlangeDir = new Vec(0, 0, 1).Transformed(hoistedAfterJ5);
+        Check(Near(hoistedFlangeDir.X, 0) && Near(hoistedFlangeDir.Y, 0) && Near(hoistedFlangeDir.Z, -1),
+            $"BA013N_AC01 官方吊装姿态下法兰法向应垂直向下 (0, 0, -1)，实际为 ({hoistedFlangeDir.X:F4}, {hoistedFlangeDir.Y:F4}, {hoistedFlangeDir.Z:F4})。");
     }
 
     static void CheckIdentity(Trsf transform, string message)

@@ -7,16 +7,16 @@ using System.Xml.Linq;
 
 namespace Robot_Info_Mes.MotionClient;
 
-/// <summary>向本机 MES 发送 KUKA/ABB 六轴测试报文的命令行客户端入口。</summary>
+/// <summary>向本机 MES 发送 KUKA/ABB/FANUC/川崎 六轴测试报文的命令行客户端入口。</summary>
 internal static class Program
 {
-    /// <summary>解析命令行或本地 MES 配置并启动 KUKA/ABB 六轴测试报文发送。</summary>
+    /// <summary>解析命令行或本地 MES 配置并启动 KUKA/ABB/FANUC/川崎 六轴测试报文发送。</summary>
     static async Task<int> Main(string[] args)
     {
         if (args is ["--help"] or ["-h"])
         {
-            Console.WriteLine("用法：Robot_Info_Mes.MotionClient [端口] [秒数] [MES 地址] [协议: KUKA|ABB]");
-            Console.WriteLine("默认连接本机 MES，自动读取配置中的端口与协议（KUKA 或 ABB），发送 20 秒。");
+            Console.WriteLine("用法：Robot_Info_Mes.MotionClient [端口] [秒数] [MES 地址] [协议: KUKA|ABB|FANUC|KAWASAKI]");
+            Console.WriteLine("默认连接本机 MES，自动读取配置中的端口与协议（KUKA、ABB、FANUC 或 川崎），发送 20 秒。");
             return 0;
         }
 
@@ -33,15 +33,19 @@ internal static class Program
             var port = args.Length > 0 ? int.Parse(args[0], CultureInfo.InvariantCulture) : configPort;
             var seconds = args.Length > 1 ? int.Parse(args[1], CultureInfo.InvariantCulture) : 20;
             var host = args.Length > 2 ? args[2] : "127.0.0.1";
-            var protocol = args.Length > 3 ? args[3].Trim().ToUpperInvariant() : configProtocol;
+            var protocol = args.Length > 3 ? NormalizeProtocol(args[3]) : configProtocol;
             if (args.Length > 4 || port is < 1 or > 65535 || seconds is < 1 or > 600
-                || string.IsNullOrWhiteSpace(host) || protocol is not ("KUKA" or "ABB"))
+                || string.IsNullOrWhiteSpace(host) || protocol is not ("KUKA" or "ABB" or "FANUC" or "KAWASAKI"))
             {
-                throw new ArgumentException("请指定有效端口（1～65535）、测试秒数（1～600）、MES 地址和协议（KUKA 或 ABB）。");
+                throw new ArgumentException("请指定有效端口（1～65535）、测试秒数（1～600）、MES 地址和协议（KUKA、ABB、FANUC 或 KAWASAKI）。");
             }
 
             if (protocol == "ABB")
                 await MesJointSender.RunAbbAsync(host, port, TimeSpan.FromSeconds(seconds), Console.WriteLine, cancellation.Token);
+            else if (protocol == "FANUC")
+                await MesJointSender.RunFanucAsync(host, port, TimeSpan.FromSeconds(seconds), Console.WriteLine, cancellation.Token);
+            else if (protocol == "KAWASAKI")
+                await MesJointSender.RunKawasakiAsync(host, port, TimeSpan.FromSeconds(seconds), Console.WriteLine, cancellation.Token);
             else
                 await MesJointSender.RunAsync(host, port, TimeSpan.FromSeconds(seconds), Console.WriteLine, cancellation.Token);
 
@@ -73,11 +77,21 @@ internal static class Program
 
         var config = XDocument.Load(path).Root;
         var parameters = config?.Element("Mes_Run_Parameters");
-        var protocol = ((string?)parameters?.Element("Socket_Robot_Model") ?? "KUKA").Trim().ToUpperInvariant();
+        var protocol = NormalizeProtocol((string?)parameters?.Element("Socket_Robot_Model") ?? "KUKA");
         if ((string?)config?.Element("Window_Startup_Type") is "Server"
-            || protocol is not ("KUKA" or "ABB"))
-            throw new InvalidOperationException("请在 MES 中启用采集端以及 KUKA 或 ABB 机器人通讯。");
+            || protocol is not ("KUKA" or "ABB" or "FANUC" or "KAWASAKI"))
+            throw new InvalidOperationException("请在 MES 中启用采集端以及 KUKA、ABB、FANUC 或 川崎 机器人通讯。");
         return ((int?)parameters?.Element("Sever_Socket_Port") ?? 6000, protocol);
+    }
+
+    /// <summary>将配置枚举名（如“川崎”）与命令行别名统一归一化为大写协议标识。</summary>
+    private static string NormalizeProtocol(string value)
+    {
+        var trimmed = value.Trim();
+        return string.Equals(trimmed, "川崎", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(trimmed, "KAWASAKI", StringComparison.OrdinalIgnoreCase)
+            ? "KAWASAKI"
+            : trimmed.ToUpperInvariant();
     }
 }
 
@@ -164,35 +178,134 @@ public static class AbbMesFrameCodec
     }
 }
 
-/// <summary>用 KUKA XML 或 ABB 二进制报文持续上报六轴，仅用于测试 MES 三维跟随。</summary>
+/// <summary>FANUC ASCII 文本 MES 报文编码与 8 字节回执读取工具，与 Roboto_Socket_Library/Fanuc_Socket/HIGOLD_MES.KL 保持一致。</summary>
+public static class FanucMesFrameCodec
+{
+    /// <summary>组装 FANUC 分号结束 ASCII MES 帧；weldState 为 null 时生成旧版 8 字段帧。</summary>
+    public static byte[] BuildMesInfoFrame(
+        string mode = "Unknown",
+        string programName = "MAIN",
+        string processName = "R_Side_7",
+        bool workA = false,
+        bool workB = false,
+        bool workC = false,
+        bool workD = false,
+        bool? weldState = false,
+        double[]? joints = null,
+        string visionModel = "Mes_Info_Data",
+        string robotType = "FANUC")
+    {
+        var sb = new StringBuilder(160);
+        sb.Append(visionModel).Append(':');
+        sb.Append(robotType).Append(',');
+        sb.Append(mode).Append(',');
+        sb.Append(programName).Append(',');
+        sb.Append(processName).Append(',');
+        sb.Append(workA ? "TRUE" : "FALSE").Append(',');
+        sb.Append(workB ? "TRUE" : "FALSE").Append(',');
+        sb.Append(workC ? "TRUE" : "FALSE").Append(',');
+        sb.Append(workD ? "TRUE" : "FALSE");
+
+        if (weldState.HasValue)
+        {
+            sb.Append(',').Append(weldState.Value ? "TRUE" : "FALSE");
+            if (joints is not null)
+            {
+                foreach (double angle in joints)
+                {
+                    sb.Append(',');
+                    if (double.IsFinite(angle))
+                        sb.Append(angle.ToString("F2", CultureInfo.InvariantCulture));
+                    else
+                        sb.Append(angle.ToString(CultureInfo.InvariantCulture));
+                }
+            }
+        }
+
+        sb.Append(';');
+        return Encoding.ASCII.GetBytes(sb.ToString());
+    }
+
+    /// <summary>读取服务端返回的固定 8 字节 FANUC 回执（IsStatus DINT LE + Socket_Polling_Time DINT LE）。</summary>
+    public static Task<(bool IsStatus, int PollingSeconds)> ReadAckAsync(
+        NetworkStream stream, CancellationToken cancellation)
+        => AbbMesFrameCodec.ReadAckAsync(stream, cancellation);
+}
+
+/// <summary>川崎 ASCII 文本 MES 报文编码与 8 字节回执读取工具，与 Roboto_Socket_Library/Kawasaki_Socket/HG_Mes.as 保持一致。</summary>
+public static class KawasakiMesFrameCodec
+{
+    /// <summary>组装川崎分号结束 ASCII MES 帧；weldState 为 null 时生成旧版 8 字段帧。</summary>
+    public static byte[] BuildMesInfoFrame(
+        string mode = "Unknown",
+        string programName = "Main",
+        string processName = "Panel_Welding_1",
+        bool workA = false,
+        bool workB = false,
+        bool workC = false,
+        bool workD = false,
+        bool? weldState = false,
+        double[]? joints = null,
+        string visionModel = "Mes_Info_Data",
+        string robotType = "Kawasaki")
+        => FanucMesFrameCodec.BuildMesInfoFrame(
+            mode, programName, processName, workA, workB, workC, workD, weldState, joints, visionModel, robotType);
+
+    /// <summary>读取服务端返回的固定 8 字节川崎回执（IsStatus DINT LE + Socket_Polling_Time DINT LE）。</summary>
+    public static Task<(bool IsStatus, int PollingSeconds)> ReadAckAsync(
+        NetworkStream stream, CancellationToken cancellation)
+        => AbbMesFrameCodec.ReadAckAsync(stream, cancellation);
+}
+
+/// <summary>用 KUKA XML、ABB 二进制或 FANUC/川崎 文本报文持续上报六轴，仅用于测试 MES 三维跟随。</summary>
 public static class MesJointSender
 {
+    private enum DemoProtocol { Kuka, Abb, Fanuc, Kawasaki }
+
     /// <summary>根据各自零位参考和轴向符号生成一致物理摆动轨迹的 J1～J6 测试角度。</summary>
-    private static double[] ComputeDemoJoints(double elapsedSeconds, bool isAbb)
+    private static double[] ComputeDemoJoints(double elapsedSeconds, DemoProtocol protocol)
     {
         double wave = Math.Sin(elapsedSeconds * Math.Tau / 8);
-        return isAbb
+        return protocol switch
+        {
             // ABB 零位即 L 型 [0,0,0,0,0,0] 且 J1/J4/J6 正方向与 KUKA 相反。
-            ? [-45 * wave, 30 + 15 * wave, -35 + 15 * wave, -30 * wave, 25 * wave, -60 * wave]
-            : [45 * wave, -60 + 15 * wave, 55 + 15 * wave, 30 * wave, 25 * wave, 60 * wave];
+            DemoProtocol.Abb => [-45 * wave, 30 + 15 * wave, -35 + 15 * wave, -30 * wave, 25 * wave, -60 * wave],
+            // FANUC M-20iB/25 零位即 L 型，且 J3 含 J2 耦合；沿各轴正方向摆动。
+            DemoProtocol.Fanuc => [-45 * wave, 25 + 15 * wave, 10 + 15 * wave, -30 * wave, -25 * wave, -60 * wave],
+            // 川崎 BA013N-AC01 在模型行程内围绕工作姿摆动，各关节无 J2/J3 机械耦合。
+            DemoProtocol.Kawasaki => [45 * wave, 20 + 15 * wave, -15 + 15 * wave, 30 * wave, -25 * wave, 60 * wave],
+            _ => [45 * wave, -60 + 15 * wave, 55 + 15 * wave, 30 * wave, 25 * wave, 60 * wave],
+        };
     }
 
     /// <summary>用 KUKA XML 报文持续上报六轴，测试 MES 接收链路与三维跟随。</summary>
     public static Task<int> RunAsync(
         string host, int port, TimeSpan duration, Action<string> report, CancellationToken cancellation)
-        => RunCoreAsync(host, port, duration, report, cancellation, isAbb: false,
+        => RunCoreAsync(host, port, duration, report, cancellation, DemoProtocol.Kuka,
             protocolLabel: "KUKA XML", ackLabel: "MES 已确认", endLabel: "测试结束", SendKukaAsync);
 
     /// <summary>用 ABB 二进制报文持续上报六轴，测试 MES ABB 接收链路与三维跟随。</summary>
     public static Task<int> RunAbbAsync(
         string host, int port, TimeSpan duration, Action<string> report, CancellationToken cancellation)
-        => RunCoreAsync(host, port, duration, report, cancellation, isAbb: true,
+        => RunCoreAsync(host, port, duration, report, cancellation, DemoProtocol.Abb,
             protocolLabel: "ABB 二进制", ackLabel: "MES 已确认 ABB", endLabel: "ABB 测试结束", SendAbbAsync);
+
+    /// <summary>用 FANUC 文本报文持续上报六轴，测试 MES FANUC 接收链路与三维跟随。</summary>
+    public static Task<int> RunFanucAsync(
+        string host, int port, TimeSpan duration, Action<string> report, CancellationToken cancellation)
+        => RunCoreAsync(host, port, duration, report, cancellation, DemoProtocol.Fanuc,
+            protocolLabel: "FANUC ASCII", ackLabel: "MES 已确认 FANUC", endLabel: "FANUC 测试结束", SendFanucAsync);
+
+    /// <summary>用川崎文本报文持续上报六轴，测试 MES 川崎接收链路与三维跟随。</summary>
+    public static Task<int> RunKawasakiAsync(
+        string host, int port, TimeSpan duration, Action<string> report, CancellationToken cancellation)
+        => RunCoreAsync(host, port, duration, report, cancellation, DemoProtocol.Kawasaki,
+            protocolLabel: "Kawasaki ASCII", ackLabel: "MES 已确认 川崎", endLabel: "川崎 测试结束", SendKawasakiAsync);
 
     /// <summary>建连后按 100 ms 节拍连续上报，直到走完测试时长；协议差异只由 exchange 决定。</summary>
     private static async Task<int> RunCoreAsync(
         string host, int port, TimeSpan duration, Action<string> report, CancellationToken cancellation,
-        bool isAbb, string protocolLabel, string ackLabel, string endLabel,
+        DemoProtocol protocol, string protocolLabel, string ackLabel, string endLabel,
         Func<NetworkStream, double[], CancellationToken, Task> exchange)
     {
         using var client = new TcpClient { NoDelay = true };
@@ -209,7 +322,7 @@ public static class MesJointSender
         var lastSecond = -1;
         while (watch.Elapsed < duration)
         {
-            var joints = ComputeDemoJoints(watch.Elapsed.TotalSeconds, isAbb);
+            var joints = ComputeDemoJoints(watch.Elapsed.TotalSeconds, protocol);
             await exchange(stream, joints, cancellation);
 
             confirmed++;
@@ -276,5 +389,39 @@ public static class MesJointSender
         await stream.WriteAsync(packet, deadline.Token);
         var (isStatus, _) = await AbbMesFrameCodec.ReadAckAsync(stream, deadline.Token);
         if (!isStatus) throw new IOException("MES 没有确认该 ABB 角度报文。");
+    }
+
+    /// <summary>发送一帧 FANUC ASCII 文本报文，并读取 8 字节回执。</summary>
+    private static async Task SendFanucAsync(NetworkStream stream, double[] joints, CancellationToken cancellation)
+    {
+        byte[] packet = FanucMesFrameCodec.BuildMesInfoFrame(
+            mode: "Unknown",
+            programName: "MAIN",
+            processName: "R_Side_7",
+            weldState: false,
+            joints: joints);
+
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+        deadline.CancelAfter(TimeSpan.FromSeconds(3));
+        await stream.WriteAsync(packet, deadline.Token);
+        var (isStatus, _) = await FanucMesFrameCodec.ReadAckAsync(stream, deadline.Token);
+        if (!isStatus) throw new IOException("MES 没有确认该 FANUC 角度报文。");
+    }
+
+    /// <summary>发送一帧川崎 ASCII 文本报文，并读取 8 字节回执。</summary>
+    private static async Task SendKawasakiAsync(NetworkStream stream, double[] joints, CancellationToken cancellation)
+    {
+        byte[] packet = KawasakiMesFrameCodec.BuildMesInfoFrame(
+            mode: "Unknown",
+            programName: "Main",
+            processName: "Panel_Welding_1",
+            weldState: false,
+            joints: joints);
+
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+        deadline.CancelAfter(TimeSpan.FromSeconds(3));
+        await stream.WriteAsync(packet, deadline.Token);
+        var (isStatus, _) = await KawasakiMesFrameCodec.ReadAckAsync(stream, deadline.Token);
+        if (!isStatus) throw new IOException("MES 没有确认该川崎角度报文。");
     }
 }

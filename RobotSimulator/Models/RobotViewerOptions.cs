@@ -139,6 +139,12 @@ public enum RobotModelKind
 
     [ModelId("IRB2600_20_165")]
     IRB2600_20_165,
+
+    [ModelId("M_20iB_25")]
+    M_20iB_25,
+
+    [ModelId("BA013N_AC01")]
+    BA013N_AC01,
 }
 
 /// <summary>从内嵌配置文件读取机器人品牌及各内置模型（机器人、Tool、工装）的界面显示名称。</summary>

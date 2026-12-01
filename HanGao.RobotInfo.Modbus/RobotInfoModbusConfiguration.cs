@@ -26,7 +26,7 @@ public sealed class RobotInfoModbusConfiguration : INotifyPropertyChanged
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
 
     /// <summary>程序启动后是否自动开启 Modbus TCP 服务端。</summary>
-    public bool Enabled { get; set; } = true;
+    public bool Enabled { get; set; } = false;
 
     /// <summary>Modbus TCP 监听端口，标准端口为 502。</summary>
     public int Port { get; set; } = 502;
