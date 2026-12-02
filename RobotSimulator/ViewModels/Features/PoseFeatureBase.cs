@@ -65,7 +65,7 @@ public abstract class PoseFeatureBase : ObservableObject
 }
 
 /// <summary>Tool 与工装共用的附件切换、重载、保存与状态通知功能基类。</summary>
-public abstract class AttachmentFeatureBase<TModel, TConfig> : PoseFeatureBase
+public abstract partial class AttachmentFeatureBase<TModel, TConfig> : PoseFeatureBase
     where TModel : class
     where TConfig : class
 {
@@ -76,9 +76,7 @@ public abstract class AttachmentFeatureBase<TModel, TConfig> : PoseFeatureBase
     private readonly Action<Exception, string> _reportError;
 
     private TModel? _current;
-    private TModel? _selected;
     private TConfig? _configuration;
-    private string _status;
 
     /// <summary>初始化附件列表、初始选中项和宿主生命周期委托。</summary>
     protected AttachmentFeatureBase(
@@ -96,10 +94,10 @@ public abstract class AttachmentFeatureBase<TModel, TConfig> : PoseFeatureBase
         _createProgress = createProgress;
         _setStatusMessage = setStatusMessage;
         _reportError = reportError;
-        _status = initialStatus;
+        Status = initialStatus;
 
         _current = models.FirstOrDefault();
-        _selected = _current;
+        Selected = _current;
         if (_current is not null)
         {
             LoadConfiguration(GetModelConfiguration(_current));
@@ -114,7 +112,8 @@ public abstract class AttachmentFeatureBase<TModel, TConfig> : PoseFeatureBase
     public IReadOnlyList<TModel> Models { get; }
 
     /// <summary>下拉框选中项；真正加载通过选择命令触发。</summary>
-    public TModel? Selected { get => _selected; set => SetProperty(ref _selected, value); }
+    [ObservableProperty]
+    public partial TModel? Selected { get; set; }
 
     /// <summary>当前已经成功挂接到场景的附件模型，可为空。</summary>
     public TModel? Current => _current;
@@ -126,7 +125,8 @@ public abstract class AttachmentFeatureBase<TModel, TConfig> : PoseFeatureBase
     public string Name => _configuration is null ? UninstalledName : GetConfigurationDisplayName(_configuration);
 
     /// <summary>当前附件安装或异常状态文本。</summary>
-    public string Status { get => _status; protected set => SetProperty(ref _status, value); }
+    [ObservableProperty]
+    public partial string Status { get; protected set; }
 
     /// <summary>宿主允许操作且存在候选附件时允许切换。</summary>
     public bool CanSelect => _canOperate() && Models.Count > 0;

@@ -819,44 +819,51 @@ public partial class RobotViewer : UserControl, IDisposable
     }
 
     /// <summary>三维视口内浮层条绑定的单一状态视图模型，消除控件内部多层局部依赖属性。</summary>
-    private sealed class SimulationOverlayState : ObservableObject
+    private sealed partial class SimulationOverlayState : ObservableObject
     {
-        private string _statusMessage = string.Empty;
-        private string _weldAndOrbitSummary = string.Empty;
-        private string _jointAnglesSummary = string.Empty;
-        private bool _hasStatus;
-        private bool _hasWeldAndOrbit;
-        private bool _hasJointAngles;
-        private bool _isLoaded;
-        private bool _isAdjusting;
-        private bool _isViewportVisible;
+        /// <summary>初始化浮层状态文本为空字符串。</summary>
+        public SimulationOverlayState()
+        {
+            StatusMessage = string.Empty;
+            WeldAndOrbitSummary = string.Empty;
+            JointAnglesSummary = string.Empty;
+        }
 
         /// <summary>浮层左侧加载与提示状态文本。</summary>
-        public string StatusMessage { get => _statusMessage; private set => SetProperty(ref _statusMessage, value); }
+        [ObservableProperty]
+        public partial string StatusMessage { get; private set; }
 
         /// <summary>焊接光与相机自转组合摘要文本。</summary>
-        public string WeldAndOrbitSummary { get => _weldAndOrbitSummary; private set => SetProperty(ref _weldAndOrbitSummary, value); }
+        [ObservableProperty]
+        public partial string WeldAndOrbitSummary { get; private set; }
 
         /// <summary>六轴当前实时角度摘要文本。</summary>
-        public string JointAnglesSummary { get => _jointAnglesSummary; private set => SetProperty(ref _jointAnglesSummary, value); }
+        [ObservableProperty]
+        public partial string JointAnglesSummary { get; private set; }
 
         /// <summary>是否显示加载状态提示条。</summary>
-        public bool HasStatus { get => _hasStatus; private set => SetProperty(ref _hasStatus, value); }
+        [ObservableProperty]
+        public partial bool HasStatus { get; private set; }
 
         /// <summary>是否显示焊接光与自转状态摘要。</summary>
-        public bool HasWeldAndOrbit { get => _hasWeldAndOrbit; private set => SetProperty(ref _hasWeldAndOrbit, value); }
+        [ObservableProperty]
+        public partial bool HasWeldAndOrbit { get; private set; }
 
         /// <summary>是否显示六轴角度实时读数条。</summary>
-        public bool HasJointAngles { get => _hasJointAngles; private set => SetProperty(ref _hasJointAngles, value); }
+        [ObservableProperty]
+        public partial bool HasJointAngles { get; private set; }
 
         /// <summary>当前模型是否已完成加载。</summary>
-        public bool IsLoaded { get => _isLoaded; private set => SetProperty(ref _isLoaded, value); }
+        [ObservableProperty]
+        public partial bool IsLoaded { get; private set; }
 
         /// <summary>相机是否处于交互调整中，用于显示提示角标。</summary>
-        public bool IsAdjusting { get => _isAdjusting; private set => SetProperty(ref _isAdjusting, value); }
+        [ObservableProperty]
+        public partial bool IsAdjusting { get; private set; }
 
         /// <summary>视口宿主控件当前是否处于可见区域内。</summary>
-        public bool IsViewportVisible { get => _isViewportVisible; private set => SetProperty(ref _isViewportVisible, value); }
+        [ObservableProperty]
+        public partial bool IsViewportVisible { get; private set; }
 
         /// <summary>一次性更新浮层展示的全部状态字段与可见性。</summary>
         public void Update(

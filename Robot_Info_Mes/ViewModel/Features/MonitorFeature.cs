@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Windows.Input;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
+using PropertyChanged;
 using Robot_Info_Mes.Model;
 using Roboto_Socket_Library;
 using Roboto_Socket_Library.Model;
@@ -10,12 +11,12 @@ using static Roboto_Socket_Library.Model.Roboto_Socket_Model;
 namespace Robot_Info_Mes.ViewModel
 {
     /// <summary>通用只读文本监视弹层面板的视图模型，供通信接收、发送与运行日志共用。</summary>
-    public sealed class TextMonitorPanel : ObservableObject
+    [DoNotNotify]
+    public sealed partial class TextMonitorPanel : ObservableObject
     {
         private readonly Func<string> _getText;
         private INotifyPropertyChanged? _source;
         private string? _sourcePropertyName;
-        private string _contentText = string.Empty;
 
         /// <summary>创建文本监视面板视图模型并连接可选的属性变更监听源。</summary>
         public TextMonitorPanel(
@@ -28,6 +29,7 @@ namespace Robot_Info_Mes.ViewModel
             StatusText = statusText;
             _getText = getText;
             AutoScrollCommand = autoScrollCommand;
+            ContentText = string.Empty;
 
             _source = source as INotifyPropertyChanged;
             _sourcePropertyName = sourcePropertyName;
@@ -43,11 +45,8 @@ namespace Robot_Info_Mes.ViewModel
         public string StatusText { get; }
 
         /// <summary>只读文本框绑定显示的正文内容。</summary>
-        public string ContentText
-        {
-            get => _contentText;
-            private set => SetProperty(ref _contentText, value);
-        }
+        [ObservableProperty]
+        public partial string ContentText { get; private set; }
 
         /// <summary>文本追加后驱动内部 ScrollViewer 自动跟随到底部的可选命令。</summary>
         public ICommand? AutoScrollCommand { get; }
@@ -68,6 +67,7 @@ namespace Robot_Info_Mes.ViewModel
     }
 
     /// <summary>通信报文监视、Xml 恢复记录与全局运行日志聚合功能对象。</summary>
+    [DoNotNotify]
     public sealed class MonitorFeature : ObservableObject
     {
         private readonly object _userLogLock = new();

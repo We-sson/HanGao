@@ -7,19 +7,12 @@ using RobotSimulator.Services;
 namespace RobotSimulator.ViewModels;
 
 /// <summary>主窗口机器人加载与场景生命周期协调器；视口、Tool、工装和示例动作各归属独立功能属性。</summary>
-public sealed class MainViewModel : ObservableObject
+public sealed partial class MainViewModel : ObservableObject
 {
     /// <summary>三维操作接口，保持 ViewModel 与控件分离。</summary>
     private readonly IRobotSceneService _sceneService;
 
     private RobotModelDefinition _currentRobot;
-    private RobotModelDefinition? _selectedRobot;
-    private IReadOnlyList<JointViewModel> _joints = [];
-    private string _statusMessage = "正在初始化三维视图…";
-    private string _loadingMessage = "正在准备机器人模型…";
-    private double _loadProgress;
-    private bool _isBusy;
-    private bool _isLoaded;
     private bool _suppressJointUpdates;
     private bool _viewerReady;
     private bool _isClosing;
@@ -40,7 +33,10 @@ public sealed class MainViewModel : ObservableObject
         RobotModels = robotModels;
         _sceneService = sceneService;
         _currentRobot = robotModels[0];
-        _selectedRobot = _currentRobot;
+        SelectedRobot = _currentRobot;
+        Joints = [];
+        StatusMessage = "正在初始化三维视图…";
+        LoadingMessage = "正在准备机器人模型…";
 
         Viewport = new ViewportControlFeature(
             _sceneService,
@@ -105,7 +101,8 @@ public sealed class MainViewModel : ObservableObject
     public IReadOnlyList<RobotModelDefinition> RobotModels { get; }
 
     /// <summary>机器人下拉框选中项，实际加载通过选择命令触发。</summary>
-    public RobotModelDefinition? SelectedRobot { get => _selectedRobot; set => SetProperty(ref _selectedRobot, value); }
+    [ObservableProperty]
+    public partial RobotModelDefinition? SelectedRobot { get; set; }
 
     /// <summary>内置机器人名称。</summary>
     public string ModelName => _currentRobot.Configuration.ModelName;
@@ -114,42 +111,32 @@ public sealed class MainViewModel : ObservableObject
     public string WindowTitle => $"{ModelName} · 机器人运动仿真";
 
     /// <summary>六轴运行状态集合，外部只能读取集合。</summary>
-    public IReadOnlyList<JointViewModel> Joints { get => _joints; private set => SetProperty(ref _joints, value); }
+    [ObservableProperty]
+    public partial IReadOnlyList<JointViewModel> Joints { get; private set; }
 
     /// <summary>底部操作状态文字。</summary>
-    public string StatusMessage { get => _statusMessage; set => SetProperty(ref _statusMessage, value); }
+    [ObservableProperty]
+    public partial string StatusMessage { get; set; }
 
     /// <summary>当前后台读取步骤。</summary>
-    public string LoadingMessage { get => _loadingMessage; set => SetProperty(ref _loadingMessage, value); }
+    [ObservableProperty]
+    public partial string LoadingMessage { get; set; }
 
     /// <summary>当前读取阶段的进度，取值 0～100。</summary>
-    public double LoadProgress { get => _loadProgress; set => SetProperty(ref _loadProgress, value); }
+    [ObservableProperty]
+    public partial double LoadProgress { get; set; }
 
     /// <summary>加载机器人、Tool 或工装时为 true，统一禁止重复操作。</summary>
-    public bool IsBusy
-    {
-        get => _isBusy;
-        private set
-        {
-            if (SetProperty(ref _isBusy, value))
-            {
-                NotifyAvailability();
-            }
-        }
-    }
+    [ObservableProperty]
+    public partial bool IsBusy { get; private set; }
 
     /// <summary>机器人已加载；附件加载失败时仍可操作机器人或重新选择附件。</summary>
-    public bool IsLoaded
-    {
-        get => _isLoaded;
-        private set
-        {
-            if (SetProperty(ref _isLoaded, value))
-            {
-                NotifyAvailability();
-            }
-        }
-    }
+    [ObservableProperty]
+    public partial bool IsLoaded { get; private set; }
+
+    partial void OnIsBusyChanged(bool value) => NotifyAvailability();
+
+    partial void OnIsLoadedChanged(bool value) => NotifyAvailability();
 
     /// <summary>加载期间显示浮层和进度，重新载入附件时也有反馈。</summary>
     public bool ShowLoadingOverlay => IsBusy;

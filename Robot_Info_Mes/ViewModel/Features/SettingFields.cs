@@ -2,10 +2,12 @@ using System.ComponentModel;
 using System.Globalization;
 using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
+using PropertyChanged;
 
 namespace Robot_Info_Mes.ViewModel
 {
     /// <summary>表示“标签 + 滑块 + 文本数值 + 单位”的单行配置项视图模型，消除 UserControl 依赖属性。</summary>
+    [DoNotNotify]
     public sealed class SliderSettingField : ObservableObject
     {
         private readonly Func<double> _getter;
@@ -167,6 +169,7 @@ namespace Robot_Info_Mes.ViewModel
     }
 
     /// <summary>表示“标签 + 开关状态”的单行配置或只读指示视图模型，消除 UserControl 依赖属性。</summary>
+    [DoNotNotify]
     public sealed class ToggleSettingField : ObservableObject
     {
         private readonly Func<bool> _getter;

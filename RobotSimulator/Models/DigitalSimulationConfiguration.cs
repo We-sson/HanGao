@@ -7,72 +7,89 @@ namespace RobotSimulator.Models
     /// 数字仿真模型的固定搭配；随宿主配置保存，软件启动时据此初始化三维控件。
     /// </summary>
     [Serializable]
-    public class DigitalSimulationConfiguration : ObservableObject
+    public partial class DigitalSimulationConfiguration : ObservableObject
     {
-        private RobotModelKind _robotModel = SimulationDefaults.Robot;
-        private ToolKind _toolModel = SimulationDefaults.Tool;
-        private WorkKind _workModel = SimulationDefaults.Work;
-        private RenderQuality _renderQuality = SimulationDefaults.RenderQuality;
-        private bool _showBaseAxes = SimulationDefaults.ShowBaseCoordinates;
-        private bool _showFlangeAxes = SimulationDefaults.ShowFlangeCoordinates;
-        private bool _showTcpAxes = SimulationDefaults.ShowTcpCoordinates;
-        private bool _showWeldBeam = true;
-        private double _orbitSpeed = SimulationDefaults.OrbitSpeedDegreesPerSecond;
-        private double _orbitAngle = SimulationDefaults.OrbitStartAngleDegrees;
-        private double _orbitElevation = SimulationDefaults.OrbitElevationDegrees;
-        private double _jointResponseFrequency = JointMotion.DefaultResponseFrequencyHz;
-        private double _jointMaxSpeed = JointMotion.DefaultMaxSpeedDegreesPerSecond;
-        private double _jointMaxAcceleration = JointMotion.DefaultMaxAccelerationDegreesPerSecondSquared;
-        private double _jointApplyRate = JointMotion.DefaultApplyRateHz;
+        /// <summary>初始化具有默认装配与视口参数的配置实例。</summary>
+        public DigitalSimulationConfiguration()
+        {
+            Robot_Model = SimulationDefaults.Robot;
+            Tool_Model = SimulationDefaults.Tool;
+            Work_Model = SimulationDefaults.Work;
+            Show_Base_Axes = SimulationDefaults.ShowBaseCoordinates;
+            Show_Flange_Axes = SimulationDefaults.ShowFlangeCoordinates;
+            Show_Tcp_Axes = SimulationDefaults.ShowTcpCoordinates;
+            Show_Weld_Beam = true;
+            Orbit_Speed = SimulationDefaults.OrbitSpeedDegreesPerSecond;
+            Orbit_Angle = SimulationDefaults.OrbitStartAngleDegrees;
+            Orbit_Elevation = SimulationDefaults.OrbitElevationDegrees;
+            Joint_Response_Frequency = JointMotion.DefaultResponseFrequencyHz;
+            Joint_Max_Speed = JointMotion.DefaultMaxSpeedDegreesPerSecond;
+            Joint_Max_Acceleration = JointMotion.DefaultMaxAccelerationDegreesPerSecondSquared;
+            Joint_Apply_Rate = JointMotion.DefaultApplyRateHz;
+        }
 
         /// <summary>机器人型号，对应控件内的枚举。</summary>
-        public RobotModelKind Robot_Model { get => _robotModel; set => SetProperty(ref _robotModel, value); }
+        [ObservableProperty]
+        public partial RobotModelKind Robot_Model { get; set; }
 
         /// <summary>Tool 型号；未配置时使用第一个。</summary>
-        public ToolKind Tool_Model { get => _toolModel; set => SetProperty(ref _toolModel, value); }
+        [ObservableProperty]
+        public partial ToolKind Tool_Model { get; set; }
 
         /// <summary>工装型号；未配置时使用第一个。</summary>
-        public WorkKind Work_Model { get => _workModel; set => SetProperty(ref _workModel, value); }
+        [ObservableProperty]
+        public partial WorkKind Work_Model { get; set; }
 
         /// <summary>MES 画质默认为高清档；极致档只在独立窗口使用，这里统一落到高清档。</summary>
         public RenderQuality Render_Quality
         {
-            get => _renderQuality;
-            set => SetProperty(ref _renderQuality, value == RenderQuality.Ultra ? RenderQuality.High : value);
-        }
+            get => field;
+            set => SetProperty(ref field, value == RenderQuality.Ultra ? RenderQuality.Performance : value);
+        } = SimulationDefaults.RenderQuality;
 
         /// <summary>是否显示机器人基坐标箭头。</summary>
-        public bool Show_Base_Axes { get => _showBaseAxes; set => SetProperty(ref _showBaseAxes, value); }
+        [ObservableProperty]
+        public partial bool Show_Base_Axes { get; set; }
 
         /// <summary>是否显示法兰坐标箭头。</summary>
-        public bool Show_Flange_Axes { get => _showFlangeAxes; set => SetProperty(ref _showFlangeAxes, value); }
+        [ObservableProperty]
+        public partial bool Show_Flange_Axes { get; set; }
 
         /// <summary>是否显示 TCP 坐标箭头。</summary>
-        public bool Show_Tcp_Axes { get => _showTcpAxes; set => SetProperty(ref _showTcpAxes, value); }
+        [ObservableProperty]
+        public partial bool Show_Tcp_Axes { get; set; }
 
         /// <summary>焊接光显示总开关；开启后跟随机器人 $OUT[1] 状态，关闭时始终不显示。</summary>
-        public bool Show_Weld_Beam { get => _showWeldBeam; set => SetProperty(ref _showWeldBeam, value); }
+        [ObservableProperty]
+        public partial bool Show_Weld_Beam { get; set; }
 
         /// <summary>相机环绕速度，度/秒；0 表示不旋转，默认加载完成后缓慢旋转。</summary>
-        public double Orbit_Speed { get => _orbitSpeed; set => SetProperty(ref _orbitSpeed, value); }
+        [ObservableProperty]
+        public partial double Orbit_Speed { get; set; }
 
         /// <summary>相机环绕起始方位角，单位度；-45 对应标准等轴测方向。</summary>
-        public double Orbit_Angle { get => _orbitAngle; set => SetProperty(ref _orbitAngle, value); }
+        [ObservableProperty]
+        public partial double Orbit_Angle { get; set; }
 
         /// <summary>相机环绕仰角，单位度；默认值对应标准等轴测方向。</summary>
-        public double Orbit_Elevation { get => _orbitElevation; set => SetProperty(ref _orbitElevation, value); }
+        [ObservableProperty]
+        public partial double Orbit_Elevation { get; set; }
 
         /// <summary>关节跟随响应频率，单位 Hz；通过 RobotViewerOptions 传给控件。</summary>
-        public double Joint_Response_Frequency { get => _jointResponseFrequency; set => SetProperty(ref _jointResponseFrequency, value); }
+        [ObservableProperty]
+        public partial double Joint_Response_Frequency { get; set; }
 
         /// <summary>关节跟随最大显示速度，单位度/秒；通过 RobotViewerOptions 传给控件。</summary>
-        public double Joint_Max_Speed { get => _jointMaxSpeed; set => SetProperty(ref _jointMaxSpeed, value); }
+        [ObservableProperty]
+        public partial double Joint_Max_Speed { get; set; }
 
         /// <summary>关节跟随最大显示加速度，单位度/秒²；通过 RobotViewerOptions 传给控件。</summary>
-        public double Joint_Max_Acceleration { get => _jointMaxAcceleration; set => SetProperty(ref _jointMaxAcceleration, value); }
+        [ObservableProperty]
+        public partial double Joint_Max_Acceleration { get; set; }
 
         /// <summary>三维关节位置刷新频率，单位 Hz；降低可减轻现场低配电脑的 UI 压力。</summary>
-        public double Joint_Apply_Rate { get => _jointApplyRate; set => SetProperty(ref _jointApplyRate, value); }
+        [ObservableProperty]
+        public partial double Joint_Apply_Rate { get; set; }
 
         /// <summary>映射为三维视口消费的不可变参数快照。</summary>
         public RobotViewerOptions ToViewerOptions(bool weldActive = true) => new()

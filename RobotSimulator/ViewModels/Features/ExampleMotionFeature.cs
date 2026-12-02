@@ -8,7 +8,7 @@ using RobotSimulator.Services;
 namespace RobotSimulator.ViewModels;
 
 /// <summary>多点示例运动播放、平滑控制参数与 WPF 渲染帧驱动功能对象。</summary>
-public sealed class ExampleMotionFeature : ObservableObject
+public sealed partial class ExampleMotionFeature : ObservableObject
 {
     /// <summary>示例动作默认的模拟通信帧间隔，单位毫秒。</summary>
     private const double DefaultExampleFrameIntervalMilliseconds = 200;
@@ -26,12 +26,6 @@ public sealed class ExampleMotionFeature : ObservableObject
     private int _examplePointIndex;
     private double _nextExampleFrameSeconds;
     private TimeSpan? _lastAnimationRenderTime;
-    private bool _isPlaying;
-
-    private double _responseFrequencyHz = JointMotion.DefaultResponseFrequencyHz;
-    private double _maxSpeedDegreesPerSecond = JointMotion.DefaultMaxSpeedDegreesPerSecond;
-    private double _maxAccelerationDegreesPerSecondSquared = JointMotion.DefaultMaxAccelerationDegreesPerSecondSquared;
-    private double _frameIntervalMilliseconds = DefaultExampleFrameIntervalMilliseconds;
 
     /// <summary>初始化示例动作功能对象及播放/参数重置命令。</summary>
     public ExampleMotionFeature(
@@ -52,17 +46,9 @@ public sealed class ExampleMotionFeature : ObservableObject
     }
 
     /// <summary>示例动作是否播放中；变化时同步更新按钮文本。</summary>
-    public bool IsPlaying
-    {
-        get => _isPlaying;
-        private set
-        {
-            if (SetProperty(ref _isPlaying, value))
-            {
-                OnPropertyChanged(nameof(PlayButtonText));
-            }
-        }
-    }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PlayButtonText))]
+    public partial bool IsPlaying { get; private set; }
 
     /// <summary>根据播放状态显示动作按钮文案。</summary>
     public string PlayButtonText => IsPlaying ? "停止动作" : "示例动作";
@@ -70,30 +56,30 @@ public sealed class ExampleMotionFeature : ObservableObject
     /// <summary>示例动作响应频率，单位 Hz；越低越柔和。</summary>
     public double ResponseFrequencyHz
     {
-        get => _responseFrequencyHz;
-        set => SetProperty(ref _responseFrequencyHz, Math.Clamp(value, 0.5, 5.0));
-    }
+        get => field;
+        set => SetProperty(ref field, Math.Clamp(value, 0.5, 5.0));
+    } = JointMotion.DefaultResponseFrequencyHz;
 
     /// <summary>示例动作最大显示速度，单位度/秒。</summary>
     public double MaxSpeedDegreesPerSecond
     {
-        get => _maxSpeedDegreesPerSecond;
-        set => SetProperty(ref _maxSpeedDegreesPerSecond, Math.Clamp(value, 30, 720));
-    }
+        get => field;
+        set => SetProperty(ref field, Math.Clamp(value, 30, 720));
+    } = JointMotion.DefaultMaxSpeedDegreesPerSecond;
 
     /// <summary>示例动作最大显示加速度，单位度/秒²。</summary>
     public double MaxAccelerationDegreesPerSecondSquared
     {
-        get => _maxAccelerationDegreesPerSecondSquared;
-        set => SetProperty(ref _maxAccelerationDegreesPerSecondSquared, Math.Clamp(value, 100, 5000));
-    }
+        get => field;
+        set => SetProperty(ref field, Math.Clamp(value, 100, 5000));
+    } = JointMotion.DefaultMaxAccelerationDegreesPerSecondSquared;
 
     /// <summary>示例动作模拟的通信帧间隔，单位毫秒。</summary>
     public double FrameIntervalMilliseconds
     {
-        get => _frameIntervalMilliseconds;
-        set => SetProperty(ref _frameIntervalMilliseconds, Math.Clamp(value, 50, 500));
-    }
+        get => field;
+        set => SetProperty(ref field, Math.Clamp(value, 50, 500));
+    } = DefaultExampleFrameIntervalMilliseconds;
 
     /// <summary>开始或暂停多点示例动作。</summary>
     public IRelayCommand PlayCommand { get; }

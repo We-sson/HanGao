@@ -5,6 +5,7 @@ using System.Windows.Input;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using PropertyChanged;
 using Robot_Info_Mes.Model;
 using Roboto_Socket_Library.Model;
 using static Roboto_Socket_Library.Model.Roboto_Socket_Model;
@@ -14,7 +15,8 @@ using ListBox = System.Windows.Controls.ListBox;
 namespace Robot_Info_Mes.ViewModel
 {
     /// <summary>Server 看板汇总端监听、多设备快照合并、在线排前排序、离线判定与整页轮播功能对象。</summary>
-    public sealed class ServerKanbanFeature : ObservableObject
+    [DoNotNotify]
+    public sealed partial class ServerKanbanFeature : ObservableObject
     {
         private readonly File_Int_Model _configuration;
         private readonly Socket_Robot_Info_Parameters_Model _socketParameters;
@@ -30,10 +32,6 @@ namespace Robot_Info_Mes.ViewModel
         private DispatcherTimer? _scrollTimer;
         private ICommand? _autoScrollCommand;
 
-        private Mes_Server_Info_Data _boardData = new();
-        private Mes_Server_Info_List_Model _selectedBoard = new();
-        private int _currentScrollIndex;
-
         /// <summary>初始化看板功能对象及其列表自动滚动命令。</summary>
         public ServerKanbanFeature(
             File_Int_Model configuration,
@@ -45,28 +43,22 @@ namespace Robot_Info_Mes.ViewModel
             _socketParameters = socketParameters;
             _monitor = monitor;
             _connectLogHandler = connectLogHandler;
+
+            BoardData = new();
+            SelectedBoard = new();
         }
 
         /// <summary>Server 端所有设备的月度汇总快照。</summary>
-        public Mes_Server_Info_Data BoardData
-        {
-            get => _boardData;
-            private set => SetProperty(ref _boardData, value);
-        }
+        [ObservableProperty]
+        public partial Mes_Server_Info_Data BoardData { get; private set; }
 
         /// <summary>Server 列表当前选中的设备项，供界面查看或扩展详情。</summary>
-        public Mes_Server_Info_List_Model SelectedBoard
-        {
-            get => _selectedBoard;
-            set => SetProperty(ref _selectedBoard, value);
-        }
+        [ObservableProperty]
+        public partial Mes_Server_Info_List_Model SelectedBoard { get; set; }
 
         /// <summary>Server 总设备列表自动滚动时的当前零基索引。</summary>
-        public int CurrentScrollIndex
-        {
-            get => _currentScrollIndex;
-            set => SetProperty(ref _currentScrollIndex, value);
-        }
+        [ObservableProperty]
+        public partial int CurrentScrollIndex { get; set; }
 
         /// <summary>在 Server 设备列表加载后启动整页自动滚动的命令。</summary>
         public ICommand StartAutoScrollCommand =>

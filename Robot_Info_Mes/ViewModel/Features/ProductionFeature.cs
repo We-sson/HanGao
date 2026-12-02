@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Generic_Extension;
 using HanGao.RobotInfo.Modbus;
+using PropertyChanged;
 using Robot_Info_Mes.Model;
 using RobotSimulator.Models;
 using Roboto_Socket_Library.Model;
@@ -15,7 +16,8 @@ using Application = System.Windows.Application;
 namespace Robot_Info_Mes.ViewModel
 {
     /// <summary>客户端采集状态、生产节拍与 OEE 计算、周期存盘、看板快照构建与现场栈板清零功能对象。</summary>
-    public sealed class ProductionFeature : ObservableObject
+    [DoNotNotify]
+    public sealed partial class ProductionFeature : ObservableObject
     {
         private readonly File_Int_Model _configuration;
         private readonly SimulationFeature _simulation;
@@ -33,9 +35,6 @@ namespace Robot_Info_Mes.ViewModel
         private DateTime? _clientStatisticsDate;
         private bool _invalidAxesReported;
 
-        private Mes_Robot_Info_Model _mesRobotInfoModelData = new();
-        private Work_Factor_Seried_Model _workFactorSeried = new();
-
         /// <summary>创建生产与 OEE 状态管理功能对象。</summary>
         public ProductionFeature(
             File_Int_Model configuration,
@@ -45,6 +44,8 @@ namespace Robot_Info_Mes.ViewModel
             _configuration = configuration;
             _simulation = simulation;
             _monitor = monitor;
+            Mes_Robot_Info_Model_Data = new();
+            Work_Factor_Seried = new();
             ClearPalletsCommand = new RelayCommand(ClearPallets);
         }
 
@@ -55,18 +56,12 @@ namespace Robot_Info_Mes.ViewModel
         public event Action? SeriesModelChanged;
 
         /// <summary>本机机器人实时状态、节拍、产量和各类累计时长。</summary>
-        public Mes_Robot_Info_Model Mes_Robot_Info_Model_Data
-        {
-            get => _mesRobotInfoModelData;
-            private set => SetProperty(ref _mesRobotInfoModelData, value);
-        }
+        [ObservableProperty]
+        public partial Mes_Robot_Info_Model Mes_Robot_Info_Model_Data { get; private set; }
 
         /// <summary>当前设备的 OEE 数值、月度趋势及图表轮播状态。</summary>
-        public Work_Factor_Seried_Model Work_Factor_Seried
-        {
-            get => _workFactorSeried;
-            private set => SetProperty(ref _workFactorSeried, value);
-        }
+        [ObservableProperty]
+        public partial Work_Factor_Seried_Model Work_Factor_Seried { get; private set; }
 
         /// <summary>仅清空 Client 当前栈板计数；不修改当日产量及历史趋势。</summary>
         public ICommand ClearPalletsCommand { get; }

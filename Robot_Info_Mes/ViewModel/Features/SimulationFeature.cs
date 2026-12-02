@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using PropertyChanged;
 using Robot_Info_Mes.Model;
 using RobotSimulator.Models;
 using RobotSimulator.ViewModels;
@@ -10,13 +11,12 @@ using Roboto_Socket_Library.Model;
 namespace Robot_Info_Mes.ViewModel
 {
     /// <summary>客户端三维数字仿真模型、协议一致性检测、坐标/平滑参数设置及保存功能对象。</summary>
-    public sealed class SimulationFeature : ObservableObject
+    [DoNotNotify]
+    public sealed partial class SimulationFeature : ObservableObject
     {
         private readonly File_Int_Model _configuration;
         private readonly MonitorFeature _monitor;
         private readonly Action _onRobotModelCommitted;
-        private Digital_Simulation? _model;
-        private string _protocolMismatchWarning = string.Empty;
 
         /// <summary>初始化仿真参数配置项集合、品牌匹配校验及保存命令。</summary>
         public SimulationFeature(
@@ -27,6 +27,7 @@ namespace Robot_Info_Mes.ViewModel
             _configuration = configuration;
             _monitor = monitor;
             _onRobotModelCommitted = onRobotModelCommitted;
+            ProtocolMismatchWarning = string.Empty;
 
             Toggles =
             [
@@ -63,18 +64,12 @@ namespace Robot_Info_Mes.ViewModel
         public DigitalSimulationConfiguration Config => _configuration.Mes_Digital_Simulation;
 
         /// <summary>底部三维视口控件绑定的仿真模型实例；仅采集端创建。</summary>
-        public Digital_Simulation? Model
-        {
-            get => _model;
-            private set => SetProperty(ref _model, value);
-        }
+        [ObservableProperty]
+        public partial Digital_Simulation? Model { get; private set; }
 
         /// <summary>当三维仿真模型品牌与通讯协议不一致时的提醒文本；一致或通用协议时为空。</summary>
-        public string ProtocolMismatchWarning
-        {
-            get => _protocolMismatchWarning;
-            private set => SetProperty(ref _protocolMismatchWarning, value);
-        }
+        [ObservableProperty]
+        public partial string ProtocolMismatchWarning { get; private set; }
 
         /// <summary>仿真开关设置行（基坐标、法兰、TCP、焊接光）。</summary>
         public IReadOnlyList<ToggleSettingField> Toggles { get; }

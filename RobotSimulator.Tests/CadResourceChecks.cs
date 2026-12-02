@@ -176,11 +176,11 @@ internal static class CadResourceChecks
         var homeX = new Vec(1, 0, 0).Transformed(ba013HomeFlange);
         var homeY = new Vec(0, 1, 0).Transformed(ba013HomeFlange);
         var homeZ = new Vec(0, 0, 1).Transformed(ba013HomeFlange);
-        Check(Near(homeOrigin.X, 0) && Near(homeOrigin.Y, 1035) && Near(homeOrigin.Z, 1240),
-            $"BA013N_AC01 默认 L 型姿态法兰位置应为 (0, 1035, 1240)，实际为 ({homeOrigin.X:F3}, {homeOrigin.Y:F3}, {homeOrigin.Z:F3})。");
+        Check(Near(homeOrigin.X, 1035) && Near(homeOrigin.Y, 0) && Near(homeOrigin.Z, 1240),
+            $"BA013N_AC01 默认 L 型姿态法兰位置应为 (1035, 0, 1240)，实际为 ({homeOrigin.X:F3}, {homeOrigin.Y:F3}, {homeOrigin.Z:F3})。");
         Check(Near(homeX.X, 0) && Near(homeX.Y, 0) && Near(homeX.Z, -1)
-            && Near(homeY.X, -1) && Near(homeY.Y, 0) && Near(homeY.Z, 0)
-            && Near(homeZ.X, 0) && Near(homeZ.Y, 1) && Near(homeZ.Z, 0),
+            && Near(homeY.X, 0) && Near(homeY.Y, 1) && Near(homeY.Z, 0)
+            && Near(homeZ.X, 1) && Near(homeZ.Y, 0) && Near(homeZ.Z, 0),
             $"BA013N_AC01 默认 L 型姿态法兰方向错误：X=({homeX.X:F3},{homeX.Y:F3},{homeX.Z:F3}), Y=({homeY.X:F3},{homeY.Y:F3},{homeY.Z:F3}), Z=({homeZ.X:F3},{homeZ.Y:F3},{homeZ.Z:F3})。");
 
         var ba013HoistJ2 = new JointViewModel(1, ba013Config.Joints[1]) { Angle = -95.0 };
@@ -189,12 +189,31 @@ internal static class CadResourceChecks
         var hoistedAfterJ3 = RobotSceneContent.JointTransform(ba013HoistJ2)
             .Multiplied(RobotSceneContent.JointTransform(ba013HoistJ3));
         var hoistedArmDir = new Vec(0, 0, 1).Transformed(hoistedAfterJ3);
-        Check(Near(hoistedArmDir.X, 0) && Near(hoistedArmDir.Y, 1) && Near(hoistedArmDir.Z, 0),
-            $"BA013N_AC01 官方吊装姿态下小臂应水平向前 (0, 1, 0)，实际为 ({hoistedArmDir.X:F4}, {hoistedArmDir.Y:F4}, {hoistedArmDir.Z:F4})。");
+        Check(Near(hoistedArmDir.X, 1) && Near(hoistedArmDir.Y, 0) && Near(hoistedArmDir.Z, 0),
+            $"BA013N_AC01 官方吊装姿态下小臂应水平向前 (1, 0, 0)，实际为 ({hoistedArmDir.X:F4}, {hoistedArmDir.Y:F4}, {hoistedArmDir.Z:F4})。");
         var hoistedAfterJ5 = hoistedAfterJ3.Multiplied(RobotSceneContent.JointTransform(ba013HoistJ5));
         var hoistedFlangeDir = new Vec(0, 0, 1).Transformed(hoistedAfterJ5);
         Check(Near(hoistedFlangeDir.X, 0) && Near(hoistedFlangeDir.Y, 0) && Near(hoistedFlangeDir.Z, -1),
             $"BA013N_AC01 官方吊装姿态下法兰法向应垂直向下 (0, 0, -1)，实际为 ({hoistedFlangeDir.X:F4}, {hoistedFlangeDir.Y:F4}, {hoistedFlangeDir.Z:F4})。");
+
+        using (var baseStream = ModelResources.OpenRobot("BA013N_AC01", "Base.STEP"))
+        {
+            var basePart = CadModelPart.Load("BA013N_AC01/Base.STEP", baseStream);
+            var baseMin = basePart.Bounds.CornerMin();
+            var baseMax = basePart.Bounds.CornerMax();
+            Check(baseMin.X < -350 && Math.Abs(baseMin.Y + baseMax.Y) < 1.0,
+                $"BA013N_AC01 Base.cad 应沿 +X 向前（尾部接线盒在 -X 侧），实际包围盒 X[{baseMin.X:F1},{baseMax.X:F1}] Y[{baseMin.Y:F1},{baseMax.Y:F1}]。");
+        }
+        using (var j6Stream = ModelResources.OpenRobot("BA013N_AC01", "J6.STEP"))
+        {
+            var j6Part = CadModelPart.Load("BA013N_AC01/J6.STEP", j6Stream);
+            var j6Min = j6Part.Bounds.CornerMin();
+            var j6Max = j6Part.Bounds.CornerMax();
+            var j6CenterX = (j6Min.X + j6Max.X) * 0.5;
+            var j6CenterY = (j6Min.Y + j6Max.Y) * 0.5;
+            Check(Math.Abs(j6CenterX - (-50.0)) < 1.0 && Math.Abs(j6CenterY) < 1.0,
+                $"BA013N_AC01 J6.cad 法兰中心应位于 (-50, 0, *)，实际中心 ({j6CenterX:F2}, {j6CenterY:F2})。");
+        }
     }
 
     static void CheckIdentity(Trsf transform, string message)

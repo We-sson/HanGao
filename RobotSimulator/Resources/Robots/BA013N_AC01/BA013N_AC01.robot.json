@@ -3,8 +3,8 @@
   "brand": "Kawasaki",
   "baseFile": "Base.STEP",
   "j23CouplingFactor": 0,
-  "flangeOrigin": { "x": 0, "y": -50, "z": 1825 },
-  "flangeOrientation": { "a": 90, "b": 0, "c": 0 },
+  "flangeOrigin": { "x": -50, "y": 0, "z": 1825 },
+  "flangeOrientation": { "a": 0, "b": 0, "c": 0 },
   "joints": [
     {
       "name": "J1", "modelFile": "J1.STEP",
@@ -17,35 +17,35 @@
       "name": "J2", "modelFile": "J2.STEP",
       "minimum": -95, "maximum": 150,
       "homeAngle": 0, "modelReferenceAngle": 0,
-      "axisOrigin": { "x": 0, "y": 200, "z": 460 },
-      "axisDirection": { "x": -1, "y": 0, "z": 0 }
+      "axisOrigin": { "x": 200, "y": 0, "z": 460 },
+      "axisDirection": { "x": 0, "y": 1, "z": 0 }
     },
     {
       "name": "J3", "modelFile": "J3.STEP",
       "minimum": -185, "maximum": 90,
       "homeAngle": -90, "modelReferenceAngle": 0,
-      "axisOrigin": { "x": 0, "y": 200, "z": 990 },
-      "axisDirection": { "x": 1, "y": 0, "z": 0 }
+      "axisOrigin": { "x": 200, "y": 0, "z": 990 },
+      "axisDirection": { "x": 0, "y": -1, "z": 0 }
     },
     {
       "name": "J4", "modelFile": "J4.STEP",
       "minimum": -200, "maximum": 200,
       "homeAngle": 0, "modelReferenceAngle": 0,
-      "axisOrigin": { "x": 0, "y": -50, "z": 990 },
+      "axisOrigin": { "x": -50, "y": 0, "z": 990 },
       "axisDirection": { "x": 0, "y": 0, "z": 1 }
     },
     {
       "name": "J5", "modelFile": "J5.STEP",
       "minimum": -135, "maximum": 135,
       "homeAngle": 0, "modelReferenceAngle": 0,
-      "axisOrigin": { "x": 0, "y": -50, "z": 1710 },
-      "axisDirection": { "x": 1, "y": 0, "z": 0 }
+      "axisOrigin": { "x": -50, "y": 0, "z": 1710 },
+      "axisDirection": { "x": 0, "y": -1, "z": 0 }
     },
     {
       "name": "J6", "modelFile": "J6.STEP",
       "minimum": -360, "maximum": 360,
       "homeAngle": 0, "modelReferenceAngle": 0,
-      "axisOrigin": { "x": 0, "y": -50, "z": 1825 },
+      "axisOrigin": { "x": -50, "y": 0, "z": 1825 },
       "axisDirection": { "x": 0, "y": 0, "z": 1 }
     }
   ]

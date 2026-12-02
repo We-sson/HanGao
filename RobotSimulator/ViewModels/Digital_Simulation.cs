@@ -6,15 +6,14 @@ using RobotSimulator.Models;
 namespace RobotSimulator.ViewModels
 {
     /// <summary>三维模型控件的全部状态；宿主主 VM 只暴露这一个属性。</summary>
-    public sealed class Digital_Simulation : ObservableObject, IRobotViewerModel
+    public sealed partial class Digital_Simulation : ObservableObject, IRobotViewerModel
     {
         private readonly DigitalSimulationConfiguration _simulation;
         private RobotViewerOptions _loadOptions;
         private double[] _joints = [];
         private double[] _homeJoints;
-        private string _statusMessage = "正在加载三维模型…";
-        private RobotViewerOptions _options;
-        /// <summary>机器人激光输出状态；未收到报文前保持显示，收到后由通信实时驱动。</summary>
+        /// <summary>机器人激光输出状态；未收到报文前保持显示，收到后由通信实时驱动，并与配置中的显示开关共同决定焊接光是否可见。</summary>
+        [ObservableProperty]
         private bool _weldActive = true;
         /// <summary>串行化最新目标与数组比较，通信线程和界面线程不会互相覆盖。</summary>
         private readonly object _jointSync = new();
@@ -23,8 +22,9 @@ namespace RobotSimulator.ViewModels
         public Digital_Simulation(DigitalSimulationConfiguration simulation)
         {
             _simulation = simulation;
-            _options = simulation.ToViewerOptions(_weldActive);
-            _loadOptions = _options;
+            Options = simulation.ToViewerOptions(_weldActive);
+            _loadOptions = Options;
+            StatusMessage = "正在加载三维模型…";
             _homeJoints = LoadHomeJoints(simulation.Robot_Model);
             // 配置变化即时通知控件；模型类变化由宿主保存时通过 CommitAssembly 增量同步。
             simulation.PropertyChanged += OnSimulationChanged;
@@ -40,27 +40,15 @@ namespace RobotSimulator.ViewModels
         public event EventHandler<RobotViewerOptions>? AssemblyCommitRequested;
 
         /// <summary>固定机器人、Tool 和工装组合。</summary>
-        public RobotViewerOptions Options
-        {
-            get => _options;
-            private set => SetProperty(ref _options, value);
-        }
+        [ObservableProperty]
+        public partial RobotViewerOptions Options { get; private set; }
 
-        /// <summary>机器人激光输出状态；与配置中的显示开关共同决定焊接光是否可见。</summary>
-        public bool WeldActive
-        {
-            get => _weldActive;
-            set
-            {
-                if (!SetProperty(ref _weldActive, value)) return;
-                Options = _simulation.ToViewerOptions(_weldActive);
-            }
-        }
+        partial void OnWeldActiveChanged(bool value) => Options = _simulation.ToViewerOptions(value);
 
         /// <summary>提交当前装配搭配并通知视口按变化项增量刷新；无装配变化时返回 false。</summary>
         public bool CommitAssembly()
         {
-            var target = _simulation.ToViewerOptions(_weldActive);
+            var target = _simulation.ToViewerOptions(WeldActive);
             Options = target;
             if (_loadOptions.HasSameAssembly(target))
             {
@@ -84,7 +72,7 @@ namespace RobotSimulator.ViewModels
         /// <summary>配置变化时刷新参数快照；控件直接读取 Options，不再逐项转发。</summary>
         private void OnSimulationChanged(object? sender, PropertyChangedEventArgs e)
         {
-            Options = _simulation.ToViewerOptions(_weldActive);
+            Options = _simulation.ToViewerOptions(WeldActive);
         }
 
         /// <summary>J1～J6 角度；通信层赋值新数组后自动推送到控件。</summary>
@@ -148,10 +136,7 @@ namespace RobotSimulator.ViewModels
         }
 
         /// <summary>加载状态文本，由控件更新。</summary>
-        public string StatusMessage
-        {
-            get => _statusMessage;
-            set => SetProperty(ref _statusMessage, value);
-        }
+        [ObservableProperty]
+        public partial string StatusMessage { get; set; }
     }
 }

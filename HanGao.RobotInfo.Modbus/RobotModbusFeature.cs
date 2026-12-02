@@ -9,6 +9,7 @@ using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using HanGao.ModbusTcp;
+using PropertyChanged;
 
 namespace HanGao.RobotInfo.Modbus;
 
@@ -17,7 +18,8 @@ namespace HanGao.RobotInfo.Modbus;
 /// 宿主只需暴露一个该类型的属性；文件读写、IP 枚举和日志通过构造参数注入，
 /// 功能库本身不依赖具体应用。
 /// </remarks>
-public sealed class RobotModbusFeature : ObservableObject, IAsyncDisposable
+[DoNotNotify]
+public sealed partial class RobotModbusFeature : ObservableObject, IAsyncDisposable
 {
     private readonly string _configurationPath;
     private readonly Func<RobotInfoModbusConfiguration> _loadConfiguration;
@@ -28,20 +30,9 @@ public sealed class RobotModbusFeature : ObservableObject, IAsyncDisposable
     private readonly SemaphoreSlim _operationGate = new(1, 1);
     private readonly DispatcherTimer _uiStatusTimer = new();
 
-    private RobotInfoModbusConfiguration _configuration = RobotInfoModbusConfiguration.CreateDefault();
-    private ModbusRegisterPointConfiguration? _selectedPoint;
     private RobotInfoModbusServerHost? _serverHost;
     private bool _initialized;
     private bool _disposed;
-
-    private string _serverStateText = "未启动";
-    private string _endpointText = "—";
-    private string _listeningAddressesToolTip = "尚未枚举本机 IPv4 地址";
-    private string _scadaStateText = "等待连接";
-    private string _scadaDetailText = "0 个连接";
-    private string _lastErrorText = "无";
-    private bool _serverIsRunning;
-    private bool _scadaIsConnected;
 
     private IAsyncRelayCommand? _saveAndRestartCommand;
     private IAsyncRelayCommand? _toggleCommand;
@@ -71,14 +62,19 @@ public sealed class RobotModbusFeature : ObservableObject, IAsyncDisposable
         _discoverLocalAddresses = discoverLocalAddresses;
         _log = log;
         _readLiveData = readLiveData;
+
+        ModbusTcpConfiguration = RobotInfoModbusConfiguration.CreateDefault();
+        ModbusServerStateText = "未启动";
+        ModbusEndpointText = "—";
+        ModbusListeningAddressesToolTip = "尚未枚举本机 IPv4 地址";
+        ModbusScadaStateText = "等待连接";
+        ModbusScadaDetailText = "0 个连接";
+        ModbusLastErrorText = "无";
     }
 
     /// <summary>与 Configs_Data.Xml 同目录的 Modbus TCP 独立配置。</summary>
-    public RobotInfoModbusConfiguration ModbusTcpConfiguration
-    {
-        get => _configuration;
-        private set => SetProperty(ref _configuration, value);
-    }
+    [ObservableProperty]
+    public partial RobotInfoModbusConfiguration ModbusTcpConfiguration { get; private set; }
 
     /// <summary>点位类型下拉框使用的固定选项。</summary>
     public IReadOnlyList<ModbusPointDataType> ModbusPointDataTypeOptions { get; } =
@@ -89,73 +85,46 @@ public sealed class RobotModbusFeature : ObservableObject, IAsyncDisposable
         Enum.GetValues<ModbusWordOrder>();
 
     /// <summary>寄存器表当前选中行，用于删除 XML 自定义点位。</summary>
-    public ModbusRegisterPointConfiguration? SelectedModbusRegisterPoint
-    {
-        get => _selectedPoint;
-        set => SetProperty(ref _selectedPoint, value);
-    }
+    [ObservableProperty]
+    public partial ModbusRegisterPointConfiguration? SelectedModbusRegisterPoint { get; set; }
 
     /// <summary>当前协议服务原始状态；尚未创建时为空。</summary>
     public ModbusTcpServerStatus? ModbusTcpStatus => _serverHost?.GetStatus();
 
     /// <summary>主界面和配置弹窗显示的服务状态。</summary>
-    public string ModbusServerStateText
-    {
-        get => _serverStateText;
-        private set => SetProperty(ref _serverStateText, value);
-    }
+    [ObservableProperty]
+    public partial string ModbusServerStateText { get; private set; }
 
     /// <summary>当前连接实际使用的本机端点；无连接时显示首个可访问的非回环端点。</summary>
-    public string ModbusEndpointText
-    {
-        get => _endpointText;
-        private set => SetProperty(ref _endpointText, value);
-    }
+    [ObservableProperty]
+    public partial string ModbusEndpointText { get; private set; }
 
     /// <summary>当前可供 SCADA 访问的本机 IPv4 地址。</summary>
     public ObservableCollection<string> ModbusListeningIpAddresses { get; } = [];
 
     /// <summary>右上角地址卡的提示文本。</summary>
-    public string ModbusListeningAddressesToolTip
-    {
-        get => _listeningAddressesToolTip;
-        private set => SetProperty(ref _listeningAddressesToolTip, value);
-    }
+    [ObservableProperty]
+    public partial string ModbusListeningAddressesToolTip { get; private set; }
 
     /// <summary>SCADA 客户端当前连接状态。</summary>
-    public string ModbusScadaStateText
-    {
-        get => _scadaStateText;
-        private set => SetProperty(ref _scadaStateText, value);
-    }
+    [ObservableProperty]
+    public partial string ModbusScadaStateText { get; private set; }
 
     /// <summary>连接数和最近一次 FC03 请求摘要。</summary>
-    public string ModbusScadaDetailText
-    {
-        get => _scadaDetailText;
-        private set => SetProperty(ref _scadaDetailText, value);
-    }
+    [ObservableProperty]
+    public partial string ModbusScadaDetailText { get; private set; }
 
     /// <summary>服务或发布过程最近错误。</summary>
-    public string ModbusLastErrorText
-    {
-        get => _lastErrorText;
-        private set => SetProperty(ref _lastErrorText, value);
-    }
+    [ObservableProperty]
+    public partial string ModbusLastErrorText { get; private set; }
 
     /// <summary>供 XAML 状态颜色触发器使用。</summary>
-    public bool ModbusServerIsRunning
-    {
-        get => _serverIsRunning;
-        private set => SetProperty(ref _serverIsRunning, value);
-    }
+    [ObservableProperty]
+    public partial bool ModbusServerIsRunning { get; private set; }
 
     /// <summary>至少有一个 SCADA 客户端连接到 Modbus TCP 服务端时为 true。</summary>
-    public bool ModbusScadaIsConnected
-    {
-        get => _scadaIsConnected;
-        private set => SetProperty(ref _scadaIsConnected, value);
-    }
+    [ObservableProperty]
+    public partial bool ModbusScadaIsConnected { get; private set; }
 
     /// <summary>保存 ModbusTcp_Config.Xml，并只重启 Modbus TCP 服务端使新参数立即生效。</summary>
     public IAsyncRelayCommand SaveAndRestartModbusServerCommand =>
