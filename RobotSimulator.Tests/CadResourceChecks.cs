@@ -41,6 +41,9 @@ internal static class CadResourceChecks
             Check(RobotModelCatalog.TryGetDisplayName(work, out var displayName) && !string.IsNullOrWhiteSpace(displayName),
                 $"RobotModelCatalog 缺少工装 {work} 的显示名称。");
         }
+        Check(Enum.GetValues<WorkKind>().Select(work => ModelCatalog.GetId(work)).Order(StringComparer.OrdinalIgnoreCase)
+                .SequenceEqual(ModelResources.WorkIds, StringComparer.OrdinalIgnoreCase),
+            "WorkKind 枚举与内嵌工装资源目录不一致。");
 
         var loadedParts = 0;
         foreach (var robotId in ModelResources.RobotIds)
@@ -162,6 +165,14 @@ internal static class CadResourceChecks
         Check(Near(forearmTiltedDir.X, expectedCos) && Near(forearmTiltedDir.Y, 0) && Near(forearmTiltedDir.Z, expectedSin),
             $"FANUC J2=+30°、J3=+20° 耦合后小臂应向上抬升 20°，实际方向=({forearmTiltedDir.X:F4}, {forearmTiltedDir.Y:F4}, {forearmTiltedDir.Z:F4})。");
 
+        foreach (var jointFile in new[] { "J1.STEP", "J2.STEP", "J3.STEP", "J4.STEP", "J5.STEP" })
+        {
+            using var jointStream = ModelResources.OpenRobot("M_20iB_25", jointFile);
+            var jointPart = CadModelPart.Load($"M_20iB_25/{jointFile}", jointStream);
+            Check(jointPart.Package.ColorCount == 1 && jointPart.Package.PaletteSrgb(0) == (255, 238, 0),
+                $"M_20iB_25/{jointFile} 应使用 FANUC 亮黄 sRGB(255, 238, 0)，实际颜色数={jointPart.Package.ColorCount}，色值={jointPart.Package.PaletteSrgb(0)}。");
+        }
+
         // 验证 Kawasaki BA013N-AC01 运动学、L 型启动法兰位姿及官方吊装姿态方向。
         var ba013Config = RobotConfigurationStore.LoadBuiltIn("BA013N_AC01");
         Check(ba013Config.Brand == "Kawasaki", "BA013N_AC01 配置品牌应为 Kawasaki。");
@@ -230,7 +241,14 @@ internal static class CadResourceChecks
 
         var expectedBeamX = Math.Cos(15.0 * Math.PI / 180.0);
         var expectedBeamZ = Math.Sin(15.0 * Math.PI / 180.0);
-        foreach (var toolId in new[] { "R边工装旧激光头", "R边工装新激光头" })
+        foreach (var (toolId, expX, expY, expZ) in new[]
+        {
+            ("R边工装旧激光头", expectedBeamX, 0.0, expectedBeamZ),
+            ("R边工装新激光头", expectedBeamX, 0.0, expectedBeamZ),
+            ("围边工装新激光头", 0.0, 0.0, 1.0),
+            ("围边工装旧激光头", 0.0, 0.0, 1.0),
+            ("激光切割头", Math.Cos(12.0 * Math.PI / 180.0), 0.0, Math.Sin(12.0 * Math.PI / 180.0)),
+        })
         {
             var tcp = ToolConfigurationStore.LoadBuiltIn(toolId).Tcp;
             var tcpTransform = RobotSceneContent.PoseTransform(tcp);
@@ -238,10 +256,10 @@ internal static class CadResourceChecks
             var beamDir = new Vec(0, 0, 1).Transformed(tcpTransform);
             Check(Near(tip.X, tcp.X) && Near(tip.Y, tcp.Y) && Near(tip.Z, tcp.Z),
                 $"{toolId} 的 TCP 原点变换错误。");
-            Check(Math.Abs(beamDir.X - expectedBeamX) <= 1e-5
-                  && Math.Abs(beamDir.Y) <= 1e-5
-                  && Math.Abs(beamDir.Z - expectedBeamZ) <= 1e-5,
-                $"{toolId} 的 TCP +Z 出光方向应为 ({expectedBeamX:F4}, 0, {expectedBeamZ:F4})，实际 ({beamDir.X:F4}, {beamDir.Y:F4}, {beamDir.Z:F4})。");
+            Check(Math.Abs(beamDir.X - expX) <= 1e-5
+                  && Math.Abs(beamDir.Y - expY) <= 1e-5
+                  && Math.Abs(beamDir.Z - expZ) <= 1e-5,
+                $"{toolId} 的 TCP +Z 出光方向应为 ({expX:F4}, {expY:F4}, {expZ:F4})，实际 ({beamDir.X:F4}, {beamDir.Y:F4}, {beamDir.Z:F4})。");
         }
 
         CheckWeldSparkPhysics();

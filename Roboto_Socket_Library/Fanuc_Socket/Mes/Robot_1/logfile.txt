@@ -1,0 +1,3245 @@
+Memory Allocation Address for retained CMOS = 40500000
+Loading ROS task DLLs
+Loading C:\Program Files (x86)\FANUC\Shared\Off Line\FRVRC\V9.40\bin\SYIN.DLL
+Loading C:\Program Files (x86)\FANUC\Shared\Off Line\FRVRC\V9.40\bin\KSMON.DLL
+Loading C:\Program Files (x86)\FANUC\Shared\Off Line\FRVRC\V9.40\bin\SYNTITP.DLL
+Loading C:\Program Files (x86)\FANUC\Shared\Off Line\FRVRC\V9.40\bin\NTSERV.DLL
+Loading C:\Program Files (x86)\FANUC\Shared\Off Line\FRVRC\V9.40\bin\OSPPSERV.DLL
+Loading C:\Program Files (x86)\FANUC\Shared\Off Line\FRVRC\V9.40\bin\OSPPCONS.DLL
+Loading C:\Program Files (x86)\FANUC\Shared\Off Line\FRVRC\V9.40\bin\NTPORT.DLL
+Loading C:\Program Files (x86)\FANUC\Shared\Off Line\FRVRC\V9.40\bin\ERLOG.DLL
+Loading C:\Program Files (x86)\FANUC\Shared\Off Line\FRVRC\V9.40\bin\MMMEMO.DLL
+Loading C:\Program Files (x86)\FANUC\Shared\Off Line\FRVRC\V9.40\bin\MMMPTC.DLL
+Loading C:\Program Files (x86)\FANUC\Shared\Off Line\FRVRC\V9.40\bin\VMMAIN.DLL
+Loading C:\Program Files (x86)\FANUC\Shared\Off Line\FRVRC\V9.40\bin\VMPVAR.DLL
+Loading C:\Program Files (x86)\FANUC\Shared\Off Line\FRVRC\V9.40\bin\VMUTIL.DLL
+Loading C:\Program Files (x86)\FANUC\Shared\Off Line\FRVRC\V9.40\bin\FRSY.DLL
+Loading C:\Program Files (x86)\FANUC\Shared\Off Line\FRVRC\V9.40\bin\DOSFILE4.DLL
+Loading C:\Program Files (x86)\FANUC\Shared\Off Line\FRVRC\V9.40\bin\CHND.DLL
+Loading C:\Program Files (x86)\FANUC\Shared\Off Line\FRVRC\V9.40\bin\CHIF.DLL
+Loading C:\Program Files (x86)\FANUC\Shared\Off Line\FRVRC\V9.40\bin\SYTIMQUE.DLL
+Loading C:\Program Files (x86)\FANUC\Shared\Off Line\FRVRC\V9.40\bin\PMGR.DLL
+Loading C:\Program Files (x86)\FANUC\Shared\Off Line\FRVRC\V9.40\bin\PGPX.DLL
+Loading C:\Program Files (x86)\FANUC\Shared\Off Line\FRVRC\V9.40\bin\APAX.DLL
+Loading C:\Program Files (x86)\FANUC\Shared\Off Line\FRVRC\V9.40\bin\APAMGR.DLL
+Loading C:\Program Files (x86)\FANUC\Shared\Off Line\FRVRC\V9.40\bin\MGMMGR.DLL
+Loading C:\Program Files (x86)\FANUC\Shared\Off Line\FRVRC\V9.40\bin\MPPLAN.DLL
+Loading C:\Program Files (x86)\FANUC\Shared\Off Line\FRVRC\V9.40\bin\MIINTR.DLL
+Loading C:\Program Files (x86)\FANUC\Shared\Off Line\FRVRC\V9.40\bin\MFFLTR.DLL
+Loading C:\Program Files (x86)\FANUC\Shared\Off Line\FRVRC\V9.40\bin\STPMPT.DLL
+Loading C:\Program Files (x86)\FANUC\Shared\Off Line\FRVRC\V9.40\bin\STSRIF.DLL
+Loading C:\Program Files (x86)\FANUC\Shared\Off Line\FRVRC\V9.40\bin\OSTCHP.DLL
+Loading C:\Program Files (x86)\FANUC\Shared\Off Line\FRVRC\V9.40\bin\OSTKEY.DLL
+Loading C:\Program Files (x86)\FANUC\Shared\Off Line\FRVRC\V9.40\bin\TPMAIN.DLL
+Loading C:\Program Files (x86)\FANUC\Shared\Off Line\FRVRC\V9.40\bin\WDVD.DLL
+Loading C:\Program Files (x86)\FANUC\Shared\Off Line\FRVRC\V9.40\bin\WDWM.DLL
+Loading C:\Program Files (x86)\FANUC\Shared\Off Line\FRVRC\V9.40\bin\WDKY.DLL
+Loading C:\Program Files (x86)\FANUC\Shared\Off Line\FRVRC\V9.40\bin\MJOG.DLL
+Loading C:\Program Files (x86)\FANUC\Shared\Off Line\FRVRC\V9.40\bin\IOSCAN.DLL
+Loading C:\Program Files (x86)\FANUC\Shared\Off Line\FRVRC\V9.40\bin\SYSHELL.DLL
+Loading C:\Program Files (x86)\FANUC\Shared\Off Line\FRVRC\V9.40\bin\DRASKER.DLL
+[ntinit] Current locale is C
+[ntinit] Set locale to English_United States.1252
+Switching states: old = STARTUP   new = STARTUP 
+[ntinit] TmpWrk  BaseAddress: 0x10550000 RegionSize:  27648KB Protections: 0x00000004
+[ntinit] TmpWrk2 BaseAddress: 0x06FB0000 RegionSize: 122880KB Protections: 0x00000004
+[ntinit] TmpWrk3 BaseAddress: 0x25000000 RegionSize: 378880KB Protections: 0x00000004
+[NTINIT] Frequency 10000000, Ticks/ms 10000 BusClock 40000000
+[IEWTQ] Count = 0 add to head/tail task: 199  cnt: 24  pri: 10
+[osppc] Virtual Clock timer device resolution discovery suceeded, min res: 1 ms
+[NTPORT] Ready for connections at 9099
+[NTPORT] Ready for connections at 9101
+[NTPORT] Ready for connections at 9102
+[NTPORT] Ready for connections at 9103
+[OSSERV] VIRTUAL not doing multi-processing service
+[mktskmem] use static 1024 pages for tid: 159
+main bus clock 40
+main PCB version 4
+[ostkinit] TPWDOG_CHK $0
+[DSFL] No cache/B:\OS st=255
+[DSFL] No cache/B:\OS st=255
+[DSFL] No cache/B:\OS st=255
+[DSFL] MAIN V8.90 PCMCIA-ATA USB RD@0x0 (0) dfdevtbl@0x4CB6EA69
+[ksinitsk] syin continues
+[nt_get_device_default_path] 'MC' default path is 'C:\Users\H\DOCUME~1\MYWORK~1\Mes\Robot_1\MC
+Updated $MC_PATH = C:\Users\H\DOCUME~1\MYWORK~1\Mes\Robot_1\MC
+Updated $MED_PATH to = C:\ProgramData\FANUC\FRVRC Media\V9.40
+[nt_get_device_default_path] 'UD1' default path is 'C:\Users\H\DOCUME~1\MYWORK~1\Mes\Robot_1\UD1
+Updated $UD1_PATH to = C:\Users\H\DOCUME~1\MYWORK~1\Mes\Robot_1\UD1
+[nt_get_device_default_path] 'UD2' default path is 'C:\Users\H\DOCUME~1\MYWORK~1\Mes\Robot_1\UD2
+Updated $UD2_PATH to = C:\Users\H\DOCUME~1\MYWORK~1\Mes\Robot_1\UD2
+[nt_get_device_default_path] 'UT1' default path is 'C:\Users\H\DOCUME~1\MYWORK~1\Mes\Robot_1\UT1
+Updated $UT1_PATH to = C:\Users\H\DOCUME~1\MYWORK~1\Mes\Robot_1\UT1
+[syinit] bootrom time: 389586 ms
+[syinit] ** INITIAL START **
+[syinit] System Version V9.40356       3/1/2024
+[ERLOG] Waiting for UIF to start up
+[syinisb0]VIRTUAL case,setting master_p->initializing to FALSE
+[DSFL] Fat type check Failed: 0x100006
+[syinisb0] Load table id=0x31 typ=0x1D baud=0x31
+[syinisb0] osxsndpkt F_INIT packet 0x0
+[ostkinit] ID $31 type 1D baud 31 version P
+[ostkinit] TP Baud Rate 19200
+[NTPORT] accept connection
+[syinisb0] F_INIT complete 0x0
+[syinit] ** INITIAL START **
+[ostkinit] sending F_WRIT to 201
+[ostkinit] TPWDOG_CHK+2 $1000
+[ostkinit] sending F_READ to 201
+[spinit] featuremod ptrs
+[dpinit] setting cur lang to NULL
+[dpsetlng] setting cur lang to DEFAULT     
+[tppascon_config] wait for EVB_SPINITDONE
+[syinit] start at 16:40:46:
+[SYINISB0] Delete MEMO, VMGR, and DICT files ... 
+[sycfgmen] alloc cfgmenu_t @ 0x407C4CE4
+[sycfgmen] cfgmenu_p 0x407C4CE4
+[syinisb0] tpid check ltp = 0x7F2FC0, tpid = 49
+[NTSYIN_STEP] Startup Step #1
+VMGR for R-30iB V8.30
+[mktskmem] use static 2000 pages for tid:  52
+[mktskmem] use static 2405 pages for tid: 322
+[vmshadow_periodic] Normal power shutdown state = 0
+[vminit] Loading 4 temp 153020384 remaining of 154052600
+[vminit_loadctx] Loading all files (VMGR/PVAR Suspended)
+[vminit_loadctx] Done Loading Time = 5468us
+[vminit] after 4 temp 153020384 remaining of 154052600, took 0ms
+[NTSYIN_STEP] Startup Step #2
+[syinisb0] $device set to PATH:
+[syinisb0]BMON =config\\
+R573 NOT ordered
+Calculated F No: F00000    
+FANUC Serial No: 88340     
+[syinisb0] running @MED:autoinit.com
+[SPRUNCMDF] status = 2000E; "ADDUPLOG MED:\00\TEMP\TEMP_MEMORY_STAT.DG" : FRS:\UPDTLOG.LS
+[spruncmdf] +++ no abort
+[SPRUNCMDF] status = 2000E; "DEL MED:\00\TEMP\TEMP_MEMORY_STAT.DG" : FRS:\UPDTLOG.LS
+[spruncmdf] +++ no abort
+[boot_update]Do nothing for VIRTUAL
+[sycopsys] running @MED:init1
+"init1.com for V9.40P/57 (FD V9.40314)"
+"Checking Language"
+"Checking Tool"
+"Checking Robot Library"
+"Checking ARCR (ArcTool Core) "
+"Checking H538 (Chinese Dictionary) "
+"Checking H510 (Kernel + Basic S/W) "
+"Checking CMSP (Common softpanel) "
+"Checking J517 (Program Adjust) "
+"Checking J539 (KAREL Run-Time Env) "
+"Checking PRST (Program Status) "
+"Checking R566 (KAREL Diagnostic) "
+"Checking CLIO (Cell I/O) "
+"Checking J536 (Touch Sensing) "
+"Checking SVSH (Servo Schedule) "
+"Checking MASK (Group Mask Exchange) "
+"Checking R674 (Shape Generation II) "
+"Checking J742 (Customize Support) "
+"Checking WPUI (Weld Procedure iHMI) "
+"Checking ATUI (ZDT EOAT Setup) "
+"Checking CRXA (CRX Arctool UI) "
+"Checking J542 (I/O Interconnect 2) "
+"Checking J520 (TCP Auto Set) "
+"Checking CNRE (Control Reliable) "
+"Checking MDSW (Mode Switch) "
+"Checking R651 (FRL Params) "
+"Checking H930 (Robot Servo Code) "
+"Checking J507 (Print Function) "
+"Checking J510 (Incr Instruction) "
+"Checking J513 (Hour Meter) "
+"Checking J514 (Position Registers) "
+"Checking J516 (FCTN Menu Save) "
+"Checking R645 (Common shell) "
+"Checking SEND (PC Send Macros) "
+"Checking R726 (iRCalib. Signature) "
+"Checking R631 (Data Acquisition) "
+"Checking J503 (MACROs, Skip/Offset) "
+"Checking J505 (Program Shift) "
+"Checking SMLB (Shift and Mirror Lib) "
+"Checking SHLB (Shift Library) "
+"Checking J506 (Mirror Shift) "
+"Checking J509 (Tool Offset) "
+"Checking J616 (Background Editing) "
+"Checking J604 (Enhanced User Frame) "
+"Checking UFRM (User Frame) "
+"Checking J716 (FTP Interface) "
+"Checking HTCP (TCP/IP Interface) "
+"Checking HOCO (Host Communications) "
+"Checking FRDM (RDM Robot Discovery) "
+"Checking TELN (Telnet Interface) "
+"Checking HTTP (Web Server) "
+"Checking TMIL (TMILIB Interface) "
+"Checking J650 (KAREL Cmd. Language) "
+"Checking EIOC (Ext. DIO Config) "
+"Checking TPAC (TP Menu Accounting) "
+"Checking CGTP (iPendant) "
+"Checking TPTX (TPTX) "
+"Checking R709 (TP DRAM/FILE Storage) "
+"Checking IGUI (iPendant Grid Display) "
+"Checking IPGS (iPendant Setup) "
+"Checking ESET (External DI BWD) "
+"Checking J627 (High-Speed Skip) "
+"Checking J628 (Condition Monitor) "
+"Checking OPLG (LogBook(System)) "
+"Checking R637 (Motion logger) "
+"Checking PSLG (MMR Motion log) "
+"Checking DCSU (Dual Check Safety UIF) "
+"Checking J545 (Automatic Backup) "
+"Checking SNBA (SNPX basic) "
+"Checking LCHK (License Checker) "
+"Checking UECK (Unexcepted motn Check) "
+"Checking H550 (Analog I/O) "
+"Checking J600 (Multi-Tasking) "
+"Checking ATUP (Auto Software Update) "
+"Checking J554 (Mixed logic) "
+"Checking J515 (Prog Num Selection) "
+"Checking R542 (Extended Error Log) "
+"Checking VIPL (Vision Library) "
+"Checking IRCL (iRCalib. Standard) "
+"Checking VCOR (Vision Core) "
+"Checking VCCM (VCalibration Common) "
+"Checking WEBP (Web Plus) "
+"Checking CSUI (Vision SP CSUI) "
+"Checking CSCX (Vision SP CSCX) "
+"Checking VCAM (Camera I/F) "
+"Checking CSGE (Vision SP CSGE) "
+"Checking R681 (GigE Interface) "
+"Checking CUIF (Common calib UIF) "
+"Checking MCSP (MechStop Protection) "
+"Checking RSCH (Diagnostic log) "
+"Checking J697 (Program Viewer) "
+"Checking MDCO (Motion Diag. Core) "
+"Checking R636 (Socket Messaging) "
+"Checking J958 (Trouble Diag. & Prev.) "
+"Checking OPCO (Motion Optm. Core) "
+"Checking J882 (Torque Simulator I/F) "
+"Checking PCMF (PCM function) "
+"Checking MPRO (Motion Profiler) "
+"Checking J614 (Angle Shift) "
+"Checking R882 (ZDT Application) "
+"Checking R610 (SNTP Client) "
+"Conditionally Checking ALOG (Arc Weld Log) "
+"Conditionally Checking MRST (MR Standard) "
+"Checking DGCO (iRDiag Core) "
+"Checking FREQ (Realtime Freq Anlys) "
+"Checking J637 (Incremental Jog) "
+"Checking LICE (Displaying License) "
+"Checking CPRQ (Requires CP) "
+"Checking R663 (Constant Path) "
+"Checking R716 (Arc Weld Procedures) "
+"Checking R656 (Small Shape/Circle) "
+"Checking J767 (iRProgrammer) "
+"Checking J541 (Password Protection) "
+"Checking R769 (Demo Control) "
+"Checking J609 (Space Check) "
+"Checking ETSS (SSPC error text) "
+"Checking R641 (PC Interface) "
+"Checking IPNL (istdpnl) "
+"Checking R553 (HMI Device (SNPX)) "
+"Checking OPCU (OPC-UA) "
+"Checking R680 (Enhanced T1 Mode) "
+"Checking R528 (Disp 2nd analog port) "
+"Checking TCPE (TCPP Extention) "
+"Checking OPIS (OPT TP Ins) "
+"Checking H763 (M-20iB/25) "
+"Checking R603 (ROS Ethernet Packets) "
+"Checking R694 (Jog in Auto Mode) "
+"Checking R626 (Web Svr Enhancements) "
+"Checking PRXY (HTTP Proxy Svr) "
+"Checking R526 (DHCP) "
+"Checking R782 (4D Standard) "
+"Checking DOCV (Document Viewer) "
+"Checking R696 (Extended User Frames) "
+"Checking MATE (Mate controller) "
+"Checking R538 (Ethernet/IP I/O Adp.) "
+"Checking R785 (Ethernet/IP Scanner) "
+"Checking R540 (EthernetIP I/O scan) "
+"Checking J694 (TCP SPEED OUTPUT) "
+"Checking J524 (TCP Speed Prediction) "
+"Checking FVRC (Virtual Robot) "
+"Checking OLSP (OLPC Support files) "
+"Checking AWSP (Arc Softpart) "
+"Checking R534 (Collision Guard) "
+"Checking SYTG (System Trigger) "
+"Checking R781 (Touch Panel) "
+"Checking R843 (Remote iPendant) "
+"Checking JCGT (Include Remote TP) "
+"Checking D064 (64MB DRAM) "
+"Checking F064 (64MB FROM) "
+"Checking R507 (Ascii Upload) "
+"Checking R796 (Ascii Program Loader) "
+"Checking J693 (PathSwitch) "
+"Checking R654 (Corner Region) "
+"Checking WIOI (Weld I/O Inst) "
+"Checking H574 (LR ArcTool) "
+"Checking J593 (Math Function) "
+"Checking J644 (Small Circle Accuracy) "
+"Checking J504 (Weaving) "
+"Checking SIG0 (Signature common) "
+"Checking SIG1 (Signature measure) "
+"Checking IHCP (iHMI UIF Components) "
+"Checking INST (iHMI Inst) "
+"Checking MPGJ (MPG jog) "
+"Checking R632 (KAREL) "
+"Checking J684 (Collision Guard Pack) "
+"Checking J523 (Cycle Time Priority) "
+"Checking R648 (User Socket Msg) "
+"Checking R633 (Linear Distance) "
+"Checking R850 (PC Remote iPendant) "
+"Checking R581 (Modbus TCP) "
+"Checking R800 (Modbus TCP Connection) "
+"Checking R798 (DRAM File Storage) "
+"Checking J891 (Adv. Constant Path) "
+"Checking R634 (Max Speed) "
+"Checking R644 (Process Speed) "
+"Checking R806 (ADV-CP Path Ctrl) "
+"Checking J591 (No shift operation) "
+"Checking R789 (TP Firmware) "
+"Checking RMCN (Remote Conn Standard) "
+"Checking R816 (Learning Path Control) "
+"Checking R869 (Enhanced UIF) "
+"Checking TUTO (Tutorial) "
+"Checking F128 (128MB FROM) "
+"Checking UEVT (USR EVNT) "
+"Checking AWMG (General Weld Eq Lib) "
+"Checking J676 (Arc EQ Program Select) "
+"Checking CMSC (Common shell core) "
+"Checking STYL (Common style select) "
+"Checking ORSR (Enhanced Rob Serv Req) "
+"Checking SRSR (Robot Service Request) "
+"Checking J881 (Ext weave sch) "
+"Checking J678 (ArcTool Ramping) "
+"Checking RNN0 (Speed Ramp) "
+"Checking ORBS (ORNTBASE Function) "
+"Checking RLCM (Robot Library Setup) "
+"Checking SLMT (Soft Limit) "
+"Checking CTOP (Cycle time Opt.) "
+"Checking R801 (Shape Generation 3) "
+"Checking J880 (Arc Override Control) "
+"Configuration is Valid"
+"Default Language is CHINESE
+"Copying System Files"
+"Copying ARCR (ArcTool Core) "
+"Copying H538 (Chinese Dictionary) "
+"Copying H510 (Kernel + Basic S/W) "
+[spflload] Ignore 'FRSY-008 file already exists' frcopy PRODUCT\H510\ROBINIT.PC FRS:\ROBINIT.PC
+"sftpanel\init1.com for V9.40P/57 (FD V9.40314)"
+"Copying CMSP (Common softpanel) "
+"Copying J517 (Program Adjust) "
+"Copying J539 (KAREL Run-Time Env) "
+"Copying PRST (Program Status) "
+"Copying R566 (KAREL Diagnostic) "
+"cellio\init1.com for V9.40P/57 (FD V9.40314)"
+"Copying CLIO (Cell I/O) "
+"Copying J536 (Touch Sensing) "
+"Copying SVSH (Servo Schedule) "
+"Copying MASK (Group Mask Exchange) "
+"Copying R674 (Shape Generation II) "
+"Copying J742 (Customize Support) "
+"Copying WPUI (Weld Procedure iHMI) "
+"Copying ATUI (ZDT EOAT Setup) "
+"Copying CRXA (CRX Arctool UI) "
+"Copying J542 (I/O Interconnect 2) "
+"Copying J520 (TCP Auto Set) "
+"Copying CNRE (Control Reliable) "
+"Copying MDSW (Mode Switch) "
+"Copying R651 (FRL Params) "
+"Copying H930 (Robot Servo Code) "
+"Copying J507 (Print Function) "
+"Copying J510 (Incr Instruction) "
+"Copying J513 (Hour Meter) "
+"Copying J514 (Position Registers) "
+"Copying J516 (FCTN Menu Save) "
+"cmshell\init1.com for V9.40P/57 (FD V9.40314)"
+"Copying R645 (Common shell) "
+"Copying SEND (PC Send Macros) "
+"Copying R726 (iRCalib. Signature) "
+"Copying R631 (Data Acquisition) "
+"Copying J503 (MACROs, Skip/Offset) "
+"Copying J505 (Program Shift) "
+"Copying SMLB (Shift and Mirror Lib) "
+"Copying SHLB (Shift Library) "
+"Copying J506 (Mirror Shift) "
+"Copying J509 (Tool Offset) "
+"Copying J616 (Background Editing) "
+"Copying J604 (Enhanced User Frame) "
+"Copying UFRM (User Frame) "
+"Copying J716 (FTP Interface) "
+"Copying HTCP (TCP/IP Interface) "
+"Copying HOCO (Host Communications) "
+"Copying FRDM (RDM Robot Discovery) "
+"Copying TELN (Telnet Interface) "
+"Copying HTTP (Web Server) "
+"Copying TMIL (TMILIB Interface) "
+"Copying J650 (KAREL Cmd. Language) "
+"Copying EIOC (Ext. DIO Config) "
+"Copying TPAC (TP Menu Accounting) "
+"Copying CGTP (iPendant) "
+[osppc] Timer sync timeout! tid: 187
+"Copying TPTX (TPTX) "
+"Copying R709 (TP DRAM/FILE Storage) "
+"Copying IGUI (iPendant Grid Display) "
+"Copying IPGS (iPendant Setup) "
+"Copying ESET (External DI BWD) "
+"Copying J627 (High-Speed Skip) "
+"Copying J628 (Condition Monitor) "
+"Copying OPLG (LogBook(System)) "
+"Copying R637 (Motion logger) "
+"Copying PSLG (MMR Motion log) "
+"Copying DCSU (Dual Check Safety UIF) "
+"Copying J545 (Automatic Backup) "
+"Copying SNBA (SNPX basic) "
+"Copying LCHK (License Checker) "
+"Copying UECK (Unexcepted motn Check) "
+"Copying H550 (Analog I/O) "
+"Copying J600 (Multi-Tasking) "
+"Copying ATUP (Auto Software Update) "
+"Copying J554 (Mixed logic) "
+"j515\init1.com for V9.40P/57 (FD V9.40314)"
+"Copying J515 (Prog Num Selection) "
+"Copying R542 (Extended Error Log) "
+"Copying VIPL (Vision Library) "
+"Copying IRCL (iRCalib. Standard) "
+"Copying VCOR (Vision Core) "
+"Copying VCCM (VCalibration Common) "
+"Copying WEBP (Web Plus) "
+"Copying CSUI (Vision SP CSUI) "
+"Copying CSCX (Vision SP CSCX) "
+"Copying VCAM (Camera I/F) "
+"Copying CSGE (Vision SP CSGE) "
+"Copying R681 (GigE Interface) "
+"Copying CUIF (Common calib UIF) "
+"Copying MCSP (MechStop Protection) "
+"Copying RSCH (Diagnostic log) "
+"Copying J697 (Program Viewer) "
+"Copying MDCO (Motion Diag. Core) "
+"Copying R636 (Socket Messaging) "
+"Copying J958 (Trouble Diag. & Prev.) "
+"Copying OPCO (Motion Optm. Core) "
+"Copying J882 (Torque Simulator I/F) "
+"Copying PCMF (PCM function) "
+"Copying MPRO (Motion Profiler) "
+"Copying J614 (Angle Shift) "
+"Copying R882 (ZDT Application) "
+"Copying R610 (SNTP Client) "
+"alog\init1.com for V9.40P/57 (FD V9.40314)"
+"Copying ALOG (Arc Weld Log) "
+"mrstnd\init1.com for V9.40P/57 (FD V9.40314)"
+"Copying MRST (MR Standard) "
+"Copying DGCO (iRDiag Core) "
+"Copying FREQ (Realtime Freq Anlys) "
+"Copying J637 (Incremental Jog) "
+"Copying LICE (Displaying License) "
+"Copying CPRQ (Requires CP) "
+"Copying R663 (Constant Path) "
+"Copying R716 (Arc Weld Procedures) "
+"Copying R656 (Small Shape/Circle) "
+"Copying J767 (iRProgrammer) "
+[osppc] Timer sync timeout! tid: 187
+[osppc] Timer sync timeout! tid: 187
+"Copying J541 (Password Protection) "
+"demoopt\init1.com for V9.40P/57 (FD V9.40314)"
+"Copying R769 (Demo Control) "
+"Copying J609 (Space Check) "
+"Copying ETSS (SSPC error text) "
+"Copying R641 (PC Interface) "
+"Copying IPNL (istdpnl) "
+"Copying R553 (HMI Device (SNPX)) "
+"Copying OPCU (OPC-UA) "
+"Copying R680 (Enhanced T1 Mode) "
+"Copying R528 (Disp 2nd analog port) "
+"Copying TCPE (TCPP Extention) "
+"Copying OPIS (OPT TP Ins) "
+"Copying H763 (M-20iB/25) "
+[spflload] Ignore 'FRSY-008 file already exists' frcopy PRODUCT\H763\H763.DT FRSU:\FLCV.DT
+"rosip\init1.com for V9.40P/57 (FD V9.40314)"
+"Copying R603 (ROS Ethernet Packets) "
+"r694\init1.com for V9.40P/57 (FD V9.40314)"
+"Copying R694 (Jog in Auto Mode) "
+"Copying R626 (Web Svr Enhancements) "
+"Copying PRXY (HTTP Proxy Svr) "
+"Copying R526 (DHCP) "
+"Copying R782 (4D Standard) "
+"Copying DOCV (Document Viewer) "
+"Copying R696 (Extended User Frames) "
+"Copying MATE (Mate controller) "
+"Copying R538 (Ethernet/IP I/O Adp.) "
+"Copying R785 (Ethernet/IP Scanner) "
+"Copying R540 (EthernetIP I/O scan) "
+"Copying J694 (TCP SPEED OUTPUT) "
+"Copying J524 (TCP Speed Prediction) "
+"Copying FVRC (Virtual Robot) "
+"Copying OLSP (OLPC Support files) "
+"Copying AWSP (Arc Softpart) "
+"Copying R534 (Collision Guard) "
+"Copying SYTG (System Trigger) "
+"Copying R781 (Touch Panel) "
+"Copying R843 (Remote iPendant) "
+"Copying JCGT (Include Remote TP) "
+[osppc] Timer sync timeout! tid: 187
+"Copying D064 (64MB DRAM) "
+"Copying F064 (64MB FROM) "
+"Copying NOMC (No memory card) "
+"Copying R507 (Ascii Upload) "
+"Copying R796 (Ascii Program Loader) "
+"Copying J693 (PathSwitch) "
+"Copying R654 (Corner Region) "
+"Copying WIOI (Weld I/O Inst) "
+"Copying H574 (LR ArcTool) "
+"Copying J593 (Math Function) "
+"Copying J644 (Small Circle Accuracy) "
+"Copying J504 (Weaving) "
+"Copying SIG0 (Signature common) "
+"Copying SIG1 (Signature measure) "
+"Copying IHCP (iHMI UIF Components) "
+"Copying INST (iHMI Inst) "
+[osppc] Timer sync timeout! tid: 187
+"Copying MPGJ (MPG jog) "
+"Copying R632 (KAREL) "
+"Copying J684 (Collision Guard Pack) "
+"Copying J523 (Cycle Time Priority) "
+"Copying R648 (User Socket Msg) "
+"lnds\init1.com for V9.40P/57 (FD V9.40314)"
+"Copying R633 (Linear Distance) "
+"Copying R850 (PC Remote iPendant) "
+"Copying R581 (Modbus TCP) "
+"Copying R800 (Modbus TCP Connection) "
+"Copying R798 (DRAM File Storage) "
+"Copying J891 (Adv. Constant Path) "
+"mspd\init1.com for V9.40P/57 (FD V9.40314)"
+"Copying R634 (Max Speed) "
+"Copying R644 (Process Speed) "
+"Copying R806 (ADV-CP Path Ctrl) "
+"Copying J591 (No shift operation) "
+"Copying R789 (TP Firmware) "
+"Copying RMCN (Remote Conn Standard) "
+"Copying R816 (Learning Path Control) "
+"Copying R869 (Enhanced UIF) "
+"Copying TUTO (Tutorial) "
+"Copying UEVT (USR EVNT) "
+"Copying AWMG (General Weld Eq Lib) "
+"Copying J676 (Arc EQ Program Select) "
+"cmshcore\init1.com for V9.40P/57 (FD V9.40314)"
+"Copying CMSC (Common shell core) "
+"style\init1.com for V9.40P/57 (FD V9.40314)"
+"Copying STYL (Common style select) "
+"sysrsr\init1.com for V9.40P/57 (FD V9.40314)"
+"Copying ORSR (Enhanced Rob Serv Req) "
+"syrsr\init1.com for V9.40P/57 (FD V9.40314)"
+"Copying SRSR (Robot Service Request) "
+"Copying J881 (Ext weave sch) "
+"Copying J678 (ArcTool Ramping) "
+"Copying RNN0 (Speed Ramp) "
+"Copying ORBS (ORNTBASE Function) "
+"Copying RLCM (Robot Library Setup) "
+"Copying SLMT (Soft Limit) "
+"Copying CTOP (Cycle time Opt.) "
+"Copying R801 (Shape Generation 3) "
+"Copying J880 (Arc Override Control) "
+"init1cus.com complete"
+"init1.com complete"
+"Meas LAC: 1050"
+" Media check Passes..."
+[DSFL] Fat type check Failed: 0x100006
+[NTFRCPY] Did not load \TMILIB.DLL
+[NTSYIN_STEP] Startup Step #3
+[dpimage_restctx] Loading  dictionaries pool_avail = 152973848
+[dpimage_restctx] Ref time cached:120ms nocache:620ms, Numfiles = 0 Time 0ms
+[dpimage_restctx] Dictionaries loaded pool_avail = 152973848
+[NTSYIN_STEP] Startup Step #4
+[SYINISB0] Loading main system softparts please wait ...
+[NTFRCPY] Did not load \TPFICD.DLL
+[NTFRCPY] Did not load \IOSLCTSK.DLL
+[NTFRCPY] Did not load \DCSTSK.DLL
+[NTFRCPY] Did not load \UECK.DLL
+[NTFRCPY] Did not load \PWMAINSP.DLL
+[NTFRCPY] Did not load \SNTP.DLL
+[NTFRCPY] Did not load \DHCP.DLL
+[NTFRCPY] Did not load \CBNOTIFY.DLL
+[NTFRCPY] Did not load \SYUSRCPY.DLL
+[SYSINISB0] spspload reference time 44355 ms, This Time 129ms
+[NTSYIN_STEP] Startup Step #5
+[SYINISB)] total time 30706
+[NTSYIN_STEP] Startup Step #6
+[NTSYIN_STEP] Startup Step #7
+[SYINISUB] Saving user device PATH:
+Updated $CUSTO_PATH to = 
+[syinisub] RTC 5D838528 5D838528 check1 0 0 
+[SYINISUB] RTC not initialzed -- RESETTING to 0
+[NTSYIN_STEP] Startup Step #8
+[NTSYIN_STEP] Startup Step #9
+[syinit] : calling iosetup
+[iospcall] Error !!!! stat:100006 fc:A0001 idx:5
+[iobldacc] $MAX_DIG_PRT read error.
+[NTSYIN_STEP] Startup Step #10
+[NTSYIN_STEP] Startup Step #11
+[mmtppsiz] TPP size is forced to be 512KB
+syinit - mmmakmem size = $80000, stat = $0
+[syinisub] Memory manager started
+[NTSYIN_STEP] Startup Step #12
+[NTSYIN_STEP] Startup Step #13
+[NTSYIN_STEP] Startup Step #14
+"init2.com for V9.40P/57 (FD V9.40314)"
+"Loading H510 (Kernel + Basic S/W, Part I) "
+[VMLOAD] NO SAVE VAR =$AIMAGE_BACK not loaded
+[VMLOAD] NO SAVE VAR =$FAST_CLOCK not loaded
+[VMLOAD] NO SAVE VAR =$FILECONFIG not loaded
+[VMLOAD] NO SAVE VAR =$FILE_MAXSEC not loaded
+[vmiloadf] $GROUP created by PRODUCT\H510\SYSDEF.SV
+[VMLOAD] NO SAVE VAR =$NULL_CYCLE not loaded
+[VMLOAD] NO SAVE VAR =$STARTUP_DBG not loaded
+[VMLOAD] NO SAVE VAR =$SYS_CONFIG not loaded
+[VMLOAD] NO SAVE VAR =$TICK_RATE not loaded
+[VMLOAD] NO SAVE VAR =VPR not loaded
+"Loading J517 (Program Adjust, Part I) "
+"Loading J539 (KAREL Run-Time Env, Part I) "
+"Loading CLIO (Cell I/O, Part I) "
+"Loading J536 (Touch Sensing, Part I) "
+"Loading SVSH (Servo Schedule, Part I) "
+"Loading J742 (Customize Support, Part I) "
+"Loading ATUI (ZDT EOAT Setup, Part I) "
+"Loading CRXA (CRX Arctool UI, Part I) "
+"Loading CNRE (Control Reliable, Part I) "
+"Loading MDSW (Mode Switch, Part I) "
+"Loading J513 (Hour Meter, Part I) "
+"Loading R631 (Data Acquisition, Part I) "
+"Loading J503 (MACROs, Skip/Offset, Part I) "
+"Loading J616 (Background Editing, Part I) "
+"Loading UFRM (User Frame, Part I) "
+"Loading J716 (FTP Interface, Part I) "
+"Loading HOCO (Host Communications, Part I) "
+"Loading FRDM (RDM Robot Discovery, Part I) "
+"Loading TELN (Telnet Interface, Part I) "
+"Loading HTTP (Web Server, Part I) "
+"Loading TPTX (TPTX, Part I) "
+"Loading R709 (TP DRAM/FILE Storage, Part I) "
+"Loading ESET (External DI BWD, Part I) "
+"Loading J627 (High-Speed Skip, Part I) "
+"Loading J628 (Condition Monitor, Part I) "
+"Loading OPLG (LogBook(System), Part I) "
+"Loading R637 (Motion logger, Part I) "
+"Loading PSLG (MMR Motion log, Part I) "
+"Loading DCSU (Dual Check Safety UIF, Part I) "
+"Loading J545 (Automatic Backup, Part I) "
+"Loading SNBA (SNPX basic, Part I) "
+"Loading LCHK (License Checker, Part I) "
+"Loading UECK (Unexcepted motn Check, Part I) "
+"Loading J554 (Mixed logic, Part I) "
+"Loading J515 (Prog Num Selection, Part I) "
+"Loading R542 (Extended Error Log, Part I) "
+"Loading VIPL (Vision Library, Part I) "
+"Loading IRCL (iRCalib. Standard, Part I) "
+"Loading VCOR (Vision Core, Part I) "
+"Loading VCCM (VCalibration Common, Part I) "
+"Loading WEBP (Web Plus, Part I) "
+"Loading R681 (GigE Interface, Part I) "
+"Loading MCSP (MechStop Protection, Part I) "
+"Loading RSCH (Diagnostic log, Part I) "
+"Loading J697 (Program Viewer, Part I) "
+"Loading MDCO (Motion Diag. Core, Part I) "
+"Loading J958 (Trouble Diag. & Prev., Part I) "
+"Loading OPCO (Motion Optm. Core, Part I) "
+"Loading J882 (Torque Simulator I/F, Part I) "
+"Loading PCMF (PCM function, Part I) "
+"Loading MPRO (Motion Profiler, Part I) "
+"Loading R882 (ZDT Application, Part I) "
+"Loading R610 (SNTP Client, Part I) "
+"Conditionally Loading ALOG (Arc Weld Log, Part I) "
+"Conditionally Loading MRST (MR Standard, Part I) "
+"Loading FREQ (Realtime Freq Anlys, Part I) "
+"Loading J637 (Incremental Jog, Part I) "
+"Loading R663 (Constant Path, Part I) "
+"Loading R656 (Small Shape/Circle, Part I) "
+"Loading J767 (iRProgrammer, Part I) "
+"Loading J609 (Space Check, Part I) "
+"Loading R680 (Enhanced T1 Mode, Part I) "
+"Loading TCPE (TCPP Extention, Part I) "
+"Loading R603 (ROS Ethernet Packets, Part I) "
+"Loading PRXY (HTTP Proxy Svr, Part I) "
+"Loading R526 (DHCP, Part I) "
+"Loading R782 (4D Standard, Part I) "
+"Loading R538 (Ethernet/IP I/O Adp., Part I) "
+"Loading R540 (EthernetIP I/O scan, Part I) "
+"Loading J694 (TCP SPEED OUTPUT, Part I) "
+"Loading J524 (TCP Speed Prediction, Part I) "
+"Loading FVRC (Virtual Robot, Part I) "
+"Loading AWSP (Arc Softpart, Part I) "
+"Loading R534 (Collision Guard, Part I) "
+"Loading SYTG (System Trigger, Part I) "
+"Loading J693 (PathSwitch, Part I) "
+"Loading R654 (Corner Region, Part I) "
+"Loading H574 (LR ArcTool, Part I) "
+"Loading J504 (Weaving, Part I) "
+"Loading SIG0 (Signature common, Part I) "
+"Loading INST (iHMI Inst, Part I) "
+"Loading MPGJ (MPG jog, Part I) "
+"Loading J523 (Cycle Time Priority, Part I) "
+"Loading R633 (Linear Distance, Part I) "
+"Loading R581 (Modbus TCP, Part I) "
+"Loading R634 (Max Speed, Part I) "
+"Loading RMCN (Remote Conn Standard, Part I) "
+"Loading R816 (Learning Path Control, Part I) "
+"Loading R869 (Enhanced UIF, Part I) "
+[VMGR] do not check $BIGALLOW during initial start 
+"Loading TUTO (Tutorial, Part I) "
+"Loading UEVT (USR EVNT, Part I) "
+"Loading J676 (Arc EQ Program Select, Part I) "
+"Loading CMSC (Common shell core, Part I) "
+"Loading STYL (Common style select, Part I) "
+"Loading ORSR (Enhanced Rob Serv Req, Part I) "
+"Loading J881 (Ext weave sch, Part I) "
+"Loading J678 (ArcTool Ramping, Part I) "
+"Loading RNN0 (Speed Ramp, Part I) "
+"Loading CTOP (Cycle time Opt., Part I) "
+"Loading J880 (Arc Override Control, Part I) "
+"Loading ARCR (ArcTool Core, Part II) "
+"Loading H510 (Kernel + Basic S/W, Part II) "
+[PGPCLOAD] Creating system variable $UMR from PATH:\PRODUCT\H510\TPCTRLMN.PC!!
+[VMGR] do not check $BIGALLOW during initial start 
+"Loading CMSP (Common softpanel, Part II) "
+"Loading J517 (Program Adjust, Part II) "
+"Loading J539 (KAREL Run-Time Env, Part II) "
+"Loading PRST (Program Status, Part II) "
+"Loading R566 (KAREL Diagnostic, Part II) "
+"Loading CLIO (Cell I/O, Part II) "
+"Loading J536 (Touch Sensing, Part II) "
+"Loading SVSH (Servo Schedule, Part II) "
+[PGPCLOAD] $100026 failed to create [ACSET]SRV_DATA
+[PGPCLOAD] $100026 failed to create [ACSET]DEF_CF
+[PGPCLOAD] $100026 failed to create [ACSET]DEF_BA
+"Loading MASK (Group Mask Exchange, Part II) "
+"Loading R674 (Shape Generation II, Part II) "
+"Loading J742 (Customize Support, Part II) "
+"Loading WPUI (Weld Procedure iHMI, Part II) "
+"Loading ATUI (ZDT EOAT Setup, Part II) "
+"Loading CRXA (CRX Arctool UI, Part II) "
+"Loading J520 (TCP Auto Set, Part II) "
+"Loading CNRE (Control Reliable, Part II) "
+"Loading R651 (FRL Params, Part II) "
+"Loading J507 (Print Function, Part II) "
+"Loading J510 (Incr Instruction, Part II) "
+"Loading J513 (Hour Meter, Part II) "
+"Loading J514 (Position Registers, Part II) "
+"Loading J516 (FCTN Menu Save, Part II) "
+"Loading SEND (PC Send Macros, Part II) "
+"Loading R631 (Data Acquisition, Part II) "
+"Loading J503 (MACROs, Skip/Offset, Part II) "
+"Loading J505 (Program Shift, Part II) "
+"Loading SHLB (Shift Library, Part II) "
+"Loading J506 (Mirror Shift, Part II) "
+"Loading J509 (Tool Offset, Part II) "
+"Loading J604 (Enhanced User Frame, Part II) "
+"Loading J716 (FTP Interface, Part II) "
+"Loading HTCP (TCP/IP Interface, Part II) "
+"Loading HOCO (Host Communications, Part II) "
+"Loading TELN (Telnet Interface, Part II) "
+"Loading HTTP (Web Server, Part II) "
+"Loading J650 (KAREL Cmd. Language, Part II) "
+"Loading CGTP (iPendant, Part II) "
+"Loading TPTX (TPTX, Part II) "
+"Loading IPGS (iPendant Setup, Part II) "
+"Loading J627 (High-Speed Skip, Part II) "
+"Loading J628 (Condition Monitor, Part II) "
+"Loading OPLG (LogBook(System), Part II) "
+"Loading PSLG (MMR Motion log, Part II) "
+"Loading DCSU (Dual Check Safety UIF, Part II) "
+"Loading J545 (Automatic Backup, Part II) "
+"Loading LCHK (License Checker, Part II) "
+"Loading H550 (Analog I/O, Part II) "
+"Loading J600 (Multi-Tasking, Part II) "
+"Loading J554 (Mixed logic, Part II) "
+"Loading R542 (Extended Error Log, Part II) "
+"Loading VIPL (Vision Library, Part II) "
+"Loading IRCL (iRCalib. Standard, Part II) "
+[pgpcload] [Z_VCLIB1].VCAL_VD_T not referenced, creating var [VSFLIVE]$VCAL_VD_T
+[pgpcload] [Z_VCLIB1].VCAL_VF_T not referenced, creating var [VSFLIVE]$VCAL_VF_T
+[pgpcload] [Z_VCLIB1].VCAL_MV_T not referenced, creating var [VSFLIVE]$VCAL_MV_T
+[pgpcload] [Z_VCLIB1].VTCPSET_T not referenced, creating var [VSFLIVE]$VTCPSET_T
+[pgpcload] [IRVTYPE].PIXEL not referenced, creating var [IRVGETTP]$PIXEL
+[pgpcload] [IRVTYPE].VECTOR2 not referenced, creating var [IRVGETTP]$VECTOR2
+[pgpcload] [IRVTYPE].AFFPOSE not referenced, creating var [IRVGETTP]$AFFPOSE
+"Loading VCOR (Vision Core, Part II) "
+"Loading VCCM (VCalibration Common, Part II) "
+[pgpcload] [VC_F_EACHDOT].F_EACH_DOT_T not referenced, creating var [VC_F_EACHDOT]$F_EACH_DOT_T
+[pgpcload] [VC_COARSE].VCCO_SETU_T not referenced, creating var [VC_COARSE]$VCCO_SETU_T
+[pgpcload] [VC_COARSE].VCCO_RSLT_T not referenced, creating var [VC_COARSE]$VCCO_RSLT_T
+[pgpcload] [VC_FINE].VCFI_SETU_T not referenced, creating var [VC_FINE]$VCFI_SETU_T
+[pgpcload] [SFVCCM].VCFINE_DATA not referenced, creating var [VC_FINE]$VCFINE_DATA
+"Loading WEBP (Web Plus, Part II) "
+"Loading VCAM (Camera I/F, Part II) "
+"Loading CUIF (Common calib UIF, Part II) "
+"Loading J697 (Program Viewer, Part II) "
+"Loading MDCO (Motion Diag. Core, Part II) "
+"Loading R636 (Socket Messaging, Part II) "
+"Loading J958 (Trouble Diag. & Prev., Part II) "
+"Loading OPCO (Motion Optm. Core, Part II) "
+[PGPCLOAD] $100026 failed to create [ACSET]SRV_DATA
+[PGPCLOAD] $100026 failed to create [ACSET]DEF_CF
+[PGPCLOAD] $100026 failed to create [ACSET]DEF_BA
+"Loading PCMF (PCM function, Part II) "
+"Loading MPRO (Motion Profiler, Part II) "
+"Loading J614 (Angle Shift, Part II) "
+"Loading R882 (ZDT Application, Part II) "
+"Conditionally Loading ALOG (Arc Weld Log, Part II) "
+"Conditionally Loading MRST (MR Standard, Part II) "
+"Loading DGCO (iRDiag Core, Part II) "
+"Loading R663 (Constant Path, Part II) "
+"Loading R716 (Arc Weld Procedures, Part II) "
+"Loading J767 (iRProgrammer, Part II) "
+"Loading J609 (Space Check, Part II) "
+"Loading ETSS (SSPC error text, Part II) "
+"Loading R641 (PC Interface, Part II) "
+"Loading IPNL (istdpnl, Part II) "
+"Loading OPIS (OPT TP Ins, Part II) "
+"Loading H763 (M-20iB/25, Part II) "
+"Loading R603 (ROS Ethernet Packets, Part II) "
+"Loading R694 (Jog in Auto Mode, Part II) "
+"Loading PRXY (HTTP Proxy Svr, Part II) "
+"Loading R526 (DHCP, Part II) "
+"Loading R782 (4D Standard, Part II) "
+"Loading DOCV (Document Viewer, Part II) "
+"Loading R538 (Ethernet/IP I/O Adp., Part II) "
+"Loading R540 (EthernetIP I/O scan, Part II) "
+"Loading J694 (TCP SPEED OUTPUT, Part II) "
+"Loading J524 (TCP Speed Prediction, Part II) "
+"Loading FVRC (Virtual Robot, Part II) "
+"Loading AWSP (Arc Softpart, Part II) "
+"Loading R534 (Collision Guard, Part II) "
+"Loading J693 (PathSwitch, Part II) "
+"Loading R654 (Corner Region, Part II) "
+"Loading WIOI (Weld I/O Inst, Part II) "
+"Loading H574 (LR ArcTool, Part II) "
+"Loading J504 (Weaving, Part II) "
+"Loading SIG0 (Signature common, Part II) "
+"Loading SIG1 (Signature measure, Part II) "
+[pgpcload] [CB_LIB2].CBDAT0_T not referenced, creating var [CB_PCSTART]$CBDAT0_T
+[pgpcload] [CB_LIB2].RSDAT0_T not referenced, creating var [CB_PCSTART]$RSDAT0_T
+[pgpcload] [CB_LIB2].RSHEAD_T not referenced, creating var [CB_PCSTART]$RSHEAD_T
+[pgpcload] [CB_LIB2].RSDAT_UFUT_T not referenced, creating var [CB_PCSTART]$RSDAT_UFUT_T
+[pgpcload] [CB_LIB2].RSHEAD_UFUT_T not referenced, creating var [CB_PCSTART]$RSHEAD_UFUT_T
+[PGPCLOAD] Creating system variable $CBSK_CTLGP from PATH:\PRODUCT\CBSIG1\CB_PCDATA.PC!!
+[pgpcload] [PTS2XF].MAT3 not referenced, creating var [PTS2XF]$MAT3
+[pgpcload] [PTS2XF].LOC_PTS2POS not referenced, creating var [PTS2XF]$LOC_PTS2POS
+[PGPCLOAD] Creating system variable $SENC_GRP from PATH:\PRODUCT\CBSIG1\CB_SGLIB.PC!!
+[PGPCLOAD] Creating system variable $CB_GRP from PATH:\PRODUCT\CBSIG1\CBPTLIB.PC!!
+[PGPCLOAD] Creating system variable $CB_VARS from PATH:\PRODUCT\CBSIG1\CBPTLIB.PC!!
+[pgpcload] [CB_GENTP].ARYINT3 not referenced, creating var [CB_GENTP]$ARYINT3
+"Loading INST (iHMI Inst, Part II) "
+"Loading MPGJ (MPG jog, Part II) "
+"Loading J684 (Collision Guard Pack, Part II) "
+"Loading J523 (Cycle Time Priority, Part II) "
+"Loading R633 (Linear Distance, Part II) "
+"Loading R581 (Modbus TCP, Part II) "
+"Loading R644 (Process Speed, Part II) "
+"Loading RMCN (Remote Conn Standard, Part II) "
+"Loading R816 (Learning Path Control, Part II) "
+"Loading R869 (Enhanced UIF, Part II) "
+"Loading UEVT (USR EVNT, Part II) "
+"Loading AWMG (General Weld Eq Lib, Part II) "
+"Loading CMSC (Common shell core, Part II) "
+"Loading STYL (Common style select, Part II) "
+"Loading SRSR (Robot Service Request, Part II) "
+"Loading RNN0 (Speed Ramp, Part II) "
+"Loading SLMT (Soft Limit, Part II) "
+"init2cus.com complete"
+"init2.com complete"
+[NTSYIN_STEP] Startup Step #15
+[NTSYIN_STEP] Startup Step #16
+[vmfndvar] [*SYSTEM*]$AUTOMODE_OV  truncated to $AUTOMODE_OV
+[vmfndvar] [*SYSTEM*]$AP_AUTOMODE_DO truncated to $AP_AUTOMODE
+[NTSYIN_STEP] Startup Step #17
+[syinit] mosetvpr status <0>
+[NTSYIN_STEP] Startup Step #18
+[NTSYIN_STEP] Startup Step #19
+[ERLOG] continue stat = 0x0
+[rcmplg] RCMCFG_BASE $7F63C8, rcmcfg_p $3BB590DC
+[rcmplg] iRConnect only works in COLDSTART
+[NTSYIN_STEP] Startup Step #20
+[syinisub] VMGR called to register program with MEMO
+  [load_safety_param(MAIN)]load_address:0x11FE9000, size:0x136A4
+[NTSYIN_STEP] Startup Step #21
+[NTSYIN_STEP] Startup Step #22
+[NTSYIN_STEP] Startup Step #23
+[NTSYIN_STEP] Startup Step #24
+[NTSYIN_STEP] Startup Step #25
+[NTSYIN_STEP] Startup Step #26
+[sytgini] gbls at $3AA797AC
+[sytginni]: ********* sytgiisr DB buffer crtd at $40500660 $406EB31C $76543210
+[sytimque]: trigger loaded 1
+[NTSYIN_STEP] Startup Step #27
+[CHND] init done. starting scanning
+syopinsp-Jog in Auto used: 1
+[NTSYIN_STEP] Startup Step #28
+[NTSYIN_STEP] Startup Step #29
+[NTSYIN_STEP] Startup Step #30
+[NTSYIN_STEP] Startup Step #31
+[NTSYIN_STEP] Startup Step #32
+[sysinisub] Disabling dictionary cache Temp = 92EA7F8
+[syinisub] tpid $31
+[syinisub] support for NetFront iPendant
+[vminit_restart] sending packet to UTIL
+[vminit_restart] Saving variable context
+[vmisavef] appending segment to FRB:s-system.sv
+[vminit_restart] complete
+[SYRESTART] switching modes from 0 to 1
+[pal_reset] Restarting system
+Switching states: old = STARTUP   new = RESTART 
+Tick            Avg: 3.332 ms, Min: 0.000 ms, Max: 5018.748 ms, ticks: 11723
+Execution times Avg: 0.018 ms, Min: 0.000 ms, Max: 1.168 ms
+Switching states: old = RESTART   new = STARTUP 
+[ntinit] TmpWrk  BaseAddress: 0x10550000 RegionSize:  27648KB Protections: 0x00000004
+[ntinit] TmpWrk2 BaseAddress: 0x06FB0000 RegionSize: 122880KB Protections: 0x00000004
+[ntinit] TmpWrk3 BaseAddress: 0x25000000 RegionSize: 378880KB Protections: 0x00000004
+[NTINIT] Frequency 10000000, Ticks/ms 10000 BusClock 40000000
+[IEWTQ] Count = 0 add to head/tail task: 199  cnt: 24  pri: 10
+[osppc] Virtual Clock timer device resolution discovery suceeded, min res: 1 ms
+[NTPORT] Ready for connections at 9099
+[NTPORT] Ready for connections at 9101
+[NTPORT] Ready for connections at 9102
+[NTPORT] Ready for connections at 9103
+[OSSERV] VIRTUAL not doing multi-processing service
+[mktskmem] use static 1024 pages for tid: 159
+main bus clock 40
+main PCB version 4
+[ostkinit] TPWDOG_CHK $0
+[DSFL] MAIN V8.90 PCMCIA-ATA USB RD@0x0 (-128) dfdevtbl@0x4CB6EA69
+[ksinitsk] syin continues
+Updated $MC_PATH = C:\Users\H\DOCUME~1\MYWORK~1\Mes\Robot_1\MC
+Updated $MED_PATH to = C:\ProgramData\FANUC\FRVRC Media\V9.40
+Updated $UD1_PATH to = C:\Users\H\DOCUME~1\MYWORK~1\Mes\Robot_1\UD1
+Updated $UD2_PATH to = C:\Users\H\DOCUME~1\MYWORK~1\Mes\Robot_1\UD2
+Updated $UT1_PATH to = C:\Users\H\DOCUME~1\MYWORK~1\Mes\Robot_1\UT1
+[syinit] bootrom time: 428860 ms
+[syinit] ** CONTROLLED START **
+[syinit] System Version V9.40356       3/1/2024
+[ERLOG] Waiting for UIF to start up
+[syinisb0]VIRTUAL case,setting master_p->initializing to FALSE
+[syinisb0] Load table id=0x31 typ=0x1D baud=0x31
+[syinisb0] osxsndpkt F_INIT packet 0x0
+[ostkinit] ID $31 type 1D baud 31 version P
+[ostkinit] TP Baud Rate 19200
+[NTPORT] accept connection
+[syinisb0] F_INIT complete 0x0
+[syinit] ** CONTROLLED START **
+[spinit] featuremod ptrs
+[dpinit] setting cur lang to NULL
+[dpsetlng] setting cur lang to DEFAULT     
+[tppascon_config] wait for EVB_SPINITDONE
+[syinit] start at 03-DEC-26 16:41:26 
+[sycfgmen] cfgmenu_p 0x407C4CE4
+[ostkinit] sending F_WRIT to 201
+[ostkinit] TPWDOG_CHK+2 $1000
+[ostkinit] sending F_READ to 201
+[syinisb0] tpid check ltp = 0x7F2FC0, tpid = 49
+[NTSYIN_STEP] Startup Step #33
+VMGR for R-30iB V8.30
+[mktskmem] use static 2000 pages for tid:  52
+[mktskmem] use static 2405 pages for tid: 322
+[vmshadow_periodic] Normal power shutdown state = 0
+[vminit] Loading 2 temp 152992284 remaining of 154052600
+[vminit_loadctx] Loaded FRB:\S-SYSTEM.IRV only
+[vminit_loadctx] Done Loading Time = 14072us
+[vminit] after 2 temp 150691016 remaining of 154052600, took 0ms
+[NTSYIN_STEP] Startup Step #34
+[NTFRCPY] Did not load \TMILIB.DLL
+[NTSYIN_STEP] Startup Step #35
+[syinit] spmk2tsk(HTCG), status = $0
+[TX] Start
+[cmt_main] Comet server extension starting
+[PMON] PC Monitor Task
+[pmon] error read dblovrd_enb
+[rpcm] create TCP/IP RPC service
+[svctcp_create] RPCMAIN Server ready for connections on 3002
+[rpcm] call softparts to register service
+[rpcdaqs] register RPCDAQS service
+[rpcm] wait for connection
+[HTCG] CGTP WEB Server starting
+Web Enhancements installed
+[HTCG]: Binding to tcp port number 3080
+[HTCG] ready for connections, calling HCFC_STARTUP_C
+[PMON] Connecting to COMET
+[PMON] Connect ID is 379DCAF4
+[cmt_main_init] PMON connected $379DCAF4
+[syinit] spmk2tsk(HTTP), status = $0
+[HTTP] WEB Server starting
+Web Enhancements installed
+[HTTP]: Binding to tcp port number 80
+[HTTP] ready for connections
+[syinisb0] Legacy 2, tpid = 49
+[dpsetlng] setting cur lang to ENGLISH     
+[tppascon_config] wait for EVB_SPINITDONE
+[dpimage_unload] Unloading DEFAULT      dictionaries pool_avail = 150215180
+[dpimage_unload] Dictionaries unloaded pool_avail = 150216424
+[dpimage_restctx] Loading ENGLISH      dictionaries pool_avail = 150216424
+[dpimage_restctx] Ref time cached:120ms nocache:620ms, Numfiles = 343 Time 0ms
+[dpimage_restctx] Dictionaries loaded pool_avail = 148510484
+[dpsetlng] setting cur lang to ENGLISH     
+[tppascon_config] wait for EVB_SPINITDONE
+[NTSYIN_STEP] Startup Step #36
+[SYINISB0] Loading main system softparts please wait ...
+[NTFRCPY] Did not load \CBNOTIFY.DLL
+[NTFRCPY] Did not load \DCSTSK.DLL
+[NTFRCPY] Did not load \DHCP.DLL
+[NTFRCPY] Did not load \IOSLCTSK.DLL
+[NTFRCPY] Did not load \PWMAINSP.DLL
+[NTFRCPY] Did not load \SNTP.DLL
+[NTFRCPY] Did not load \SYUSRCPY.DLL
+[NTFRCPY] Did not load \TPFICD.DLL
+[NTFRCPY] Did not load \UECK.DLL
+[SYSINISB0] spspload reference time 44355 ms, This Time 52ms
+[vminit] Loading 3 temp 148415800 remaining of 154052600
+[vminit_loadctx] Loading all files (VMGR/PVAR Suspended)
+[vminit_loadctx] Done Loading Time = 46546us
+[vmshadow_cleanup] Redirected from task 187 to TID_VMSC
+[vminit] after 3 temp 143659624 remaining of 154052600, took 0ms
+[Syin] Mobo start 0xFFFFFFFF
+[NTSYIN_STEP] Startup Step #37
+[SYINISB)] total time 595
+[NTSYIN_STEP] Startup Step #38
+[NTSYIN_STEP] Startup Step #39
+[SYINISUB] Saving user device PATH:
+[vmicrepg_init] cacheing *pipe* 0x3BC4C2E8  0x0
+[NTSYIN_STEP] Startup Step #40
+[SNPX] Client_Type 1, Port 18245
+[SNPX] Client_Type 2, Port 60008
+[ostksock_timeout] g_ce_mode 0
+[ostksock_create] Socket 1548 binding to IP port # 60004
+[ostksock_create] T-X IP address <001.001.001.011>
+[NTSYIN_STEP] Startup Step #41
+[syinit] : calling iosetup
+[CIP] CIP I/O Server 0x4D311000
+[CIP] CIP Messaging Server V8.20P/03 @0x4D291000
+[tpcputl] Options loaded: lite 0 Option 0
+[CIP] CIP I/O Producer V8.20P/03 @0x4D261000
+[CIP] CIP Scanner V6.3109 @0x4D2F1D17
+[cipprod] Error in binding 0x2741
+[ripini] Initializing
+[rosip] Entering baseinit, waiting on packet rate =2
+[ripini] Sending init packet 1, 392, 0x113D5768
+[rosip] Initialization not successful
+[NTSYIN_STEP] Startup Step #42
+[NTSYIN_STEP] Startup Step #43
+[syinisub] Memory manager started
+[mmimage_init2] TP DRAM Imaging system startup
+Loading 0 TPP programs
+[mmimage_dramdummies] created 0 (100 percent) SHADOW TP programs status = 0x0 in 5878 usec
+[NTSYIN_STEP] Startup Step #44
+[NTSYIN_STEP] Startup Step #45
+[NTSYIN_STEP] Startup Step #46
+[NTSYIN_STEP] Startup Step #47
+[syinit] mosetvpr status #2<0>
+
+[syinisub] status after vmgetvar #2 = $0
+[NTSYIN_STEP] Startup Step #48
+[vmfndvar] [*SYSTEM*]$AUTOMODE_OV  truncated to $AUTOMODE_OV
+[vmfndvar] [*SYSTEM*]$AP_AUTOMODE_DO truncated to $AP_AUTOMODE
+[NTSYIN_STEP] Startup Step #49
+[syinit] mosetvpr status <0>
+[NTSYIN_STEP] Startup Step #50
+[SMTPXML] SMTP option not loaded
+[NTSYIN_STEP] Startup Step #51
+[ERLOG] continue stat = 0x0
+[rcmplg] RCMCFG_BASE $7F63C8, rcmcfg_p $11F95444
+[rcmplg] iRConnect only works in COLDSTART
+[NTSYIN_STEP] Startup Step #52
+[syinisub] VMGR called to register program with MEMO
+[NTSYIN_STEP] Startup Step #53
+[NTSYIN_STEP] Startup Step #54
+[NTSYIN_STEP] Startup Step #55
+[NTSYIN_STEP] Startup Step #56
+[NTSYIN_STEP] Startup Step #57
+[pibefini] MOSPV_P is NULL!!
+[TPGL_InstID] allocated instance 0 1 0 255 
+[TPGL_InstID] allocated instance 1 2 0 255 
+[TPGL_InstID] allocated instance 2 3 0 255 
+[vmshadow_cleanup] Redirected from task 72 to TID_VMSC
+[NTSYIN_STEP] Startup Step #58
+[sytgini] gbls at $379ED7AC
+[sytginni]: *********** sytgiisr DB buffer found at $40500660 $406EB31C $76543210
+[sytimque]: trigger loaded 1
+[CHND] Low Priority Condition Handler started.
+[CHND] init done. starting scanning
+[tpmains_start] executing legacy mode case
+[NTSYIN_STEP] Startup Step #59
+syopinsp-Jog in Auto used: 1
+[SYINIT] OCTK started 380001
+[NTSYIN_STEP] Startup Step #60
+[NTSYIN_STEP] Startup Step #61
+[awscfg]: INVALID TRYOUT MODE 
+[awscfg]: R753 PM is not installed 
+[awscfg] eq 1 grp 1 
+[awscfg]: pw_dnet 0 
+[awcremon]: SCR_P(11F6D6C0) scr_p(11F6D6C0) VPR_P(E6EB6DC) VPR_BASE(7F6118) loop_time (8) itp_time (8) cond_time (8) 
+[sycgtp] LED time = 0 ms
+[sycgtp] EXT time = 0 ms
+[awexec0]: device (0) 
+[awexec0]: eq (1) 
+[awexec0]: str_len1 = 2 
+[awexec0]: h_addr1 =  
+[awexec0]: bootp_tab_p = 0 
+[awexec0]: ping_req_p = 11D8F684 
+[awexec0]: clear_req_p = 11D8F6AC 
+[awexec0]: io_cmnt_set_p = 40707FDC 
+[awexec0]: waiting 
+[pspg_addpx]Update num ps_motion to 20 from 1
+[pspg_addpx]Update num ps_cmos to 20 from 1
+[pspg_addpx]Update num ps_itmcnt to 400 from 1
+[vmimage_bakfile] FRB:s-progra.PRV at 03-DEC-26 16:41:26  (322)
+[vmimage_bakfile] FRB:s-progra.PRV at 03-DEC-26 16:41:26  (322)
+[vmimage_bakfile] FRB:s-progra.PRV at 03-DEC-26 16:41:26  (322)
+[vmimage_bakfile] FRB:s-progra.PRV at 03-DEC-26 16:41:26  (322)
+[vmimage_bakfile] FRB:s-progra.PRV at 03-DEC-26 16:41:26  (322)
+[vmimage_bakfile] FRB:s-progra.PRV at 03-DEC-26 16:41:26  (322)
+[vmimage_bakfile] FRB:s-progra.PRV at 03-DEC-26 16:41:26  (322)
+[vmimage_bakfile] FRB:s-progra.PRV at 03-DEC-26 16:41:26  (322)
+[vmimage_bakfile] FRB:s-progra.PRV at 03-DEC-26 16:41:26  (322)
+[vmimage_bakfile] FRB:s-progra.PRV at 03-DEC-26 16:41:26  (322)
+[vmimage_bakfile] FRB:s-progra.PRV at 03-DEC-26 16:41:26  (322)
+[vmimage_bakfile] FRB:s-progra.PRV at 03-DEC-26 16:41:26  (322)
+[vmimage_bakfile] FRB:s-progra.PRV at 03-DEC-26 16:41:26  (322)
+[vmimage_bakfile] FRB:s-progra.PRV at 03-DEC-26 16:41:26  (322)
+[vmimage_bakfile] FRB:s-progra.PRV at 03-DEC-26 16:41:26  (322)
+[vmimage_bakfile] FRB:s-progra.PRV at 03-DEC-26 16:41:26  (322)
+[vmimage_bakfile] FRB:s-progra.PRV at 03-DEC-26 16:41:26  (322)
+[vmimage_bakfile] FRB:s-progra.PRV at 03-DEC-26 16:41:26  (322)
+[vmimage_bakfile] FRB:s-progra.PRV at 03-DEC-26 16:41:26  (322)
+[NTSYIN_STEP] Startup Step #62
+"control1.com for V9.40P/57 (FD V9.40314)"
+"menu.com for V9.40P/57 (FD V9.40314)"
+"menucus.com complete"
+"menu.com complete"
+[vmimage_bakfile] FRB:s-system.PRV at 03-DEC-26 16:41:26  (322)
+[ASBN] started
+[SPRUNCMDF] status = 10B; "RUNTSK SID_HTTP" : CONTROL1.COM
+[spruncmdf] +++ no abort
+[vdat] wake up
+[vdat] oschggrp(112, 4, 0) 0x00000000
+[vdat] $vis_homing vmsetlim error $100006
+[vdat] $vp2n_cfg vmsetlim error $100006
+[KCL] failed to locate DEV_KCL_C but continuing
+[vtrn] wake up
+[vtrn] oschggrp(136, 4, 0) 0x00000000
+[vmimage_bakfile] FRB:svparam.PRV at 03-DEC-26 16:41:28  (322)
+[vmimage_bakfile] FRB:piparam.PRV at 03-DEC-26 16:41:28  (322)
+[vmimage_bakfile] FRB:cpparam.PRV at 03-DEC-26 16:41:28  (322)
+[vmimage_bakfile] FRB:mtparam.PRV at 03-DEC-26 16:41:28  (322)
+[vmimage_bakfile] FRB:dnparam.PRV at 03-DEC-26 16:41:28  (322)
+[vmimage_bakfile] FRB:s-system.PRV at 03-DEC-26 16:41:28  (322)
+[vmimage_bakfile] FRB:abcparam.PRV at 03-DEC-26 16:41:28  (322)
+[vmimage_bakfile] FRB:s-system.PRV at 03-DEC-26 16:41:28  (322)
+"ctrl1cus.com complete"
+"control1.com complete"
+[NTSYIN] userctrl.com file not found
+[NTSYIN_STEP] Startup Step #63
+[VMGR] program name:*SYSTEM* = $BIGALLOW[1].$PROG_NAME:*SYSTEM*; ($BIGALLOW[1].$INDEX:0)
+[VMGR] program name:*SYSTEM* = $BIGALLOW[15].$PROG_NAME:*SYSTEM*; ($BIGALLOW[15].$INDEX:0)
+[VMGR] variablename:$FLUI_RESULT = $BIGALLOW[15].$VAR_NAME:$FLUI_RESULT
+[syinit]CONTROL2 gp_made = 1, group = 1, rlibsoc=0
+"control2.com for V9.40P/57 (FD V9.40314)"
+[vmimage_bakfile] FRB:s-system.PRV at 03-DEC-26 16:41:28  (322)
+[vmimage_bakfile] FRB:muparam.PRV at 03-DEC-26 16:41:28  (322)
+[vmimage_bakfile] FRB:smparam.PRV at 03-DEC-26 16:41:28  (322)
+[vmimage_bakfile] FRB:tlparam.PRV at 03-DEC-26 16:41:28  (322)
+[vmimage_bakfile] FRB:tjparam.PRV at 03-DEC-26 16:41:28  (322)
+[vmimage_bakfile] FRB:piparam.PRV at 03-DEC-26 16:41:28  (322)
+[vmimage_bakfile] FRB:cpparam.PRV at 03-DEC-26 16:41:28  (322)
+[vmimage_bakfile] FRB:dcparam.PRV at 03-DEC-26 16:41:28  (322)
+[vmimage_bakfile] FRB:dnparam.PRV at 03-DEC-26 16:41:28  (322)
+[vmimage_bakfile] FRB:mtparam.PRV at 03-DEC-26 16:41:28  (322)
+[vmimage_bakfile] FRB:svparam.PRV at 03-DEC-26 16:41:28  (322)
+[vmimage_bakfile] FRB:aaparam.PRV at 03-DEC-26 16:41:28  (322)
+[vmimage_bakfile] FRB:msparam.PRV at 03-DEC-26 16:41:28  (322)
+[vmimage_bakfile] FRB:dgparam.PRV at 03-DEC-26 16:41:28  (322)
+[vmimage_bakfile] FRB:abcparam.PRV at 03-DEC-26 16:41:28  (322)
+[vmimage_bakfile] FRB:cbparam.PRV at 03-DEC-26 16:41:28  (322)
+"[swilib] Near beginning
+"[swilib] Near end
+"[swimest] Near beginning
+"[swioptn] Meas : (584       )"
+"[swioptn] LACs match, License is Authorized"
+"[swimest] Add Application"
+"[swimest] Add Language Features"
+"[swimest] Add Std Features"
+"[swimest] Add Robot Features"
+"[swimest] Add Demos"
+"[swimest] Add Options"
+"[swimest] Add Dependent Features"
+"[swimest] Check Orderfil Passed "
+"[swioptn] Meas : (584       )"
+"[swioptn] LACs match, License is Authorized"
+"[swioptn] license loaded"
+"[swimest] crunching pecs"
+"[swiserl] saving demo file"
+"[swiserl] DEMOFILE saved"
+[vmimage_bakfile] FRB:s-system.PRV at 03-DEC-26 16:41:28  (322)
+"[swimest] Near end
+"[swilib] Done with frs:init2.com"
+OPTN-018 No Language additions on this media
+[vmimage_bakfile] FRB:cbparam.PRV at 03-DEC-26 16:41:28  (322)
+"ctrl2cus.com complete"
+"Install Customization"
+"[SWICUST] Loading MED:CUSTOM.TX (virtual)"
+OPTN-018 No CUSTO additions on this media
+"control2.com complete"
+"init3.com for V9.40P/57 (FD V9.40314)"
+"Loading SVSH (Servo Schedule, Part I) "
+"Loading CRXA (CRX Arctool UI, Part I) "
+[scswapap] not swapping LORG, 1, 0
+[scswapap] not swapping LORG, 1, 0
+[scswapap] not swapping LORG, 1, 0
+[scswapap] not swapping LORG, 1, 0
+[scswapap] not swapping LORG, 1, 0
+[scswapap] not swapping SGLY, 2, 0
+[scswapap] not swapping SGLY, 2, 1
+"Loading SEND (PC Send Macros, Part I) "
+"Loading INST (iHMI Inst, Part I) "
+[scswapap] not swapping LORG, 1, 0
+[scswapap] not swapping LORG, 0, 0
+[scswapap] not swapping LORG, 1, 0
+[scswapap] not swapping LORG, 1, 0
+[scswapap] not swapping LORG, 1, 0
+[scswapap] not swapping LORG, 0, 0
+[scswapap] not swapping SGLY, 1, 0
+[scswapap] not swapping SGLY, 1, 1
+[scswapap] not swapping LORG, 0, 0
+[scswapap] not swapping SGLY, 1, 0
+[scswapap] not swapping SGLY, 1, 1
+[scswapap] not swapping LORG, 0, 0
+[scswapap] not swapping SGLY, 1, 0
+[scswapap] not swapping SGLY, 1, 1
+[scswapap] not swapping SGLY, 0, 0
+[scswapap] not swapping SGLY, 0, 1
+[scswapap] not swapping WNHD, 1, 0
+[scswapap] not swapping WNHD, 1, 1
+"Loading CMSC (Common shell core, Part I) "
+"Loading H510 (Kernel + Basic S/W, Part II) "
+"Loading R674 (Shape Generation II, Part II) "
+"Loading J742 (Customize Support, Part II) "
+"Loading SEND (PC Send Macros, Part II) "
+"Loading J716 (FTP Interface, Part II) "
+"Loading OPCO (Motion Optm. Core, Part II) "
+"Loading J882 (Torque Simulator I/F, Part II) "
+"Loading R663 (Constant Path, Part II) "
+"Loading J524 (TCP Speed Prediction, Part II) "
+"Loading J644 (Small Circle Accuracy, Part II) "
+"Loading J504 (Weaving, Part II) "
+"Loading R632 (KAREL, Part II) "
+"Loading R633 (Linear Distance, Part II) "
+"Loading R634 (Max Speed, Part II) "
+"Loading CMSC (Common shell core, Part II) "
+"Loading STYL (Common style select, Part II) "
+"Loading J881 (Ext weave sch, Part II) "
+"init3cus.com complete"
+"init3.com complete"
+[syinit]CONTROL2 command status  0
+[NTSYIN_STEP] Startup Step #64
+[SYINISUB] forcing user device UD1: was PATH:
+[FTP] FTP Interface V5.10
+[FTP] FTP debug addr = 4CFDCC28
+[FTP] Ethernet event flag received.
+[syinit] Setting VMGR for in-line calls
+[TPMAINS] Running volatil
+[NTSYIN_STEP] Startup Step #65
+[tpnvdt] Formating persistent storage
+[TPSPART] Found KAREL ATMSKCHG 200
+[TPSPART] Found KAREL ROBMAINT 201
+[TPSPART] Found KAREL SNGDATA 204
+[TPSPART] Found KAREL SNGCREAT 205
+[TPSPART] Found KAREL KRCFMAIN 208
+[TPSPART] Found KAREL KRCFCSTM 209
+[TPSPART] Found KAREL AWPROCED 213
+[TPSPART] Found KAREL AWPRRELV 215
+[TPSPART] Found KAREL EOATMENU 216
+[TPSPART] Found KAREL AWDBIMAF 218
+[TPSPART] Found KAREL AWDBEXAF 219
+[TPSPART] Found KAREL ATPRGADJ 930
+[TPSPART] Found KAREL ATWAITRL 931
+[TPSPART] Found KAREL ATPRSCRN 932
+[TPSPART] Found KAREL ATPASWRD 935
+[TPSPART] Found KAREL ATINSTAL 936
+[TPSPART] Found KAREL PGDEBUG2 937
+[TPKSINIT] dname -K943- not found devstat = 0 cfg $E5A7618
+[TPSPART] Found KAREL ATCELLIO 955
+[TPKSINIT] dname -K957- not found devstat = 0 cfg $E711FD4
+[TPSPART] Found KAREL ACTPSS 958
+[TPSPART] Found KAREL AWSETUP 962
+[TPKSINIT] dname -K972- not found devstat = 0 cfg $E723B94
+[TPKSINIT] dname -K973- not found devstat = 0 cfg $11FA590C
+[TPSPART] Found KAREL ATSOFTPA 992
+Result size = 596
+[SPRUNCMDF] status = 10001B; "VRCLEAR MTSETUP" : MTSETUP
+[vmfndvar] [*SYSTEM*]$SYSTEM_TIMER truncated to $SYSTEM_TIME
+[mmimage_validowner] Owner DEFAULT is not known
+[vmimage_bakfile] FRB:s-~s8.PRV at 03-DEC-26 16:41:30  (38)
+[mmimage_validowner] Owner DEFAULT is not known
+[vmimage_bakfile] FRB:s-~s9.PRV at 03-DEC-26 16:41:30  (38)
+[mmimage_validowner] Owner DEFAULT is not known
+[vmimage_bakfile] FRB:s-~sa.PRV at 03-DEC-26 16:41:30  (38)
+[mmimage_validowner] Owner DEFAULT is not known
+[vmimage_bakfile] FRB:s-~sb.PRV at 03-DEC-26 16:41:30  (38)
+[mmimage_validowner] Owner DEFAULT is not known
+[vmimage_bakfile] FRB:s-~sc.PRV at 03-DEC-26 16:41:30  (38)
+[mmimage_validowner] Owner DEFAULT is not known
+[vmimage_bakfile] FRB:s-~sd.PRV at 03-DEC-26 16:41:30  (38)
+[FTP] getservbyname failed
+[FTP] getservbyname failed
+[hcnetupt] synetrd failed FFFFFFFF
+[TPHCCOMM] bad tp ver format ..
+[tphlplod] No help option
+[NTSYIN_STEP] Startup Step #66
+[TPMAIN] AUTOUPDT.DAT is removed
+[syinisub] running @FRS:autoctrl.com
+[SPRUNCMDF] status = 2000E; "DEL MED:\00\TEMP\CJSETUP.VR" : FRS:autoctrl.com
+[spruncmdf] +++ no abort
+[SPRUNCMDF] status = 2000E; "DEL MED:\00\TEMP\CJPARAM.VR" : FRS:autoctrl.com
+[spruncmdf] +++ no abort
+[SPRUNCMDF] status = 2000E; "DEL MED:\00\TEMP\CSFSETUP.VR" : FRS:autoctrl.com
+[spruncmdf] +++ no abort
+[SPRUNCMDF] status = 2000E; "DEL MED:\00\TEMP\CSFPARAM.VR" : FRS:autoctrl.com
+[spruncmdf] +++ no abort
+[SPRUNCMDF] status = 2000E; "DEL MED:\00\TEMP\DTSETUP.VR" : FRS:autoctrl.com
+[spruncmdf] +++ no abort
+[SPRUNCMDF] status = 2000E; "DEL MED:\00\TEMP\DTPARAM.VR" : FRS:autoctrl.com
+[spruncmdf] +++ no abort
+[SPRUNCMDF] status = 2000E; "DEL MED:\00\TEMP\PIPARAM.VR" : FRS:autoctrl.com
+[spruncmdf] +++ no abort
+[SPRUNCMDF] status = 2000E; "DEL MED:\00\TEMP\PLPARAM.VR" : FRS:autoctrl.com
+[spruncmdf] +++ no abort
+[SPRUNCMDF] status = 2000E; "DEL MED:\00\TEMP\RLRAIL.VR" : FRS:autoctrl.com
+[spruncmdf] +++ no abort
+[SPRUNCMDF] status = 2000E; "DEL MED:\00\TEMP\RLRAILT4.VR" : FRS:autoctrl.com
+[spruncmdf] +++ no abort
+[SPRUNCMDF] status = 2000E; "DEL MED:\00\TEMP\SVPARAM.VR" : FRS:autoctrl.com
+[spruncmdf] +++ no abort
+[SPRUNCMDF] status = 2000E; "DEL MED:\00\TEMP\TJPARAM.VR" : FRS:autoctrl.com
+[spruncmdf] +++ no abort
+[SPRUNCMDF] status = 2000E; "DEL MED:\00\TEMP\TLPARAM.VR" : FRS:autoctrl.com
+[spruncmdf] +++ no abort
+[SPRUNCMDF] status = 2000E; "DEL MED:\00\TEMP\VCSETUP.VR" : FRS:autoctrl.com
+[spruncmdf] +++ no abort
+[SPRUNCMDF] status = 2000E; "DEL MED:\00\TEMP\VCPARAM.VR" : FRS:autoctrl.com
+[spruncmdf] +++ no abort
+[SPRUNCMDF] status = 2000E; "DEL MED:\00\TEMP\IASETUP.VR" : FRS:autoctrl.com
+[spruncmdf] +++ no abort
+[SPRUNCMDF] status = 2000E; "DEL MED:\00\TEMP\IAPARAM.VR" : FRS:autoctrl.com
+[spruncmdf] +++ no abort
+[SPRUNCMDF] status = 2000E; "DEL MED:\00\TEMP\DGSETUP.VR" : FRS:autoctrl.com
+[spruncmdf] +++ no abort
+[SPRUNCMDF] status = 2000E; "DEL MED:\00\TEMP\SVMOTOR.VR" : FRS:autoctrl.com
+[spruncmdf] +++ no abort
+[SPRUNCMDF] status = 2000E; "DEL MED:\00\TEMP\DGPARAM.VR" : FRS:autoctrl.com
+[spruncmdf] +++ no abort
+[SPRUNCMDF] status = 2000E; "DEL MED:\00\TEMP\WVSETUP.VR" : FRS:autoctrl.com
+[spruncmdf] +++ no abort
+[SPRUNCMDF] status = 2000E; "DEL MED:\00\TEMP\WVPARAM.VR" : FRS:autoctrl.com
+[spruncmdf] +++ no abort
+[SPRUNCMDF] status = 2000E; "DEL MED:\00\TEMP\SMSETUP.VR" : FRS:autoctrl.com
+[spruncmdf] +++ no abort
+[SPRUNCMDF] status = 2000E; "DEL MED:\00\TEMP\SMPARAM.VR" : FRS:autoctrl.com
+[spruncmdf] +++ no abort
+[SPRUNCMDF] status = 2000E; "DEL MED:\00\TEMP\MUSETUP.VR" : FRS:autoctrl.com
+[spruncmdf] +++ no abort
+[SPRUNCMDF] status = 2000E; "DEL MED:\00\TEMP\MUPARAM.VR" : FRS:autoctrl.com
+[spruncmdf] +++ no abort
+[SPRUNCMDF] status = 2000E; "DEL MED:\00\TEMP\RVSETUP.VR" : FRS:autoctrl.com
+[spruncmdf] +++ no abort
+[SPRUNCMDF] status = 2000E; "DEL MED:\00\TEMP\FCSETUP.VR" : FRS:autoctrl.com
+[spruncmdf] +++ no abort
+[SPRUNCMDF] status = 2000E; "DEL MED:\00\TEMP\FCPARAM.VR" : FRS:autoctrl.com
+[spruncmdf] +++ no abort
+[SPRUNCMDF] status = 2000E; "DEL MED:\00\TEMP\ICSETUP.VR" : FRS:autoctrl.com
+[spruncmdf] +++ no abort
+[SPRUNCMDF] status = 2000E; "DEL MED:\00\TEMP\ICPARAM.VR" : FRS:autoctrl.com
+[spruncmdf] +++ no abort
+[SPRUNCMDF] status = 2000E; "DEL MED:\00\TEMP\CPSETUP.VR" : FRS:autoctrl.com
+[spruncmdf] +++ no abort
+[SPRUNCMDF] status = 2000E; "DEL MED:\00\TEMP\CPPARAM.VR" : FRS:autoctrl.com
+[spruncmdf] +++ no abort
+[SPRUNCMDF] status = 2000E; "DEL MED:\00\TEMP\DCSETUP.VR" : FRS:autoctrl.com
+[spruncmdf] +++ no abort
+[SPRUNCMDF] status = 2000E; "DEL MED:\00\TEMP\DCPARAM.VR" : FRS:autoctrl.com
+[spruncmdf] +++ no abort
+[SPRUNCMDF] status = 2000E; "DEL MED:\00\TEMP\FSSBSET.VR" : FRS:autoctrl.com
+[spruncmdf] +++ no abort
+[SPRUNCMDF] status = 2000E; "DEL MED:\00\TEMP\SVMOTR2.VR" : FRS:autoctrl.com
+[spruncmdf] +++ no abort
+[SPRUNCMDF] status = 2000E; "DEL MED:\00\TEMP\RLKLCONS.VR" : FRS:autoctrl.com
+[spruncmdf] +++ no abort
+[SPRUNCMDF] status = 2000E; "DEL MED:\00\TEMP\RLSVEXT.VR" : FRS:autoctrl.com
+[spruncmdf] +++ no abort
+[SPRUNCMDF] status = 2000E; "DEL MED:\00\TEMP\AASETUP.VR" : FRS:autoctrl.com
+[spruncmdf] +++ no abort
+[SPRUNCMDF] status = 2000E; "DEL MED:\00\TEMP\AAPARAM.VR" : FRS:autoctrl.com
+[spruncmdf] +++ no abort
+[SPRUNCMDF] status = 2000E; "DEL MED:\00\TEMP\MSSETUP.VR" : FRS:autoctrl.com
+[spruncmdf] +++ no abort
+[SPRUNCMDF] status = 2000E; "DEL MED:\00\TEMP\MSPARAM.VR" : FRS:autoctrl.com
+[spruncmdf] +++ no abort
+[SPRUNCMDF] status = 2000E; "DEL MED:\00\TEMP\SESETUP.VR" : FRS:autoctrl.com
+[spruncmdf] +++ no abort
+[SPRUNCMDF] status = 2000E; "DEL MED:\00\TEMP\SEPARAM.VR" : FRS:autoctrl.com
+[spruncmdf] +++ no abort
+[SPRUNCMDF] status = 2000E; "DEL MED:\00\TEMP\RLSTHSCD.VR" : FRS:autoctrl.com
+[spruncmdf] +++ no abort
+[SPRUNCMDF] status = 2000E; "DEL MED:\00\TEMP\AXSETUP.VR" : FRS:autoctrl.com
+[spruncmdf] +++ no abort
+[SPRUNCMDF] status = 2000E; "DEL MED:\00\TEMP\AXPARAM.VR" : FRS:autoctrl.com
+[spruncmdf] +++ no abort
+[SPRUNCMDF] status = 2000E; "DEL MED:\00\TEMP\DNSETUP.VR" : FRS:autoctrl.com
+[spruncmdf] +++ no abort
+[SPRUNCMDF] status = 2000E; "DEL MED:\00\TEMP\DNPARAM.VR" : FRS:autoctrl.com
+[spruncmdf] +++ no abort
+[SPRUNCMDF] status = 2000E; "DEL MED:\00\TEMP\ABCSETUP.VR" : FRS:autoctrl.com
+[spruncmdf] +++ no abort
+[SPRUNCMDF] status = 2000E; "DEL MED:\00\TEMP\ABCPARAM.VR" : FRS:autoctrl.com
+[spruncmdf] +++ no abort
+"[swioptn] Meas : (584       )"
+"[swioptn] LACs match, License is Authorized"
+"[swimest] Add Application"
+"[swimest] Add Language Features"
+"[swimest] Add Std Features"
+"[swimest] Add Robot Features"
+"[swimest] Add Demos"
+"[swimest] Add Options"
+"[swimest] Add Dependent Features"
+"[swiupdt] MED:\CUSTOM\UPDTCUSA.COM not found "
+OPTN-017 No UPDATES on this media
+[SPRUNCMDF]control restrore sequence start
+[mmimage_fromupdate] processed 0 FROM TP programs in 14usec
+[osppc] Tick time changed -20000
+[ntsyin] VIRTUAL enabling all web options
+[SKMG] Socket Messaging Interface V5.22 @0x4CF21320
+[TELNET] start
+[TELNET] debug address 4D05204C
+[TELNET] Ethernet event flag received.
+[ntsyin] VIRTUAL setting $MSKSIGN=0
+[ntsyin] VIRTUAL setting $MSKCONREL=0
+[ntsyin] VIRTUAL setting $TG_EV_LEVEL=0
+[ntsyin] VIRTUAL setting $TG_SC_LEVEL=0
+VARS-054 Sysvars - V9.40197       7/8/2022 loaded
+[VMGR] program name:*SYSTEM* = $BIGALLOW[1].$PROG_NAME:*SYSTEM*; ($BIGALLOW[1].$INDEX:0)
+[VMGR] program name:*SYSTEM* = $BIGALLOW[15].$PROG_NAME:*SYSTEM*; ($BIGALLOW[15].$INDEX:0)
+[VMGR] variablename:$FLUI_RESULT = $BIGALLOW[15].$VAR_NAME:$FLUI_RESULT
+[vmiloadf] $GROUP created by SYSVARS.SV
+VARS-052 Variable $ALM_IF converted
+VARS-005 $DB_RECORD PC array length ignored
+VARS-023 Array len creation mismatch
+VARS-052 Variable $DCS_SGN converted
+VARS-052 Variable $DIAG_GRP converted
+VARS-052 Variable $HOSTC_CFG converted
+VARS-052 Variable $HOSTS_CFG converted
+[vmsvcpy] not reallocating $HSCD_GROUP because dimension 8 = MAX_NUM_GRPS
+VARS-005 $HSCD_GROUP PC array length ignored
+VARS-023 Array len creation mismatch
+VARS-052 Variable $IHMI_EDIT converted
+VARS-052 Variable $MRR2_GRP converted
+VARS-052 Variable $PARAM2_GRP converted
+VARS-005 $PGTRACECTL PC array length ignored
+VARS-023 Array len creation mismatch
+VARS-005 $PGTRACEDT PC array length ignored
+VARS-023 Array len creation mismatch
+VARS-052 Variable $PG_CFG converted
+VARS-052 Variable $PSLGTEMP converted
+VARS-054 Sysvars - V9.40197       7/8/2022 loaded
+VARS-052 Variable $ALM_IF converted
+VARS-005 $DB_RECORD PC array length ignored
+VARS-023 Array len creation mismatch
+VARS-052 Variable $DCS_SGN converted
+VARS-052 Variable $DIAG_GRP converted
+VARS-052 Variable $HOSTC_CFG converted
+VARS-052 Variable $HOSTS_CFG converted
+[vmsvcpy] not reallocating $HSCD_GROUP because dimension 8 = MAX_NUM_GRPS
+VARS-005 $HSCD_GROUP PC array length ignored
+VARS-023 Array len creation mismatch
+VARS-052 Variable $IHMI_EDIT converted
+VARS-052 Variable $MRR2_GRP converted
+VARS-052 Variable $PARAM2_GRP converted
+VARS-005 $PGTRACECTL PC array length ignored
+VARS-023 Array len creation mismatch
+VARS-005 $PGTRACEDT PC array length ignored
+VARS-023 Array len creation mismatch
+VARS-052 Variable $PG_CFG converted
+VARS-052 Variable $PSLGTEMP converted
+VARS-052 Variable $TABUI_DCS converted
+VARS-052 Variable $TABUI_EDIT converted
+VARS-052 Variable $TABUI_SCRN converted
+[vmiloadf] multi-segment load 2 segments
+[vmimage_bakfile] FRB:s-system.PRV at 03-DEC-26 16:41:56  (322)
+SYST-040 Operation mode AUTO Selected
+VARS-004 $NUMREG memory not updated
+VARS-023 Array len creation mismatch
+VARS-206 NUMREG.VR will load at startup
+VARS-054 Sysvars - V9.40197       7/8/2022 loaded
+VARS-054 Sysvars - V9.40197       7/8/2022 loaded
+VARS-054 Sysvars - V9.40197       7/8/2022 loaded
+VARS-054 Sysvars - V9.40197       7/8/2022 loaded
+VARS-054 Sysvars - V9.40197       7/8/2022 loaded
+VARS-054 Sysvars - V9.40197       7/8/2022 loaded
+VARS-054 Sysvars - V9.40197       7/8/2022 loaded
+[vmimage_bakfile] FRB:s-posreg.PRV at 03-DEC-26 16:41:58  (322)
+VARS-054 Sysvars - V9.40197       7/8/2022 loaded
+VARS-052 Variable $AWELOG converted
+VARS-052 Variable $AWEPCR converted
+VARS-052 Variable $AWEPOR converted
+VARS-052 Variable $AWSCFG converted
+VARS-052 Variable $AWSPCR converted
+VARS-054 Sysvars - V9.40197       7/8/2022 loaded
+VARS-054 Sysvars - V9.40197       7/8/2022 loaded
+VARS-054 Sysvars - V9.40197       7/8/2022 loaded
+VARS-054 Sysvars - V9.40197       7/8/2022 loaded
+VARS-054 Sysvars - V9.40197       7/8/2022 loaded
+VARS-054 Sysvars - V9.40197       7/8/2022 loaded
+VARS-054 Sysvars - V9.40197       7/8/2022 loaded
+VARS-054 Sysvars - V9.40197       7/8/2022 loaded
+VARS-054 Sysvars - V9.40197       7/8/2022 loaded
+VARS-052 Variable $RCMCFG converted
+[TPFRESTR] status from cptable_exec = 0x2000E
+[TPFRESTR] table_p.file_name = SYSPASS.SV
+FILE-063 (MED:\00\TEMP\SYSPASS.SV) is not loaded
+FILE-014 File not found
+VARS-054 Sysvars - V9.40197       7/8/2022 loaded
+[vmsvcpy] NOT Creating variables for AAVMMAIN
+[vmimage_bakfile] FRB:awsetup.PRV at 03-DEC-26 16:42:04  (322)
+[vmimage_bakfile] FRB:bicsetup.PRV at 03-DEC-26 16:42:04  (322)
+[vmimage_bakfile] FRB:cbparam.PRV at 03-DEC-26 16:42:04  (322)
+[vmimage_bakfile] FRB:tpfdef.PRV at 03-DEC-26 16:42:08  (322)
+VARS-004 $NUMREG memory not updated
+VARS-023 Array len creation mismatch
+[vmimage_bakfile] FRB:s-numreg.PRV at 03-DEC-26 16:42:08  (322)
+VARS-206 NUMREG.VR will load at startup
+[vmimage_bakfile] FRB:s-posreg.PRV at 03-DEC-26 16:42:10  (322)
+[vmimage_bakfile] FRB:s-strreg.PRV at 03-DEC-26 16:42:10  (322)
+[vmimage_bakfile] FRB:swiupdt.PRV at 03-DEC-26 16:42:10  (322)
+[vmimage_bakfile] FRB:captc_lc.PRV at 03-DEC-26 16:42:10  (322)
+[vmimage_bakfile] FRB:higold_mes.PRV at 03-DEC-26 16:42:10  (322)
+[vmimage_bakfile] FRB:acset.PRV at 03-DEC-26 16:42:12  (322)
+TPIF-218 MED:\00\TEMP\GETDATA.TP failed to load
+MEMO-006 Protection error occurred
+TPIF-218 MED:\00\TEMP\REQMENU.TP failed to load
+MEMO-006 Protection error occurred
+TPIF-218 MED:\00\TEMP\SENDDATA.TP failed to load
+MEMO-006 Protection error occurred
+TPIF-218 MED:\00\TEMP\SENDEVNT.TP failed to load
+MEMO-006 Protection error occurred
+TPIF-218 MED:\00\TEMP\SENDSYSV.TP failed to load
+MEMO-006 Protection error occurred
+[spruncmdf] Did xcopy, from: MED:\00\TEMP\FR\*.* to: FR:\*.*, with stat:0
+[spruncmdf] Did xcopy, from: MED:\00\TEMP\FRA\*.* to: FRA:\*.*, with stat:0
+Error - file MED:\IMGALL.COM is being opened for writing.
+Error - file \IMGALL.COM is being opened for writing.
+[sprun] Found 1048176787 files in initload
+[SPRUN] Restarting CTRL sequence
+[syrestart] ID $31 type 1D baud 31 version P
+[SYRESTART] Running volatil and control3
+"control3.com for V9.40P/57 (FD V9.40314)"
+[SPRUNCMDF] status = 10001B; "VRCLEAR swiupdt" : SWIUPDT
+[spruncmdf] +++ no abort
+"ctrl3cus.com complete"
+"control3.com complete"
+[vminit_restart] sending packet to UTIL
+[vminit_restart] Saving variable context
+[vmshadow_cleanup] Redirected from task 170 to TID_VMSC
+[vmimage_bakfile] FRB:s-tppram.PRV at 03-DEC-26 16:42:18  (322)
+[vmimage_bakfile] FRB:atshell.PRV at 03-DEC-26 16:42:18  (322)
+[vmimage_bakfile] FRB:s-system.PRV at 03-DEC-26 16:42:18  (322)
+[vmimage_bakfile] FRB:s-progra.PRV at 03-DEC-26 16:42:18  (322)
+[vmimage_bakfile] FRB:swiupdt.PRV at 03-DEC-26 16:42:18  (322)
+[vminit_restart] complete
+[SYRESTART] switching modes from 1 to 1
+[pal_reset] Restarting system
+Switching states: old = STARTUP   new = RESTART 
+Tick            Avg: 4.949 ms, Min: 0.000 ms, Max: 5018.748 ms, ticks: 19034
+Execution times Avg: 0.020 ms, Min: 0.000 ms, Max: 1.168 ms
+Switching states: old = RESTART   new = STARTUP 
+[ntinit] TmpWrk  BaseAddress: 0x10550000 RegionSize:  27648KB Protections: 0x00000004
+[ntinit] TmpWrk2 BaseAddress: 0x06FB0000 RegionSize: 122880KB Protections: 0x00000004
+[ntinit] TmpWrk3 BaseAddress: 0x25000000 RegionSize: 378880KB Protections: 0x00000004
+[NTINIT] Frequency 10000000, Ticks/ms 10000 BusClock 40000000
+[IEWTQ] Count = 0 add to head/tail task: 199  cnt: 24  pri: 10
+[osppc] Virtual Clock timer device resolution discovery suceeded, min res: 1 ms
+[NTPORT] Ready for connections at 9099
+[NTPORT] Ready for connections at 9101
+[NTPORT] Ready for connections at 9102
+[NTPORT] Ready for connections at 9103
+[OSSERV] VIRTUAL not doing multi-processing service
+[mktskmem] use static 1024 pages for tid: 159
+Console Monitor (main)
+main bus clock 40
+main PCB version 4
+[ostkinit] TPWDOG_CHK $0
+[DSFL] MAIN V8.90 PCMCIA-ATA USB RD@0x0 (-200) dfdevtbl@0x4CB6EA69
+[ksinitsk] syin continues
+Updated $MC_PATH = C:\Users\H\DOCUME~1\MYWORK~1\Mes\Robot_1\MC
+Updated $MED_PATH to = C:\ProgramData\FANUC\FRVRC Media\V9.40
+Updated $UD1_PATH to = C:\Users\H\DOCUME~1\MYWORK~1\Mes\Robot_1\UD1
+Updated $UD2_PATH to = C:\Users\H\DOCUME~1\MYWORK~1\Mes\Robot_1\UD2
+Updated $UT1_PATH to = C:\Users\H\DOCUME~1\MYWORK~1\Mes\Robot_1\UT1
+[syinit] bootrom time: 54753 ms
+[syinit] ** CONTROLLED START **
+[syinit] System Version V9.40356       3/1/2024
+[ERLOG] Waiting for UIF to start up
+[syinisb0]VIRTUAL case,setting master_p->initializing to FALSE
+[syinisb0] Load table id=0x31 typ=0x1D baud=0x31
+[syinisb0] osxsndpkt F_INIT packet 0x0
+[ostkinit] ID $31 type 1D baud 31 version P
+[ostkinit] TP Baud Rate 19200
+[NTPORT] accept connection
+[syinisb0] F_INIT complete 0x0
+[syinit] ** CONTROLLED START **
+[spinit] featuremod ptrs
+[dpinit] setting cur lang to NULL
+[dpsetlng] setting cur lang to DEFAULT     
+[tppascon_config] wait for EVB_SPINITDONE
+[syinit] start at 03-DEC-26 16:42:20 
+[sycfgmen] cfgmenu_p 0x407C4CE4
+[ostkinit] sending F_WRIT to 201
+[ostkinit] TPWDOG_CHK+2 $1000
+[ostkinit] sending F_READ to 201
+[syinisb0] tpid check ltp = 0x7F2FC0, tpid = 49
+[NTSYIN_STEP] Startup Step #67
+VMGR for R-30iB V8.30
+[mktskmem] use static 2000 pages for tid:  52
+[mktskmem] use static 2405 pages for tid: 322
+[vmshadow_periodic] Normal power shutdown state = 0
+[vminit] Loading 2 temp 153002876 remaining of 154052600
+[vminit_loadctx] Loaded FRB:\S-SYSTEM.PRV only
+[vminit_loadctx] Loaded FRB:\S-INTERN.PRV only
+[vminit_loadctx] Loaded FRB:\S-TPPRAM.PRV only
+[vminit_loadctx] Done Loading Time = 25556us
+[vminit] after 2 temp 150649764 remaining of 154052600, took 0ms
+[NTSYIN_STEP] Startup Step #68
+[NTFRCPY] Did not load \TMILIB.DLL
+[NTSYIN_STEP] Startup Step #69
+[syinit] spmk2tsk(HTCG), status = $0
+[TX] Start
+[cmt_main] Comet server extension starting
+[PMON] PC Monitor Task
+[pmon] error read dblovrd_enb
+[rpcm] create TCP/IP RPC service
+[svctcp_create] RPCMAIN Server ready for connections on 3002
+[rpcm] call softparts to register service
+[rpcdaqs] register RPCDAQS service
+[rpcm] wait for connection
+[HTCG] CGTP WEB Server starting
+Web Enhancements installed
+[HTCG]: Binding to tcp port number 3080
+[HTCG] ready for connections, calling HCFC_STARTUP_C
+[PMON] Connecting to COMET
+[PMON] Connect ID is 379C7AEC
+[cmt_main_init] PMON connected $379C7AEC
+[syinit] spmk2tsk(HTTP), status = $0
+[HTTP] WEB Server starting
+Web Enhancements installed
+[HTTP]: Binding to tcp port number 80
+[HTTP] ready for connections
+[syinisb0] Legacy 2, tpid = 49
+[dpsetlng] setting cur lang to DEFAULT     
+[tppascon_config] wait for EVB_SPINITDONE
+[dpimage_restctx] Loading DEFAULT      dictionaries pool_avail = 150173928
+[dpimage_restctx] Ref time cached:120ms nocache:620ms, Numfiles = 342 Time 0ms
+[dpimage_restctx] Dictionaries loaded pool_avail = 148608724
+[dpsetlng] setting cur lang to ENGLISH     
+[dpimage_unload] Unloading DEFAULT      dictionaries pool_avail = 311855600
+[dpimage_unload] Dictionaries unloaded pool_avail = 311855600
+[dpimage_restctx] Loading ENGLISH      dictionaries pool_avail = 311855600
+[dpimage_restctx] Ref time cached:120ms nocache:620ms, Numfiles = 344 Time 0ms
+[dpimage_restctx] Dictionaries loaded pool_avail = 311855600
+[tppascon_config] wait for EVB_SPINITDONE
+[NTSYIN_STEP] Startup Step #70
+[SYINISB0] Loading main system softparts please wait ...
+[NTFRCPY] Did not load \CBNOTIFY.DLL
+[NTFRCPY] Did not load \DCSTSK.DLL
+[NTFRCPY] Did not load \DHCP.DLL
+[NTFRCPY] Did not load \IOSLCTSK.DLL
+[NTFRCPY] Did not load \PWMAINSP.DLL
+[NTFRCPY] Did not load \SNTP.DLL
+[NTFRCPY] Did not load \SYUSRCPY.DLL
+[NTFRCPY] Did not load \TPFICD.DLL
+[NTFRCPY] Did not load \UECK.DLL
+[SYSINISB0] spspload reference time 44355 ms, This Time 54ms
+[vminit] Loading 3 temp 150080416 remaining of 154052600
+[vminit_loadctx] Loading all files (VMGR/PVAR Suspended)
+[vminit_loadctx] Done Loading Time = 51358us
+[vmshadow_cleanup] Redirected from task 187 to TID_VMSC
+[vminit] after 3 temp 143920476 remaining of 154052600, took 0ms
+[Syin] Mobo start 0xFFFFFFFF
+[NTSYIN_STEP] Startup Step #71
+[SYINISB)] total time 648
+[NTSYIN_STEP] Startup Step #72
+[NTSYIN_STEP] Startup Step #73
+[SYINISUB] Saving user device UD1:
+[NTSYIN_STEP] Startup Step #74
+[SNPX] Client_Type 1, Port 18245
+[SNPX] Client_Type 2, Port 60008
+[ostksock_timeout] g_ce_mode 0
+[ostksock_create] Socket 1460 binding to IP port # 60004
+[ostksock_create] T-X IP address <001.001.001.011>
+[NTSYIN_STEP] Startup Step #75
+[syinit] : calling iosetup
+[CIP] CIP I/O Server 0x4D311000
+[CIP] CIP Messaging Server V8.20P/03 @0x4D291000
+[tpcputl] Options loaded: lite 0 Option 0
+[CIP] CIP I/O Producer V8.20P/03 @0x4D261000
+[CIP] CIP Scanner V6.3109 @0x4D2F1D17
+[cipprod] Error in binding 0x2741
+[vmimage_bakfile] FRB:s-numreg.PRV at 03-DEC-26 16:42:22  (322)
+[vmimage_bakfile] FRB:s-numreg.PRV at 03-DEC-26 16:42:22  (322)
+[ripini] Initializing
+[rosip] Entering baseinit, waiting on packet rate =2
+[ripini] Sending init packet 1, 392, 0x11408DF4
+[rosip] Initialization not successful
+[NTSYIN_STEP] Startup Step #76
+[NTSYIN_STEP] Startup Step #77
+[syinisub] Memory manager started
+[mmimage_init2] TP DRAM Imaging system startup
+Loading 62 TPP programs
+[mmimage_dramdummies] created 62 (100 percent) SHADOW TP programs status = 0x0 in 19775 usec
+[NTSYIN_STEP] Startup Step #78
+[NTSYIN_STEP] Startup Step #79
+[NTSYIN_STEP] Startup Step #80
+[NTSYIN_STEP] Startup Step #81
+[syinit] mosetvpr status #2<0>
+
+[syinisub] status after vmgetvar #2 = $0
+[NTSYIN_STEP] Startup Step #82
+[vmfndvar] [*SYSTEM*]$AUTOMODE_OV  truncated to $AUTOMODE_OV
+[vmfndvar] [*SYSTEM*]$AP_AUTOMODE_DO truncated to $AP_AUTOMODE
+[NTSYIN_STEP] Startup Step #83
+[syinit] mosetvpr status <0>
+[NTSYIN_STEP] Startup Step #84
+[SMTPXML] SMTP option not loaded
+[NTSYIN_STEP] Startup Step #85
+[ERLOG] continue stat = 0x0
+[rcmplg] RCMCFG_BASE $7F63C8, rcmcfg_p $E5BE3E0
+[rcmplg] iRConnect only works in COLDSTART
+VARS-207 NUMREG.VR loaded at startup
+[NTSYIN_STEP] Startup Step #86
+[syinisub] VMGR called to register program with MEMO
+[NTSYIN_STEP] Startup Step #87
+[NTSYIN_STEP] Startup Step #88
+[NTSYIN_STEP] Startup Step #89
+[vmimage_bakfile] FRB:s-system.PRV at 03-DEC-26 16:42:22  (322)
+[NTSYIN_STEP] Startup Step #90
+[NTSYIN_STEP] Startup Step #91
+[pibefini] MOSPV_P is NULL!!
+[TPGL_InstID] allocated instance 0 1 0 255 
+[TPGL_InstID] allocated instance 1 2 0 255 
+[TPGL_InstID] allocated instance 2 3 0 255 
+[vmshadow_cleanup] Redirected from task 72 to TID_VMSC
+[NTSYIN_STEP] Startup Step #92
+[sytgini] gbls at $379D87A4
+[sytginni]: *********** sytgiisr DB buffer found at $40500660 $406EB31C $76543210
+[sytimque]: trigger loaded 1
+[CHND] Low Priority Condition Handler started.
+[CHND] init done. starting scanning
+[tpmains_start] executing legacy mode case
+[NTSYIN_STEP] Startup Step #93
+syopinsp-Jog in Auto used: 1
+[SYINIT] OCTK started 380001
+[NTSYIN_STEP] Startup Step #94
+[NTSYIN_STEP] Startup Step #95
+[awscfg]: INVALID TRYOUT MODE 
+[awscfg]: R753 PM is not installed 
+[awscfg] eq 1 grp 1 
+[awscfg]: pw_dnet 0 
+[awcremon]: SCR_P(E5946A4) scr_p(E5946A4) VPR_P(E6E8A44) VPR_BASE(7F6118) loop_time (8) itp_time (8) cond_time (8) 
+[sycgtp] LED time = 0 ms
+[sycgtp] EXT time = 0 ms
+[awexec0]: device (0) 
+[awexec0]: eq (1) 
+[awexec0]: str_len1 = 2 
+[awexec0]: h_addr1 =  
+[awexec0]: bootp_tab_p = 0 
+[awexec0]: ping_req_p = 11E4C4B8 
+[awexec0]: clear_req_p = 11E4C4E0 
+[awexec0]: io_cmnt_set_p = 40707FDC 
+[awexec0]: waiting 
+[vmimage_bakfile] FRB:s-progra.PRV at 03-DEC-26 16:42:22  (322)
+[vmimage_bakfile] FRB:s-progra.PRV at 03-DEC-26 16:42:22  (322)
+[vmimage_bakfile] FRB:s-progra.PRV at 03-DEC-26 16:42:22  (322)
+[vmimage_bakfile] FRB:s-progra.PRV at 03-DEC-26 16:42:22  (322)
+[vmimage_bakfile] FRB:s-progra.PRV at 03-DEC-26 16:42:22  (322)
+[vmimage_bakfile] FRB:s-progra.PRV at 03-DEC-26 16:42:22  (322)
+[vmimage_bakfile] FRB:s-progra.PRV at 03-DEC-26 16:42:22  (322)
+[vmimage_bakfile] FRB:s-progra.PRV at 03-DEC-26 16:42:22  (322)
+[vmimage_bakfile] FRB:s-progra.PRV at 03-DEC-26 16:42:22  (322)
+[vmimage_bakfile] FRB:s-progra.PRV at 03-DEC-26 16:42:22  (322)
+[vmimage_bakfile] FRB:s-progra.PRV at 03-DEC-26 16:42:22  (322)
+[vmimage_bakfile] FRB:s-progra.PRV at 03-DEC-26 16:42:22  (322)
+[vmimage_bakfile] FRB:s-progra.PRV at 03-DEC-26 16:42:22  (322)
+[vmimage_bakfile] FRB:s-progra.PRV at 03-DEC-26 16:42:22  (322)
+[vmimage_bakfile] FRB:s-progra.PRV at 03-DEC-26 16:42:22  (322)
+[vmimage_bakfile] FRB:s-progra.PRV at 03-DEC-26 16:42:22  (322)
+[vmimage_bakfile] FRB:s-progra.PRV at 03-DEC-26 16:42:22  (322)
+[vmimage_bakfile] FRB:s-progra.PRV at 03-DEC-26 16:42:22  (322)
+[vmimage_bakfile] FRB:s-progra.PRV at 03-DEC-26 16:42:22  (322)
+[vmimage_bakfile] FRB:s-progra.PRV at 03-DEC-26 16:42:22  (322)
+[vmimage_bakfile] FRB:s-progra.PRV at 03-DEC-26 16:42:22  (322)
+[vmimage_bakfile] FRB:s-progra.PRV at 03-DEC-26 16:42:22  (322)
+[vmimage_bakfile] FRB:s-progra.PRV at 03-DEC-26 16:42:22  (322)
+[vmimage_bakfile] FRB:s-progra.PRV at 03-DEC-26 16:42:22  (322)
+[vmimage_bakfile] FRB:s-progra.PRV at 03-DEC-26 16:42:22  (322)
+[vmimage_bakfile] FRB:s-progra.PRV at 03-DEC-26 16:42:22  (322)
+[vmimage_bakfile] FRB:s-progra.PRV at 03-DEC-26 16:42:22  (322)
+[vmimage_bakfile] FRB:s-progra.PRV at 03-DEC-26 16:42:22  (322)
+[vmimage_bakfile] FRB:s-progra.PRV at 03-DEC-26 16:42:22  (322)
+[vmimage_bakfile] FRB:s-progra.PRV at 03-DEC-26 16:42:22  (322)
+[vmimage_bakfile] FRB:s-progra.PRV at 03-DEC-26 16:42:22  (322)
+[vmimage_bakfile] FRB:s-progra.PRV at 03-DEC-26 16:42:22  (322)
+[NTSYIN_STEP] Startup Step #96
+"control1.com for V9.40P/57 (FD V9.40314)"
+"menu.com for V9.40P/57 (FD V9.40314)"
+"menucus.com complete"
+"menu.com complete"
+[vmimage_bakfile] FRB:swiupdt.PRV at 03-DEC-26 16:42:22  (322)
+[ASBN] started
+[SPRUNCMDF] status = 10B; "RUNTSK SID_HTTP" : CONTROL1.COM
+[spruncmdf] +++ no abort
+[vdat] wake up
+[vdat] oschggrp(112, 4, 0) 0x00000000
+[vdat] $vis_homing vmsetlim error $100006
+[vdat] $vp2n_cfg vmsetlim error $100006
+[KCL] failed to locate DEV_KCL_C but continuing
+[vtrn] wake up
+[vtrn] oschggrp(136, 4, 0) 0x00000000
+[vmimage_bakfile] FRB:svparam.PRV at 03-DEC-26 16:42:22  (322)
+[vmimage_bakfile] FRB:piparam.PRV at 03-DEC-26 16:42:22  (322)
+[vmimage_bakfile] FRB:cpparam.PRV at 03-DEC-26 16:42:22  (322)
+[vmimage_bakfile] FRB:cbparam.PRV at 03-DEC-26 16:42:22  (322)
+[vmimage_bakfile] FRB:mtparam.PRV at 03-DEC-26 16:42:22  (322)
+[vmimage_bakfile] FRB:dnparam.PRV at 03-DEC-26 16:42:22  (322)
+[vmimage_bakfile] FRB:abcparam.PRV at 03-DEC-26 16:42:22  (322)
+"ctrl1cus.com complete"
+"control1.com complete"
+[NTSYIN] userctrl.com file not found
+[NTSYIN_STEP] Startup Step #97
+[NTSYIN_STEP] Startup Step #98
+[SYINISUB] restored user device UD1:
+[FTP] FTP Interface V5.10
+[FTP] FTP debug addr = 4CFDCC28
+[FTP] Ethernet event flag received.
+[syinit] Setting VMGR for in-line calls
+[TPMAINS] Running volatil
+[NTSYIN_STEP] Startup Step #99
+[tpnvdt] Formating persistent storage
+[TPSPART] Found KAREL ATMSKCHG 200
+[TPSPART] Found KAREL ROBMAINT 201
+[TPSPART] Found KAREL SNGDATA 204
+[TPSPART] Found KAREL SNGCREAT 205
+[TPSPART] Found KAREL KRCFMAIN 208
+[TPSPART] Found KAREL KRCFCSTM 209
+[TPSPART] Found KAREL AWPROCED 213
+[TPSPART] Found KAREL AWPRRELV 215
+[TPSPART] Found KAREL EOATMENU 216
+[TPSPART] Found KAREL AWDBIMAF 218
+[TPSPART] Found KAREL AWDBEXAF 219
+[TPSPART] Found KAREL ATPRGADJ 930
+[TPSPART] Found KAREL ATWAITRL 931
+[TPSPART] Found KAREL ATPRSCRN 932
+[TPSPART] Found KAREL ATPASWRD 935
+[TPSPART] Found KAREL ATINSTAL 936
+[TPSPART] Found KAREL PGDEBUG2 937
+[TPKSINIT] dname -K943- not found devstat = 0 cfg $11FA377C
+[TPSPART] Found KAREL ATCELLIO 955
+[TPKSINIT] dname -K957- not found devstat = 0 cfg $E71437C
+[TPSPART] Found KAREL ACTPSS 958
+[TPSPART] Found KAREL AWSETUP 962
+[TPKSINIT] dname -K972- not found devstat = 0 cfg $E74B804
+[TPKSINIT] dname -K973- not found devstat = 0 cfg $11EC5F50
+[TPSPART] Found KAREL ATSOFTPA 992
+Result size = 596
+[vmfndvar] [*SYSTEM*]$SYSTEM_TIMER truncated to $SYSTEM_TIME
+[kdefine] Prot not registered=_SMC:
+[kdefine] Prot not registered=_SMC:
+[FTP] getservbyname failed
+[osppc] Tick time changed -20000
+SEC -001 Security Config Mismatch
+[ntsyin] VIRTUAL enabling all web options
+[SKMG] Socket Messaging Interface V5.22 @0x4CF21320
+[TELNET] start
+[TELNET] debug address 4D05204C
+[TELNET] Ethernet event flag received.
+[ntsyin] VIRTUAL setting $MSKSIGN=0
+[ntsyin] VIRTUAL setting $MSKCONREL=0
+[ntsyin] VIRTUAL setting $TG_EV_LEVEL=0
+[ntsyin] VIRTUAL setting $TG_SC_LEVEL=0
+[TPHCCOMM] bad tp ver format ..
+[tphlplod] No help option
+[NTSYIN_STEP] Startup Step #100
+[NTSYIN_STEP] Startup Step #101
+[sfstpsl] init $SEL_HOTSTRT
+[tpmains] ready at 03-DEC-26 16:42:28 
+[mmimage_fromupdate] processed 0 FROM TP programs in 14usec
+No R895 Extend Arc Start Data
+[NTPORT] accept connection
+[NTPORT] accept connection
+[syrestart] ID $31 type 1D baud 31 version P
+[SYRESTART] Running volatil and control3
+"control3.com for V9.40P/57 (FD V9.40314)"
+[SPRUNCMDF] status = 10001B; "VRCLEAR swiupdt" : SWIUPDT
+[spruncmdf] +++ no abort
+"ctrl3cus.com complete"
+"control3.com complete"
+[vminit_restart] sending packet to UTIL
+[vminit_restart] Saving variable context
+[vmshadow_cleanup] Redirected from task 170 to TID_VMSC
+[vmimage_bakfile] FRB:s-system.PRV at 03-DEC-26 16:42:36  (322)
+[vmimage_bakfile] FRB:s-progra.PRV at 03-DEC-26 16:42:36  (322)
+[vmimage_bakfile] FRB:swiupdt.PRV at 03-DEC-26 16:42:36  (322)
+[vminit_restart] complete
+[NTSYIN] userctrl2.com file not found
+[SYRESTART] switching modes from 1 to 2
+[pal_reset] Restarting system
+Switching states: old = STARTUP   new = RESTART 
+Tick            Avg: 4.788 ms, Min: 0.000 ms, Max: 5018.748 ms, ticks: 23137
+Execution times Avg: 0.019 ms, Min: 0.000 ms, Max: 1.168 ms
+Switching states: old = RESTART   new = STARTUP 
+[ntinit] TmpWrk  BaseAddress: 0x10550000 RegionSize:  27648KB Protections: 0x00000004
+[ntinit] TmpWrk2 BaseAddress: 0x06FB0000 RegionSize: 122880KB Protections: 0x00000004
+[ntinit] TmpWrk3 BaseAddress: 0x25000000 RegionSize: 378880KB Protections: 0x00000004
+[NTINIT] Frequency 10000000, Ticks/ms 10000 BusClock 40000000
+[IEWTQ] Count = 0 add to head/tail task: 199  cnt: 24  pri: 10
+[osppc] Virtual Clock timer device resolution discovery suceeded, min res: 1 ms
+[NTPORT] Ready for connections at 9099
+[NTPORT] Ready for connections at 9101
+[NTPORT] Ready for connections at 9102
+[NTPORT] Ready for connections at 9103
+[OSSERV] VIRTUAL not doing multi-processing service
+[mktskmem] use static 1024 pages for tid: 159
+Console Monitor (main)
+main bus clock 40
+main PCB version 4
+[ostkinit] TPWDOG_CHK $0
+[DSFL] MAIN V8.90 PCMCIA-ATA USB RD@0x0 (-200) dfdevtbl@0x4CB6EA69
+[ksinitsk] syin continues
+Updated $MC_PATH = C:\Users\H\DOCUME~1\MYWORK~1\Mes\Robot_1\MC
+Updated $MED_PATH to = C:\ProgramData\FANUC\FRVRC Media\V9.40
+Updated $UD1_PATH to = C:\Users\H\DOCUME~1\MYWORK~1\Mes\Robot_1\UD1
+Updated $UD2_PATH to = C:\Users\H\DOCUME~1\MYWORK~1\Mes\Robot_1\UD2
+Updated $UT1_PATH to = C:\Users\H\DOCUME~1\MYWORK~1\Mes\Robot_1\UT1
+[syinit] bootrom time: 71566 ms
+[syinit] ** COLD START **
+[syinit] System Version V9.40356       3/1/2024
+[ERLOG] Waiting for UIF to start up
+[syinisb0]VIRTUAL case,setting master_p->initializing to FALSE
+[syinisb0] Load table id=0x31 typ=0x1D baud=0x31
+[syinisb0] osxsndpkt F_INIT packet 0x0
+[ostkinit] ID $31 type 1D baud 31 version P
+[ostkinit] TP Baud Rate 19200
+[NTPORT] accept connection
+[syinisb0] F_INIT complete 0x0
+[syinit] ** COLD START **
+[spinit] featuremod ptrs
+[dpinit] setting cur lang to NULL
+[dpsetlng] setting cur lang to DEFAULT     
+[tppascon_config] wait for EVB_SPINITDONE
+[syinit] start at 03-DEC-26 16:42:38 
+[sycfgmen] cfgmenu_p 0x407C4CE4
+[ostkinit] sending F_WRIT to 201
+[ostkinit] TPWDOG_CHK+2 $1000
+[ostkinit] sending F_READ to 201
+[syinisb0] tpid check ltp = 0x7F2FC0, tpid = 49
+[NTSYIN_STEP] Startup Step #102
+VMGR for R-30iB V8.30
+[mktskmem] use static 2000 pages for tid:  52
+[mktskmem] use static 2405 pages for tid: 322
+[vmshadow_periodic] Normal power shutdown state = 0
+[vminit] Loading 2 temp 153002876 remaining of 154052600
+[vminit_loadctx] Loaded FRB:\S-SYSTEM.PRV only
+[vminit_loadctx] Loaded FRB:\S-INTERN.PRV only
+[vminit_loadctx] Loaded FRB:\S-TPPRAM.PRV only
+[vminit_loadctx] Done Loading Time = 29488us
+[vminit] after 2 temp 150649512 remaining of 154052600, took 0ms
+[NTSYIN_STEP] Startup Step #103
+[NTFRCPY] Did not load \TMILIB.DLL
+[NTSYIN_STEP] Startup Step #104
+[syinit] spmk2tsk(HTCG), status = $0
+[TX] Start
+[cmt_main] Comet server extension starting
+[PMON] PC Monitor Task
+[pmon] error read dblovrd_enb
+[rpcm] create TCP/IP RPC service
+[svctcp_create] RPCMAIN Server ready for connections on 3002
+[rpcm] call softparts to register service
+[rpcdaqs] register RPCDAQS service
+[rpcm] wait for connection
+[HTCG] CGTP WEB Server starting
+Web Enhancements installed
+[HTCG]: Binding to tcp port number 3080
+[HTCG] ready for connections, calling HCFC_STARTUP_C
+[PMON] Connecting to COMET
+[PMON] Connect ID is 379C7AEC
+[cmt_main_init] PMON connected $379C7AEC
+[syinit] spmk2tsk(HTTP), status = $0
+[HTTP] WEB Server starting
+Web Enhancements installed
+[HTTP]: Binding to tcp port number 80
+[HTTP] ready for connections
+[syinisb0] Legacy 2, tpid = 49
+[dpsetlng] setting cur lang to ENGLISH     
+[tppascon_config] wait for EVB_SPINITDONE
+[dpimage_unload] Unloading DEFAULT      dictionaries pool_avail = 150173676
+[dpimage_unload] Dictionaries unloaded pool_avail = 150174920
+[dpimage_restctx] Loading ENGLISH      dictionaries pool_avail = 150174920
+[dpimage_restctx] Ref time cached:120ms nocache:620ms, Numfiles = 344 Time 0ms
+[dpimage_restctx] Dictionaries loaded pool_avail = 148468088
+[dpsetlng] setting cur lang to ENGLISH     
+[tppascon_config] wait for EVB_SPINITDONE
+[NTSYIN_STEP] Startup Step #105
+[SYINISB0] Loading main system softparts please wait ...
+[NTFRCPY] Did not load \CBNOTIFY.DLL
+[NTFRCPY] Did not load \DCSTSK.DLL
+[NTFRCPY] Did not load \DHCP.DLL
+[NTFRCPY] Did not load \IOSLCTSK.DLL
+[NTFRCPY] Did not load \PWMAINSP.DLL
+[NTFRCPY] Did not load \SNTP.DLL
+[NTFRCPY] Did not load \SYUSRCPY.DLL
+[NTFRCPY] Did not load \TPFICD.DLL
+[NTFRCPY] Did not load \UECK.DLL
+[SYSINISB0] spspload reference time 44355 ms, This Time 61ms
+[vminit] Loading 3 temp 148373392 remaining of 154052600
+[vminit_loadctx] Loading all files (VMGR/PVAR Suspended)
+[vminit_loadctx] Done Loading Time = 55248us
+[vmshadow_cleanup] Redirected from task 187 to TID_VMSC
+[vminit] after 3 temp 142948524 remaining of 154052600, took 0ms
+[Syin] Mobo start 0xFFFFFFFF
+[NTSYIN_STEP] Startup Step #106
+[SYINISB)] total time 681
+[NTSYIN_STEP] Startup Step #107
+[NTSYIN_STEP] Startup Step #108
+[SYINISUB] Saving user device UD1:
+[vcam] wake up
+[vcam] oschggrp(111, 4, 0) 0x00000000
+[NTSYIN_STEP] Startup Step #109
+[NTSYIN_STEP] Startup Step #110
+[syinit] : calling iosetup
+[SNPX] Client_Type 1, Port 18245
+[SNPX] Client_Type 2, Port 60008
+[CIP] CIP I/O Server 0x4D311000
+[CIP] CIP Messaging Server V8.20P/03 @0x4D291000
+[tpcputl] Options loaded: lite 0 Option 0
+[EIPXML] File FRS:\EIPCFG.XML does not exist
+[CIP] CIP I/O Producer V8.20P/03 @0x4D261000
+[CIP] CIP I/O Consumer V8.20P/03 @0x4D231000
+[CIP] CIP Scanner V6.3109 @0x4D2F1D17
+[cipprod] Error in binding 0x2741
+[cipcons] Error in binding 0x2741
+[MBUS] Modbus TCP Server V7.3058 @0x4D601000
+[MBUS] prio0 0
+[MBUS] prio1 0
+[ripini] Initializing
+[rosip] Entering baseinit, waiting on packet rate =2
+[ripini] Sending init packet 1, 392, 0xE28EF0C
+[rosip] Initialization not successful
+[NTSYIN_STEP] Startup Step #111
+pmgr-sector set 100
+[NTSYIN_STEP] Startup Step #112
+[mmimage_init2] TP DRAM Imaging system startup
+Loading 62 TPP programs
+[mmimage_dramdummies] created 62 (100 percent) SHADOW TP programs status = 0x0 in 21594 usec
+[syinisub] Memory manager started
+[NTSYIN_STEP] Startup Step #113
+[NTSYIN_STEP] Startup Step #114
+[NTSYIN_STEP] Startup Step #115
+[NTSYIN_STEP] Startup Step #116
+[NTSYIN_STEP] Startup Step #117
+[vmfndvar] [*SYSTEM*]$AUTOMODE_OV  truncated to $AUTOMODE_OV
+[vmfndvar] [*SYSTEM*]$AP_AUTOMODE_DO truncated to $AP_AUTOMODE
+[NTSYIN_STEP] Startup Step #118
+[syinit] mosetvpr status <0>
+[NTSYIN_STEP] Startup Step #119
+[SMTPXML] SMTP option not loaded
+[NTSYIN_STEP] Startup Step #120
+[ERLOG] continue stat = 0x0
+[rcmplg] RCMCFG_BASE $7F63C8, rcmcfg_p $E5C5208
+[rcmutl] Remote Connect Manager V1.2@0x4D7E555C
+[rcmlib_parseurl] Added forward slash
+[rcmlib_parseurl] Error not in format http://
+[NTSYIN_STEP] Startup Step #121
+[syinisub] VMGR called to register program with MEMO
+[NTSYIN_STEP] Startup Step #122
+[NTSYIN_STEP] Startup Step #123
+[NTSYIN_STEP] Startup Step #124
+[NTSYIN_STEP] Startup Step #125
+[NTSYIN_STEP] Startup Step #126
+[vmimage_bakfile] FRB:aavmfreepos.PRV at 03-DEC-26 16:42:38  (322)
+[vmimage_bakfile] FRB:s-system.PRV at 03-DEC-26 16:42:38  (322)
+[vmimage_bakfile] FRB:s-intern.PRV at 03-DEC-26 16:42:38  (322)
+FRS:\TPGLGRP1.XML File open error
+[VMotion_Oddbot] replacing FRS:\TPGLGRP1.XML because it changed
+[TPGL_InstID] allocated instance 0 1 0 255 
+[TPGL_InstID] allocated instance 1 2 0 255 
+[TPGL_InstID] allocated instance 2 3 0 255 
+[vmshadow_cleanup] Redirected from task 72 to TID_VMSC
+[NTSYIN_STEP] Startup Step #127
+[sytgini] gbls at $379D87A4
+[sytginni]: *********** sytgiisr DB buffer found at $40500660 $406EB31C $76543210
+[sytimque]: trigger loaded 1
+[CHND] Low Priority Condition Handler started.
+[CHND] init done. starting scanning
+[tpmains_start] executing legacy mode case
+[NTSYIN_STEP] Startup Step #128
+syopinsp-Jog in Auto used: 1
+sswrkset ****rspaceg_p is 11F73E30
+[sswrkset] cp installed and enabled = 1
+[SYINIT] OCTK started 380001
+[NTSYIN_STEP] Startup Step #129
+[NTSYIN_STEP] Startup Step #130
+[awscfg]: INVALID TRYOUT MODE 
+[awscfg]: R753 PM is not installed 
+[awscfg] eq 1 grp 1 
+[awscfg]: pw_dnet 0 
+[awcremon]: SCR_P(E59BF90) scr_p(E59BF90) VPR_P(E6E8A44) VPR_BASE(7F6118) loop_time (8) itp_time (8) cond_time (8) 
+[sycgtp] LED time = 0 ms
+[sycgtp] EXT time = 0 ms
+[awexec0]: device (0) 
+[awexec0]: eq (1) 
+[awexec0]: str_len1 = 2 
+[awexec0]: h_addr1 =  
+[awexec0]: bootp_tab_p = 0 
+[awexec0]: ping_req_p = 11D9EA00 
+[awexec0]: clear_req_p = 11D9EA28 
+[awexec0]: io_cmnt_set_p = 40707FDC 
+[awexec0]: waiting 
+[NTSYIN_STEP] Startup Step #131
+"cold1.com for V9.40P/57 (FD V9.40314)"
+"menu.com for V9.40P/57 (FD V9.40314)"
+"menucus.com complete"
+"menu.com complete"
+[SPRUNCMDF] status = 10B; "RUNTSK SID_HTTP" : COLD1.COM
+[ASBN] started
+[spruncmdf] +++ no abort
+[SPRUNCMDF] status = 380001; "RUNTSK SID_UCPY" : COLD1.COM
+[vxmn] wake up
+[vexe] wake up
+[vxmn] VXMNPKT_T 132, PKT_SIZ7 272
+[vexe] oschggrp(113, 4, 0) 0x00000000
+[vxmn] oschggrp(114, 4, 0) 0x00000000
+[vdat] wake up
+[vdat] oschggrp(112, 4, 0) 0x00000000
+[vlog] oschggrp(115, 4, 0) $00000000
+[vzdt] oschggrp(341, 4, 0) $00000000
+[vdat] $vis_homing vmsetlim error $100006
+[vdat] $vp2n_cfg vmsetlim error $100006
+[vdat] vision pool size = 0
+[KCL] failed to locate DEV_KCL_C but continuing
+Failed to initialize Publisher (status 0x80340000).
+[OPC UA] Port 4880
+[vtrn] wake up
+[vtrn] oschggrp(136, 4, 0) 0x00000000
+[V:\ctlrvision\plugin\cscx\cscxmain.c] stat=750313
+[spruncmdf] +++ no abort
+"cold1cus.com complete"
+"cold1.com complete"
+[NTSYIN_STEP] Startup Step #132
+[NTSYIN_STEP] Startup Step #133
+[SYINISUB] restored user device UD1:
+[FTP] FTP Interface V5.10
+[FTP] FTP debug addr = 4CFDCC28
+[FTP] Ethernet event flag received.
+[SYINISUB] Saving user device UD1:
+[NTSYIN_STEP] Startup Step #134
+[DEBUG] Entering moinit
+[cbsgmb] MB_BEF_COLD
+[vmimage_bakfile] FRB:s-system.PRV at 03-DEC-26 16:42:40  (52)
+[cbsgmb] MB_BEF_COLD
+[vmimage_bakfile] FRB:s-system.PRV at 03-DEC-26 16:42:40  (52)
+[vmimage_bakfile] FRB:s-system.PRV at 03-DEC-26 16:42:40  (52)
+[pspg_cold]tid = 2
+[pspg_cold]tid = 3
+[pspg_cold]tid = 4
+[pspg_cold]tid = 5
+[pspg_cold]tid = 6
+[pspg_cold]tid = 7
+[pspg_cold]tid = 8
+[pspg_cold]tid = 9
+[pspg_cold]tid = 10
+[pspg_cold]tid = 11
+[pspg_cold]tid = 12
+[pspg_cold]tid = 13
+[pspg_cold]tid = 14
+[pspg_cold]tid = 15
+[pspg_cold]tid = 16
+[pspg_cold]tid = 17
+SYST-026 System normal power up
+[pspg_cold]tid = 1
+[pspg_cold]all px started, enable scan
+[cbsgmotn] MOBEFINI
+[cbsgmotn] successfully fount $cbsg_torque
+[cbsgmotn-get_sysvar] Successfully got variable pointsers
+[awbefini] grp 1 uses eq 1 
+[sfmdest] null_flg_p:11F8EBE8
+[wvbefini] wrist weaving not installed
+[wvbefini] wvotf1_p =10E9CA7C
+[wvbefini] *WVSCHEXTENB_P = 1
+[TCBEFINI] $SPLCFG address is 0 
+[TCBEFINI] spl_enabled = 0 
+[TCBEFINI] $TCPP_DBG mount stat = 0, addr = E590370 
+[THCREMEM] no calibration data file. 
+[PMPT] Not Required
+[SRIF] Not Need
+[mdgencrebuf] osnewmem success for main buf. size = 352000, sid = 21 
+[TCAFTINI] getdbg_fp = 51E5318D, recdbg_fp = 51E52DCE 
+ tctasksp is calledi_0.
+ tctasksp is called.
+ tctasksp, inializations done.
+[miinit][1] posted init PKT <10E822FC> to task<72> (0)
+[miinit] Mount $SPL_MOR_GRP[1] fail. stat = 100006 
+ [mpinit] initialize mb_fp
+[mpinit] after mpdyinit
+[mpinit] Mount $SPL_MOR_GRP[1] fail. stat = 100006 
+[mpinit] ossndpkt <0>
+[mpinit] done mpinit
+[mfinit] start
+[cbsgmb] Set FLTR fp
+  [load_safety_param(MAIN)]load_address:0x11FE9000, size:0x136A4
+[ottask] eoat_p 11FA49E8
+[tbjtkini] finish wake up stat = 0
+[nectkini] finish wake up  stat = 0
+[moinit] done
+[ostksock_timeout] g_ce_mode 0
+[ostksock_create] Socket 1720 binding to IP port # 60004
+[ostksock_create] T-X IP address <001.001.001.011>
+[mfinidsp] --- start ITP ---
+[mfinidsp] waiting for SSTB...
+[mfinidsp] all SSTB become 1
+[mfredampid] [d:1 da:1 g:1 ga:1] amp_svm: amp_psm:(ps:0) amp_svmsrl: amp_psmsrl: amp_svmver: amp_psmver:
+[mfredampid] [d:1 da:2 g:1 ga:2] amp_svm: amp_psm:(ps:0) amp_svmsrl: amp_psmsrl: amp_svmver: amp_psmver:
+[mfredampid] [d:1 da:3 g:1 ga:3] amp_svm: amp_psm:(ps:0) amp_svmsrl: amp_psmsrl: amp_svmver: amp_psmver:
+[mfredampid] [d:1 da:4 g:1 ga:4] amp_svm: amp_psm:(ps:0) amp_svmsrl: amp_psmsrl: amp_svmver: amp_psmver:
+[mfredampid] [d:1 da:5 g:1 ga:5] amp_svm: amp_psm:(ps:0) amp_svmsrl: amp_psmsrl: amp_svmver: amp_psmver:
+[mfredampid] [d:1 da:6 g:1 ga:6] amp_svm: amp_psm:(ps:0) amp_svmsrl: amp_psmsrl: amp_svmver: amp_psmver:
+SEC -001 Security Config Mismatch
+[SKMG] Socket Messaging Interface V5.22 @0x4CF21320
+[TELNET] start
+[TELNET] debug address 4D05204C
+[TELNET] Ethernet event flag received.
+[miinit] done 
+[SYINISUB] Checking $repower.$flag
+[syinisub] TICK_OFFSET 7F634C to 0
+[vmshadow_cleanup] Redirected from task 72 to TID_VMSC
+[NTSYIN_STEP] Startup Step #135
+[syinisub] TPID = 0x31 !!!!!!!!!!!!!!!!!!!!!!!!!
+[NTSYIN_STEP] Startup Step #136
+[syinit] waiting for EVF_ENB_PWF...
+[syinit] osconflg(EVF_ENB_PWF) $16A
+[SYINISUB] VIRTUAL not waiting on EVF_ENB_PWF
+[syinit] oswaiflg(EVF_ENB_PWF) $16A
+[syinit] oswaiflg(EVF_ENB_PWF) failed, status = $16A
+[NTSYIN_STEP] Startup Step #137
+[NTSYIN_STEP] Startup Step #138
+R E S E T
+[syinit] syrset(), status = $0
+[syinisub] VIRTUAL not waiting for servo on
+[NTSYIN_STEP] Startup Step #139
+SRVO-307 HBK close/HBK enabled (G:1)
+[syinisub] Starting C shell 0x0
+[Shxsp] Ref positions in use
+[Shxsp] Initialize extension
+[syinisub]starting shell $0
+[NTSYIN_STEP] Startup Step #140
+"cold2.com for V9.40P/57 (FD V9.40314)"
+AWE1WP00 INIT
+AWE2WP00
+AWE3WP00
+AWE4WP00
+"cold2cus.com complete"
+"cold2.com complete"
+[syinisub] Ready to run ATSHELL
+Ready to run SHELL
+[syinisub] Start Karel shell 0x0
+[syinisub1] df_tbinst can be loaded
+[SYINISUB] restored user device UD1:
+[syinit] Setting VMGR for in-line calls
+[syinit] end
+[syinisub.c] spmk2tsk(HTTC), status = $0
+[RDM] Robot Discovery Method V6.2003 @0x4D061000
+[RDM]: Binding to udp port number 60007
+[RDM] Robot Discovery Method ready on port 60007
+[DNS Server] init err FFFFFFFF
+[PRXY] Proxy Server Starting
+[PXPMON] PMON Proxy Server ready for connections on 50005
+[PXRPCM] RPCM Proxy Server ready for connections on 60009
+[HTTC] COMM WEB Server starting
+[HTTC]: Binding to tcp port number 4080
+[COMM HTTC] ready for connections
+[symonutl] Getting data (3EA, 0)
+[symonutl] Fail to get mac from I2C (1)
+[vmshadow_cleanup] Redirected from task 72 to TID_VMSC
+SYINISUB TOTAL TIME 2685
+[SYINISUB] restored user device UD1:
+[SPRUNCMDF] status = 210004; "TXPLOAD notused "TPUP" #5" : 
+[SPRUNCMDF] status = 210004; "TXPLOAD notused "TPCO" #5" : 
+[NTSYIN_STEP] Startup Step #141
+[tpnvdt] Formating persistent storage
+[TPSPART] Found KAREL ATMSKCHG 200
+[TPSPART] Found KAREL SNGDATA 204
+[TPSPART] Found KAREL SNGCREAT 205
+[TPSPART] Found KAREL KRCFMAIN 208
+[TPSPART] Found KAREL KRCFCSTM 209
+[TPSPART] Found KAREL AWPROCED 213
+[TPSPART] Found KAREL AWPRRELV 215
+[TPSPART] Found KAREL EOATMENU 216
+[TPSPART] Found KAREL AWDBIMAF 218
+[TPSPART] Found KAREL AWDBEXAF 219
+[TPSPART] Found KAREL ATPRGADJ 930
+[TPSPART] Found KAREL ATWAITRL 931
+[TPSPART] Found KAREL ATPRSCRN 932
+[TPSPART] Found KAREL ATPASWRD 935
+[TPSPART] Found KAREL ATINSTAL 936
+[TPSPART] Found KAREL PGDEBUG2 937
+[TPKSINIT] dname -K943- not found devstat = 0 cfg $10DBBBE4
+[TPSPART] Found KAREL ATCELLIO 955
+[TPKSINIT] dname -K957- not found devstat = 0 cfg $10DBBA34
+[TPSPART] Found KAREL ACTPSS 958
+[TPSPART] Found KAREL AWSETUP 962
+[TPKSINIT] dname -K972- not found devstat = 0 cfg $10DBB7AC
+[TPKSINIT] dname -K973- not found devstat = 0 cfg $10DBB6D4
+[TPSPART] Found KAREL ATSOFTPA 992
+Result size = 596
+[vmfndvar] [*SYSTEM*]$SYSTEM_TIMER truncated to $SYSTEM_TIME
+[tcspdini] tcsp_vpr_p 0xDF0A810
+[tpcputl] Options loaded: lite 0 Option 0
+[FTP] getservbyname failed
+[osppc] Tick time changed -20000
+[TPHCCOMM] bad tp ver format ..
+[vmimage_bakfile] FRB:s-intern.PRV at 03-DEC-26 16:42:46  (322)
+[tphlplod] No help option
+[NTSYIN_STEP] Startup Step #142
+[syinisub] running @MED:\00\TEMP\IOSTATUS.CM
+[syinisub] running @FRS:autocold.com
+[SPRUNCMDF] status = 2000E; "DEL MED:\AUKEPDCS.DAT" : MODIFORD
+[spruncmdf] +++ no abort
+[mmimage_fromupdate] processed 0 FROM TP programs in 14usec
+[SPRUNCMDF] status = 2000E; "FRREP UD1:\00\IGALBKUP.CM "REN UD1:\\00\\TEMP" "IGALBKUP -AU"" : MED:\00\TEMP\RENAME.COM
+[spruncmdf] +++ no abort
+ 
+SYST-176 Software was updated
+[NTSYIN_STEP] Startup Step #143
+[sfstpsl] init $SEL_HOTSTRT
+[tpmains] ready at 03-DEC-26 16:42:46 
+TPIF-157 Menu cannot be displayed
+INTP-213 激光头碰撞 (CA_TASK, 43) UALM[2]
+[PMON] Connecting to <127.000.000.001:5185>
+[PMON] Connect ID is 379C60E4
+awwplib-calling vmcpy to AWE1WP01 stat:10000B
+[awexec0]: loop_time (8) 
+[awexec0]: entering loop 
+
+SMON(main)> copy frs:orderfil.dat virt:\temp\=>192.168.146.128:5480
+Copy time 1 
+
+SMON(main)> copy frs:*.dt virt:\temp\=>192.168.146.128:5480
+Copy time 26 
+[osppc] Tick time changed -1200
+R E S E T
+
+SMON(main)> xyzrate 11
+spcmd time 0 
+spcmd completed successfully.
+INTP-213 激光头碰撞 (CA_TASK, 43) UALM[2]
+[dpsetlng] setting cur lang to DEFAULT     
+[dpimage_unload] Unloading ENGLISH      dictionaries pool_avail = 281044088
+[dpimage_unload] Dictionaries unloaded pool_avail = 281044088
+[dpimage_restctx] Loading DEFAULT      dictionaries pool_avail = 281044088
+[dpimage_restctx] Ref time cached:120ms nocache:620ms, Numfiles = 343 Time 0ms
+[dpimage_restctx] Dictionaries loaded pool_avail = 281044088
+[wdwmclng]
+
+SMON(main)> xyzrate 11=>192.168.146.128:5480
+spcmd time 0 
+spcmd completed successfully.
+
+
+SMON(main)> copy frs:orderfil.dat virt:\tmpback\=>192.168.146.128:5480
+Copy time 1 
+
+SMON(main)> copy mdb:*.* virt:\tmpback\=>192.168.146.128:5480
+[EIP] cannot create dg file
+[MBUS] cannot create dg file 20008
+[RCMPLG] cannot open file <MDS3:\RCMCFG.XML>
+[vmisavef] appending segment to MDS6:\SYSVARS.SV
+[RCMPLG] cannot open file <MDS8:\VARCHG.XML>
+[ZIP] INIT
+Copy time 4694 
+
+SMON(main)> xcopy fr:\*.* virt:\tmpback\*.*=>192.168.146.128:5480
+Created directory VIRT:\TMPBACK\VISION
+Created directory VIRT:\TMPBACK\VISION\DATA
+Created directory VIRT:\TMPBACK\INITLOAD
+spcmd time 34 
+spcmd completed successfully.
+
+
+SMON(main)> xcopy fra:\*.* virt:\tmpback\*.*=>192.168.146.128:5480
+[SPRUNCMDF] status = 2A0014; "XCOPY FRA:\*.* VIRT:\TMPBACK\*.*  " : FRA:\*.*
+文件目录的终端 
+[SMON] error2 0x002A0014
+重置
+INTP-213 (CA_TASK, 43) [2] 激光头碰撞
+
+SMON(main)> copy frs:orderfil.dat virt:\tmpback\=>192.168.146.128:5480
+Copy time 1 
+
+SMON(main)> copy mdb:*.* virt:\tmpback\=>192.168.146.128:5480
+[EIP] cannot create dg file
+[MBUS] cannot create dg file 20008
+[RCMPLG] cannot open file <MDS9:\RCMCFG.XML>
+[vmisavef] appending segment to MDS2:\SYSVARS.SV
+[RCMPLG] cannot open file <MDS4:\VARCHG.XML>
+Copy time 2287 
+
+SMON(main)> xcopy fr:\*.* virt:\tmpback\*.*=>192.168.146.128:5480
+Created directory VIRT:\TMPBACK\VISION
+Created directory VIRT:\TMPBACK\VISION\DATA
+Created directory VIRT:\TMPBACK\INITLOAD
+spcmd time 30 
+spcmd completed successfully.
+
+
+SMON(main)> xcopy fra:\*.* virt:\tmpback\*.*=>192.168.146.128:5480
+[SPRUNCMDF] status = 2A0014; "XCOPY FRA:\*.* VIRT:\TMPBACK\*.*  " : FRA:\*.*
+文件目录的终端 
+[SMON] error2 0x002A0014
+重置
+INTP-213 (CA_TASK, 43) [2] 激光头碰撞
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+FILE-077 自动备份开始 (FRA:\)
+FILE-079 自动备份错误
+FILE-031 非法的路径名
+[TMCONN] Error Opening Connection 0x0
+
+SMON(main)> tpdisc 0=>192.168.146.128:5480
+[ostkdisc] F_CANCL packet sent to 201
+[ostkdisc] F_SHUTDOWN packet sent to 201
+[ostkdisc] TP is disconnected
+[ostchp] TP is disconnected
+[ostchp] Executing tpmulti_constop mode 1
+[tpaccn] disconnect current TP
+[sytp_disc] setting CGTPFLAG_TPDISC
+[tpaccn] prepare for remote iPendant connection
+spcmd time 559 
+spcmd completed successfully.
+
+
+SMON(main)> tpconn 0=>192.168.146.128:5480
+[dpsetlng] setting cur lang to DEFAULT     
+[sytp_disc] resetting CGTPFLAG_TPDISC
+spcmd time 12 
+spcmd completed successfully.
+
+[wdwmclng]
+[ostkdisc] prepare for remote iPendant connection
+[ostkdisc] TP is connected
+[ostchp] TP is connected in graphic mode
+[sfstpsl] init $SEL_HOTSTRT
+[tpmains] ready at 03-DEC-26 16:47:46 
+[ostchp] ignoring connect pkt
+[sfcgtp] disconnect remote iPendant
+[ostkdisc] TP is disconnected
+[ostchp] TP is disconnected
+[sfcgtp] prepare for local iPendant connection
+[ostkdisc] prepare for local iPendant connection
+[ostkdisc] TP is connected
+[ostchp] TP is connected in graphic mode
+[sfstpsl] init $SEL_HOTSTRT
+[tpmains] ready at 03-DEC-26 16:47:48 
+[sfcgtp] request PMON connect to 127.0.0.1:60005
+[sfcgtp] ip 7F000001, port EA65
+[PMON] Connecting to <127.000.000.001:60005>
+[ostkey] recevied iPendant socket 1960 from PMON
+[ostkey] Not wired so not FTP connect
+[PMON] Sent iPendant socket 1960 to TKEY
+[PMON] Connect ID is 379BE59C
+[PMEV_CONNECT_ID]S501 is not ordered
+[TXPROC] version of iPendant V9.4356
+[TXPROC] core version of iPendant V10.1012
+[tpmulti] Waiting with 100 percent TPDRAM loaded idx=0
+[FRSOCK] recv failed (no pending)! 0x2746
+SYST-045 在AUTO模式下,示教器启用
+SYST-042 安全开关失效
+重置
+SYST-045 在AUTO模式下,示教器启用
+SYST-042 安全开关失效
+INTP-213 (CA_TASK, 43) [2] 激光头碰撞
+SRVO-003 安全开关已释放
+SYST-039 操作模式T2已选择
+重置
+INTP-213 (CA_TASK, 43) [2] 激光头碰撞
+重置
+SRVO-003 安全开关已释放
+INTP-213 (CA_TASK, 43) [2] 激光头碰撞
+重置
+INTP-213 (CA_TASK, 43) [2] 激光头碰撞
+重置
+INTP-213 (CA_TASK, 43) [2] 激光头碰撞
+重置
+
+SMON(main)> copy frs:orderfil.dat virt:\tmpback\=>192.168.146.128:5480
+Copy time 1 
+
+SMON(main)> copy mdb:*.* virt:\tmpback\=>192.168.146.128:5480
+[EIP] cannot create dg file
+[MBUS] cannot create dg file 20008
+[RCMPLG] cannot open file <MDS4:\RCMCFG.XML>
+[vmisavef] appending segment to MDS7:\SYSVARS.SV
+[RCMPLG] cannot open file <MDS9:\VARCHG.XML>
+Copy time 3348 
+
+SMON(main)> xcopy fr:\*.* virt:\tmpback\*.*=>192.168.146.128:5480
+Created directory VIRT:\TMPBACK\VISION
+Created directory VIRT:\TMPBACK\VISION\DATA
+Created directory VIRT:\TMPBACK\INITLOAD
+spcmd time 33 
+spcmd completed successfully.
+
+
+SMON(main)> xcopy fra:\*.* virt:\tmpback\*.*=>192.168.146.128:5480
+Created directory VIRT:\TMPBACK\_BACKUP_
+spcmd time 1 
+spcmd completed successfully.
+
+重置
+
+SMON(main)> copy frh:\support\*.* virt:\support\*.* =>40304640:598415
+Copy time 116 
+
+SMON(main)> copy frs:orderfil.dat virt:\tmpback\=>192.168.146.128:5480
+Copy time 1 
+
+SMON(main)> copy mdb:*.* virt:\tmpback\=>192.168.146.128:5480
+[EIP] cannot create dg file
+[MBUS] cannot create dg file 20008
+[RCMPLG] cannot open file <MDS0:\RCMCFG.XML>
+[vmisavef] appending segment to MDS3:\SYSVARS.SV
+[RCMPLG] cannot open file <MDS5:\VARCHG.XML>
+Copy time 4127 
+
+SMON(main)> xcopy fr:\*.* virt:\tmpback\*.*=>192.168.146.128:5480
+Created directory VIRT:\TMPBACK\VISION
+Created directory VIRT:\TMPBACK\VISION\DATA
+Created directory VIRT:\TMPBACK\INITLOAD
+spcmd time 39 
+spcmd completed successfully.
+
+
+SMON(main)> xcopy fra:\*.* virt:\tmpback\*.*=>192.168.146.128:5480
+Created directory VIRT:\TMPBACK\_BACKUP_
+spcmd time 1 
+spcmd completed successfully.
+
+重置
+
+SMON(main)> copy virt:\output\higold_mes.pc md: over =>40304640:598415
+[dvnewmd] write failed for MD:\HIGOLD_MES.PC, status = 70044
+[MDclose] MD:\HIGOLD_MES.PC 70044
+Copy time 0 
+指定程序使用中
+[SMON] error2 0x00070044
+
+SMON(main)> ersrch 0x70044 =>40304640:598415
+????-820 $  4A0F34凑业叫畔
+spcmd time 0 
+spcmd completed successfully.
+
+
+SMON(main)> copy virt:\output\higold_mes.pc md: over =>40304640:598415
+[dvnewmd] write failed for MD:\HIGOLD_MES.PC, status = 70044
+[MDclose] MD:\HIGOLD_MES.PC 70044
+Copy time 0 
+指定程序使用中
+[SMON] error2 0x00070044
+
+SMON(main)> ersrch 0x70044 =>40304640:598415
+????-820 $  4A0F34凑业叫畔
+spcmd time 0 
+spcmd completed successfully.
+
+
+SMON(main)> copy virt:\output\higold_mes.pc md: over =>40304640:598415
+[dvnewmd] write failed for MD:\HIGOLD_MES.PC, status = 70044
+[MDclose] MD:\HIGOLD_MES.PC 70044
+Copy time 0 
+指定程序使用中
+[SMON] error2 0x00070044
+
+SMON(main)> ersrch 0x70044 =>40304640:598415
+????-820 $  4A0F34凑业叫畔
+spcmd time 0 
+spcmd completed successfully.
+
+TPIF-047 选择的程序无效
+[pmon] start new FILE update, 100
+
+SMON(main)> copy virt:\output\higold_mes.pc md: over =>40304640:598415
+[dvnewmd] write failed for MD:\HIGOLD_MES.PC, status = 70044
+[MDclose] MD:\HIGOLD_MES.PC 70044
+Copy time 0 
+指定程序使用中
+[SMON] error2 0x00070044
+
+SMON(main)> ersrch 0x70044 =>40304640:598415
+????-820 $  4A0F34凑业叫畔
+spcmd time 0 
+spcmd completed successfully.
+
+
+SMON(main)> copy virt:\output\higold_mes.pc md: over =>40304640:598415
+[dvnewmd] write failed for MD:\HIGOLD_MES.PC, status = 70044
+[MDclose] MD:\HIGOLD_MES.PC 70044
+Copy time 0 
+指定程序使用中
+[SMON] error2 0x00070044
+
+SMON(main)> ersrch 0x70044 =>40304640:598415
+????-820 $  4A0F34凑业叫畔
+spcmd time 0 
+spcmd completed successfully.
+
+
+SMON(main)> copy virt:\output\higold_mes.pc md: over =>40304640:598415
+[dvnewmd] write failed for MD:\HIGOLD_MES.PC, status = 70044
+[MDclose] MD:\HIGOLD_MES.PC 70044
+Copy time 0 
+指定程序使用中
+[SMON] error2 0x00070044
+
+SMON(main)> ersrch 0x70044 =>40304640:598415
+????-820 $  4A0F34凑业叫畔
+spcmd time 0 
+spcmd completed successfully.
+
+
+SMON(main)> copy virt:\output\higold_mes.pc md: over =>40304640:598415
+[dvnewmd] write failed for MD:\HIGOLD_MES.PC, status = 70044
+[MDclose] MD:\HIGOLD_MES.PC 70044
+Copy time 0 
+指定程序使用中
+[SMON] error2 0x00070044
+
+SMON(main)> ersrch 0x70044 =>40304640:598415
+????-820 $  4A0F34凑业叫畔
+spcmd time 0 
+spcmd completed successfully.
+
+
+SMON(main)> copy virt:\output\higold_mes.pc md: over =>40304640:598415
+[dvnewmd] write failed for MD:\HIGOLD_MES.PC, status = 70044
+[MDclose] MD:\HIGOLD_MES.PC 70044
+Copy time 0 
+指定程序使用中
+[SMON] error2 0x00070044
+
+SMON(main)> ersrch 0x70044 =>40304640:598415
+????-820 $  4A0F34凑业叫畔
+spcmd time 0 
+spcmd completed successfully.
+
+SYST-043 在T1/T2模下,示教器禁用
+重置
+SYST-043 在T1/T2模下,示教器禁用
+SYST-040 操作模式AUTO已选择
+[PMON] Disconnecting from <127.000.000.001:60005>, $379BE59C
+[pmon] disconnect current iPendant
+[ostkdisc] TP is disconnected
+[ostchp] TP is disconnected
+[pmon] prepare for remote iPendant connection
+[pmon] iPendant connection closed
+
+SMON(main)> tpconn 0
+[dpsetlng] setting cur lang to DEFAULT     
+spcmd time 7 
+spcmd completed successfully.
+[wdwmclng]
+[ostkdisc] prepare for remote iPendant connection
+[ostkdisc] TP is connected
+[ostchp] TP is connected in graphic mode
+[sfstpsl] init $SEL_HOTSTRT
+[tpmains] ready at 03-DEC-26 17:55:34 
+[ostchp] ignoring connect pkt
+[comm_req] WS:1800 Open WebSocket for TKEY
+[sfcgtp] request PMON connect to 127.0.0.1:0
+[sfcgtp] ip 7F000001, port 0
+[PMON] Connecting to COMET for <127.000.000.001:0>
+[cmt_rpc_connect] New tpmmconn[0] $379BE6F4
+[pmon] client is remote iPendant
+[ostkey] recevied iPendant socket 15728641 from PMON
+[ostkey] Not wired so not FTP connect
+[PMON] Sent iPendant socket 15728641 to TKEY
+[PMON] Connect ID is 379BE6F4
+[cmt_vmgr_vmip_readva] cannot find [*SYSTEM*]$DCSS_CLLB2[1].$MGT_SNGDSP
+[rpcmc] chkkey vmip_readva [*SYSTEM*]$DCSS_CLLB2[1].$MGT_SNGDSP failed, status 0x100006
+TPIF-279 Remote iPendant: 127.0.0.1 login
+[cmt_vmgr_vmip_readva] cannot find [*SYSTEM*]$DCSS_CLLB2[1].$CONTACT_TYP
+[cmt_misc_gtfilist] Failed to get the file list, status: 2A0014
+[cmt_misc_gtfilist] Failed to get the file list, status: 2000A
+[rpcmc] pmon_start_mon_var [*SYSTEM*]$DCSS_CLLB[1].$LDTR_ENBL failed, status 0x100006
+[rpcmc] chkkey vmip_readva [*SYSTEM*]$DCSS_CLLB2[1].$CONTACT_TYP failed, status 0x100006
+[cmt_misc_gtfilist] Failed to get the file list, status: 2A0014
+[cmt_misc_gtfilist] Failed to get the file list, status: 2A0014
+[cmt_misc_gtfilist] Failed to get the file list, status: 2A0014
+[cmt_misc_gtfilist] Failed to get the file list, status: 2A0014
+[tpmulti] Waiting with 100 percent TPDRAM loaded idx=0
+[comm_req] WS:1800 Close WebSocket for TKEY
+[cmt_main_verify_tpmm_connect] Client closed socket $379BE6F4
+
+SMON(main)> tpdisc 0
+[tpaccn] disconnect current TP
+[osppc] Tick time changed -20000
+[sfcgtp] request PMON connect to 127.0.0.1:60005
+[sfcgtp] ip 7F000001, port EA65
+[PMON] Connecting to <127.000.000.001:60005>
+[PMON] Connect ID is 35A85C94
+[PMON] Disconnecting from <127.000.000.001:60005>, $35A85C94
+TPIF-139 示教器: 127.0.0.1已退出
+[PMON] Disconnecting from COMET for <127.000.000.001:0>, $379BE6F4
+TPIF-280 Remote iPendant: 127.0.0.1 logged out
+[cmt_main] Closing tpmmconn[0] $379BE6F4
+[pmon] iPendant connection closed
+[ostkdisc] TP is disconnected
+[ostchp] TP is disconnected
+[tpaccn] prepare for remote iPendant connection
+spcmd time 11938 
+spcmd completed successfully.
+[ostkdisc] prepare for remote iPendant connection
+[ostkdisc] TP is connected
+[ostchp] TP is connected in graphic mode
+[sfstpsl] init $SEL_HOTSTRT
+[tpmains] ready at 03-DEC-26 17:55:56 
+[osppc] Tick time changed -1200
+
+SMON(main)> tpconn 0=>192.168.146.128:5480
+[ostkdisc] TP is disconnected
+[ostchp] TP is disconnected
+[dpsetlng] setting cur lang to DEFAULT     
+[tpaccn] disconnect remote iPendant
+spcmd time 925 
+spcmd completed successfully.
+
+[wdwmclng]
+[ostkdisc] prepare for local iPendant connection
+[ostkdisc] TP is connected
+[ostchp] TP is connected in graphic mode
+[sfstpsl] init $SEL_HOTSTRT
+[tpmains] ready at 03-DEC-26 17:56:18 
+[sfcgtp] request PMON connect to 127.0.0.1:60005
+[sfcgtp] ip 7F000001, port EA65
+[PMON] Connecting to <127.000.000.001:60005>
+[ostkey] recevied iPendant socket 1860 from PMON
+[ostkey] Not wired so not FTP connect
+[PMON] Sent iPendant socket 1860 to TKEY
+[PMON] Connect ID is 379BB57C
+[PMEV_CONNECT_ID]S501 is not ordered
+[TXPROC] version of iPendant V9.4356
+[TXPROC] core version of iPendant V10.1012
+[tpmulti] Waiting with 100 percent TPDRAM loaded idx=0
+SYST-045 在AUTO模式下,示教器启用
+SYST-042 安全开关失效
+SRVO-003 安全开关已释放
+重置
+SYST-045 在AUTO模式下,示教器启用
+SYST-042 安全开关失效
+SRVO-003 安全开关已释放
+SYST-039 操作模式T2已选择
+重置
+SRVO-003 安全开关已释放
+重置
+重置
+重置
+重置
+[dvnewmd] write failed for MD:\HIGOLD_MES.KL, status = FFFFFFFF
+[MDclose] MD:\HIGOLD_MES.KL FFFFFFFF
+[PGPCLOAD] $100016 failed to create [HIGOLD_MES]MES_MODE
+[MMLOADER] post other errors
+VARS-012 创建变量 - MES_MODE失败
+VARS-022 同样的参数名称己经定义
+[MMLOADER] status = 100016,prg_nam = HIGOLD_MES,var_name = MES_MODE
+TPIF-005 程序未选择
+TPIF-005 程序未选择
+
+SMON(main)> copy frs:orderfil.dat virt:\tmpback\=>192.168.146.128:5480
+Copy time 1 
+
+SMON(main)> copy mdb:*.* virt:\tmpback\=>192.168.146.128:5480
+[EIP] cannot create dg file
+[MBUS] cannot create dg file 20008
+[RCMPLG] cannot open file <MDS3:\RCMCFG.XML>
+[vmisavef] appending segment to MDS6:\SYSVARS.SV
+[RCMPLG] cannot open file <MDS8:\VARCHG.XML>
+Copy time 2781 
+
+SMON(main)> xcopy fr:\*.* virt:\tmpback\*.*=>192.168.146.128:5480
+Created directory VIRT:\TMPBACK\VISION
+Created directory VIRT:\TMPBACK\VISION\DATA
+Created directory VIRT:\TMPBACK\INITLOAD
+spcmd time 36 
+spcmd completed successfully.
+
+
+SMON(main)> xcopy fra:\*.* virt:\tmpback\*.*=>192.168.146.128:5480
+Created directory VIRT:\TMPBACK\_BACKUP_
+spcmd time 1 
+spcmd completed successfully.
+
+重置
+TPIF-005 程序未选择
+
+SMON(main)> tpconn 0
+[dpsetlng] setting cur lang to DEFAULT     
+spcmd time 9 
+[ostchp] ignoring connect pkt
+spcmd completed successfully.
+[wdwmclng]
+[sfcgtp] request PMON connect to 127.0.0.1:0
+[sfcgtp] ip 7F000001, port 0
+[PMON] Connecting to COMET for <127.000.000.001:0>
+[cmt_rpc_connect] New tpmmconn[0] $35A84BB4
+[PMON] Connect ID is 35A84BB4
+[vmimage_bakfile] FRB:s-system.PRV at 03-DEC-26 18:24:18  (322)
+[vmimage_bakfile] FRB:s-intern.PRV at 03-DEC-26 18:24:18  (322)
+[TMCONN] Error Opening Connection 0x2745
+SYST-043 在T1/T2模下,示教器禁用
+SYST-040 操作模式AUTO已选择
+重置
+SYST-045 在AUTO模式下,示教器启用
+SYST-042 安全开关失效
+SRVO-003 安全开关已释放
+重置
+SYST-045 在AUTO模式下,示教器启用
+SYST-042 安全开关失效
+SRVO-003 安全开关已释放
+SYST-039 操作模式T2已选择
+重置
+重置
+重置
+SYST-042 安全开关失效
+SYST-043 在T1/T2模下,示教器禁用
+SYST-040 操作模式AUTO已选择
+重置
+SYST-045 在AUTO模式下,示教器启用
+SYST-042 安全开关失效
+SRVO-003 安全开关已释放
+SYST-039 操作模式T2已选择
+重置
+SRVO-003 安全开关已释放
+重置
+重置
+重置
+
+SMON(main)> copy frs:orderfil.dat virt:\tmpback\=>192.168.146.128:5480
+Copy time 1 
+
+SMON(main)> copy mdb:*.* virt:\tmpback\=>192.168.146.128:5480
+[EIP] cannot create dg file
+[MBUS] cannot create dg file 20008
+[RCMPLG] cannot open file <MDS5:\RCMCFG.XML>
+[vmisavef] appending segment to MDS8:\SYSVARS.SV
+[RCMPLG] cannot open file <MDS0:\VARCHG.XML>
+Copy time 2731 
+
+SMON(main)> xcopy fr:\*.* virt:\tmpback\*.*=>192.168.146.128:5480
+Created directory VIRT:\TMPBACK\VISION
+Created directory VIRT:\TMPBACK\VISION\DATA
+Created directory VIRT:\TMPBACK\INITLOAD
+spcmd time 38 
+spcmd completed successfully.
+
+
+SMON(main)> xcopy fra:\*.* virt:\tmpback\*.*=>192.168.146.128:5480
+Created directory VIRT:\TMPBACK\_BACKUP_
+spcmd time 1 
+spcmd completed successfully.
+
+重置
+重置
+重置
+重置
+重置
+SYST-043 在T1/T2模下,示教器禁用
+[osppc] Tick time changed -200
+
+SMON(main)> xyzrate 11
+spcmd time 0 
+spcmd completed successfully.
+SYST-040 操作模式AUTO已选择
+重置
+[ntsuperv] Sync state change from 0 to 1
+重置
+重置
+重置
+DAQ connecting to <127.0.0.1:50090>
+
+SMON(main)> xyzrate 11=>192.168.146.128:5480
+spcmd time 0 
+spcmd completed successfully.
+
+[osppc] Tick time changed -1200
+[ntsuperv] Sync state change from 1 to 0
+[ntsuperv] Sync state change from 0 to 1
+[ntsuperv] Sync state change from 1 to 0
+[TMCONN] Error Opening Connection 0x2745
+
+SMON(main)> copy frs:orderfil.dat virt:\tmpback\=>192.168.146.128:5480
+Copy time 1 
+
+SMON(main)> copy mdb:*.* virt:\tmpback\=>192.168.146.128:5480
+[EIP] cannot create dg file
+[MBUS] cannot create dg file 20008
+[RCMPLG] cannot open file <MDS1:\RCMCFG.XML>
+[vmisavef] appending segment to MDS4:\SYSVARS.SV
+[RCMPLG] cannot open file <MDS6:\VARCHG.XML>
+Copy time 3040 
+
+SMON(main)> xcopy fr:\*.* virt:\tmpback\*.*=>192.168.146.128:5480
+Created directory VIRT:\TMPBACK\VISION
+Created directory VIRT:\TMPBACK\VISION\DATA
+Created directory VIRT:\TMPBACK\INITLOAD
+spcmd time 60 
+spcmd completed successfully.
+
+
+SMON(main)> xcopy fra:\*.* virt:\tmpback\*.*=>192.168.146.128:5480
+Created directory VIRT:\TMPBACK\_BACKUP_
+spcmd time 1 
+spcmd completed successfully.
+
+重置
+MACR-005 请启用示教器
+MACR-005 请启用示教器
+SYST-045 在AUTO模式下,示教器启用
+SYST-042 安全开关失效
+SRVO-003 安全开关已释放
+SYST-039 操作模式T2已选择
+重置
+SRVO-003 安全开关已释放
+重置
+重置
+重置
+[TMCONN] Error Opening Connection 0x2746
+[TMCONN] Error Opening Connection 0x2746
+[TMCONN] Error Opening Connection 0x2746
+[TMCONN] Error Opening Connection 0x2746
+[TMCONN] Error Opening Connection 0x2746
+[TMCONN] Error Opening Connection 0x2746
+[TMCONN] Error Opening Connection 0x2746
+[TMCONN] Error Opening Connection 0x2746
+[TMCONN] Error Opening Connection 0x2746
+[TMCONN] Error Opening Connection 0x2746
+SYST-043 在T1/T2模下,示教器禁用
+SYST-040 操作模式AUTO已选择
+重置
+SYST-042 安全开关失效
+SYST-045 在AUTO模式下,示教器启用
+SRVO-003 安全开关已释放
+SYST-039 操作模式T2已选择
+重置
+重置
+重置
+SYST-043 在T1/T2模下,示教器禁用
+SYST-040 操作模式AUTO已选择
+重置
+[osppc] Tick time changed -200
+
+SMON(main)> xyzrate 11
+spcmd time 0 
+spcmd completed successfully.
+重置
+[ntsuperv] Sync state change from 0 to 1
+重置
+DAQ connecting to <127.0.0.1:50090>
+ARC -121 焊接未执行(模拟模式)
+ARC -121 焊接未执行(模拟模式)
+TPIF-013 其它程序运行中
+
+SMON(main)> xyzrate 11=>192.168.146.128:5480
+spcmd time 0 
+spcmd completed successfully.
+
+[osppc] Tick time changed -1200
+[ntsuperv] Sync state change from 1 to 0
+[osppc] Tick time changed -200
+
+SMON(main)> xyzrate 11
+spcmd time 0 
+spcmd completed successfully.
+重置
+[ntsuperv] Sync state change from 0 to 1
+重置
+DAQ connecting to <127.0.0.1:50090>
+ARC -121 焊接未执行(模拟模式)
+[tpmulti] Waiting with 100 percent TPDRAM loaded idx=0
+[sfstpsl] init $SEL_HOTSTRT
+[tpmains] ready at 03-DEC-26 19:26:18 
+ARC -121 焊接未执行(模拟模式)
+ARC -121 焊接未执行(模拟模式)
+
+SMON(main)> copy virt:\output\higold_mes.pc md: over =>40304640:598415
+[dvnewmd] write failed for MD:\HIGOLD_MES.PC, status = 70044
+[MDclose] MD:\HIGOLD_MES.PC 70044
+Copy time 0 
+指定程序使用中
+[SMON] error2 0x00070044
+
+SMON(main)> ersrch 0x70044 =>40304640:598415
+????-820 $  4A0F34凑业叫畔
+spcmd time 0 
+spcmd completed successfully.
+
+ARC -021 焊接过程中程序中止 (A_375_2,361)
+
+SMON(main)> xyzrate 11=>192.168.146.128:5480
+spcmd time 0 
+spcmd completed successfully.
+
+[osppc] Tick time changed -1200
+[ntsuperv] Sync state change from 1 to 0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+
+SMON(main)> copy virt:\output\higold_mes.pc md: over =>40304640:598415
+[dvnewmd] write failed for MD:\HIGOLD_MES.PC, status = 70044
+[MDclose] MD:\HIGOLD_MES.PC 70044
+Copy time 0 
+指定程序使用中
+[SMON] error2 0x00070044
+
+SMON(main)> ersrch 0x70044 =>40304640:598415
+????-820 $  4A0F34凑业叫畔
+spcmd time 0 
+spcmd completed successfully.
+
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+重置
+SYST-178 SHIFT-RESET已按下
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+SYST-179 SHIFT-RESET已释放
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[vmimage_bakfile] FRB:higold_mes.PRV at 03-DEC-26 19:41:30  (322)
+[TMCONN] Error Opening Connection 0x0
+[TMCONN] Error Opening Connection 0x0
+[osppc] Tick time changed -200
+
+SMON(main)> xyzrate 11
+spcmd time 0 
+spcmd completed successfully.
+重置
+[ntsuperv] Sync state change from 0 to 1
+重置
+DAQ connecting to <127.0.0.1:50090>
+[TMCONN] Error Opening Connection 0x0
+ARC -121 焊接未执行(模拟模式)
+ARC -121 焊接未执行(模拟模式)
+ARC -121 焊接未执行(模拟模式)
+ARC -121 焊接未执行(模拟模式)
+ARC -021 焊接过程中程序中止 (A_375_2,379)
+
+SMON(main)> xyzrate 11=>192.168.146.128:5480
+spcmd time 0 
+spcmd completed successfully.
+
+[osppc] Tick time changed -1200
+[ntsuperv] Sync state change from 1 to 0
+
+SMON(main)> copy frs:orderfil.dat virt:\tmpback\=>192.168.146.128:5480
+Copy time 1 
+
+SMON(main)> copy mdb:*.* virt:\tmpback\=>192.168.146.128:5480
+[EIP] cannot create dg file
+[MBUS] cannot create dg file 20008
+[RCMPLG] cannot open file <MDS6:\RCMCFG.XML>
+[vmisavef] appending segment to MDS9:\SYSVARS.SV
+[RCMPLG] cannot open file <MDS1:\VARCHG.XML>
+Copy time 3260 
+
+SMON(main)> xcopy fr:\*.* virt:\tmpback\*.*=>192.168.146.128:5480
+Created directory VIRT:\TMPBACK\VISION
+Created directory VIRT:\TMPBACK\VISION\DATA
+Created directory VIRT:\TMPBACK\INITLOAD
+spcmd time 34 
+spcmd completed successfully.
+
+
+SMON(main)> xcopy fra:\*.* virt:\tmpback\*.*=>192.168.146.128:5480
+Created directory VIRT:\TMPBACK\_BACKUP_
+spcmd time 1 
+spcmd completed successfully.
+
+重置
+SYST-178 SHIFT-RESET已按下
+
+SMON(main)> copy frs:orderfil.dat virt:\tmpback\=>192.168.146.128:5480
+Copy time 1 
+
+SMON(main)> copy mdb:*.* virt:\tmpback\=>192.168.146.128:5480
+[EIP] cannot create dg file
+[MBUS] cannot create dg file 20008
+[RCMPLG] cannot open file <MDS3:\RCMCFG.XML>
+[vmisavef] appending segment to MDS6:\SYSVARS.SV
+[RCMPLG] cannot open file <MDS8:\VARCHG.XML>
+Copy time 2428 
+
+SMON(main)> xcopy fr:\*.* virt:\tmpback\*.*=>192.168.146.128:5480
+Created directory VIRT:\TMPBACK\VISION
+Created directory VIRT:\TMPBACK\VISION\DATA
+Created directory VIRT:\TMPBACK\INITLOAD
+spcmd time 31 
+spcmd completed successfully.
+
+
+SMON(main)> xcopy fra:\*.* virt:\tmpback\*.*=>192.168.146.128:5480
+Created directory VIRT:\TMPBACK\_BACKUP_
+spcmd time 1 
+spcmd completed successfully.
+
+重置
+SYST-178 SHIFT-RESET已按下
+
+SMON(main)> copy frs:orderfil.dat virt:\tmpback\=>192.168.146.128:5480
+Copy time 1 
+
+SMON(main)> copy mdb:*.* virt:\tmpback\=>192.168.146.128:5480
+[EIP] cannot create dg file
+[MBUS] cannot create dg file 20008
+[RCMPLG] cannot open file <MDS0:\RCMCFG.XML>
+[vmisavef] appending segment to MDS3:\SYSVARS.SV
+[RCMPLG] cannot open file <MDS5:\VARCHG.XML>
+Copy time 2722 
+
+SMON(main)> xcopy fr:\*.* virt:\tmpback\*.*=>192.168.146.128:5480
+Created directory VIRT:\TMPBACK\VISION
+Created directory VIRT:\TMPBACK\VISION\DATA
+Created directory VIRT:\TMPBACK\INITLOAD
+spcmd time 38 
+spcmd completed successfully.
+
+
+SMON(main)> xcopy fra:\*.* virt:\tmpback\*.*=>192.168.146.128:5480
+Created directory VIRT:\TMPBACK\_BACKUP_
+spcmd time 2 
+spcmd completed successfully.
+
+重置
+SYST-178 SHIFT-RESET已按下

@@ -1,0 +1,16 @@
+GigE log
+------------------------------
+03-DEC-26 16:42  : Starting GigE
+03-DEC-26 16:42  : Adding Defn (FR:\B_SCA640.CAM), 0
+03-DEC-26 16:42  : Adding Defn (FR:\D_M640.CAM), 0
+03-DEC-26 16:42  : Adding Defn (FR:\D_M1400.CAM), 0
+03-DEC-26 16:42  : Adding Defn (FR:\B_ACA640.CAM), 0
+03-DEC-26 16:42  : Adding Defn (FR:\B_ACA1300.CAM), 0
+03-DEC-26 16:42  : Adding Defn (FR:\B_SCA640_V3.CAM), 0
+03-DEC-26 16:42  : Adding Defn (FR:\B_ACA1300_75GM.CAM), 0
+03-DEC-26 16:42  : Adding Defn (FR:\B_ACA1920_48GM.CAM), 0
+03-DEC-26 16:42  : Adding Defn (FR:\B_ACA1300_75GC.CAM), 0
+03-DEC-26 16:42  : Adding Defn (FR:\B_ACA1920_48GC.CAM), 0
+03-DEC-26 16:42  : CAM file defn 430108, 200, IpxGev_CheetahPregius.xml)
+03-DEC-26 16:42  : Adding Defn (FR:\I_POE_C1911M.CAM), 0
+03-DEC-26 16:42  : RPtr = 36973760, GVCP PCB ptr = 36976184, GIGE_ROOT=7F6348

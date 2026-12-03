@@ -1,0 +1,15 @@
+RPCMAIN                   : 3002
+Telnet                    : 23
+Teach Pendant             : 9102
+CGTP Web Server           : 3080
+TP_INPUT Server           : 60004
+Robot Discovery Method    : 60007
+Web Server                : 80
+Console/SMON              : 9103
+Cimplicity Server         : 18245
+Robot IF Server           : 60008
+OPC UA Server             : 4880
+ROBOGUIDE (pid)           : 6336
+Virtual Robot (pid)       : 5480
+Robot Server (pid)        : 1844
+Robot Server HostName     : 127.0.0.1:3002

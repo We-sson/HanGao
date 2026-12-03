@@ -1,0 +1,42 @@
+                       TP Accounting
+
+F Number: YI73835
+VERSION : LR ArcTool           
+$VERSION: V9.40356       3/1/2024
+DATE:     03-DEC-26 19:44 
+
+Menu                         Elapsed Time         #Sel       #Keys
+                     (YY-MM-DD HH:MM:SS)
+弧焊软件 设置                        08            1           0
+Id:  936, 1                          10            1           0
+声明                              04:58            3           4
+Id:  381, 5                          34            8           3
+主页                                 34            4          14
+一览                              28:40           19         611
+数字                              02:22            4         256
+编辑                              07:10           15         281
+用户                           01:48:42            2          10
+焊接                                 06            1           7
+程序                              01:36            2          41
+后台逻辑                             44            2          21
+宏                                   06            1           6
+KAREL 设置                        07:10            4          56
+文件                              02:20            3          47
+一览                                 00            1           1
+变量                              09:52            2         126
+位置显示                          02:04            1           0
+焊接系统                             08            1           5
+焊接设备                             36            1          21
+焊接                              04:28            1           8
+
+Full Menus:                    03:02:28 
+Quick Menus:                         00 
+
+MENU Popup:                                       26
+[ TYPE ] Pullup:                                   6
+
+Functions at COLD start
+中止程序                                           4
+
+Functions at CTRL start
+冷开机(Coldstart)                                  1

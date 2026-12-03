@@ -1,0 +1,34 @@
+* CamFile_Version 1
+S FileBaseName IpxGev_CheetahPregius.xml
+S DeviceVendorName Imperx, Inc
+S DeviceModelName POE-C1911M-RC0000000
+S DeviceVersion 1.0.0
+* Feature             Address    Mask       Value  Min Max 
+U SensorWidth         0x00000000 0xffffffff 1944    0    0
+U SensorHeight        0x00000000 0xffffffff 1472    0    0
+F PhysicalPixelWidth  0x00000000 0x00000000  4.5    0    0
+F PhysicalPixelHeight 0x00000000 0x00000000  4.5    0    0
+U UserSetSelector     0x20006060 0xffffffff    0    0    3
+U UserSetLoad         0x20006064 0x80000000    1    0    1
+U ExposureMode        0x20000040 0xffffffff    2    0    2
+F ExposureTimeBase    0x00000000 0x00000000    1    0    0
+U ExposureTimeRaw     0x20000044 0xffffffff 5000   21  500000
+U AcquisitionMode     0x10000044 0xffffffff    0    0    0
+U AcquisitionStart    0x10000020 0xffffffff    1    0    0
+U AcquisitionStop     0x10000024 0xffffffff    1    0    0
+U Width               0x20000018 0xffffffff    0   24  1944
+U Height              0x20000020 0xffffffff    0   24  1472
+U OffsetX             0x20000014 0xffffffff    0    0  1944
+U OffsetY             0x2000001C 0xffffffff    0    0  1472
+U BinningHorizontal   0x20000110 0xffffffff    0    1    2
+U BinningVertical     0x2000002C 0xffffffff    0    1    2
+U BinValueSubtract    0x00000000 0xffffffff    1    1    1
+U IncrementWidth      0x00000001 0xffffffff   32    0    0
+U IncrementHeight     0x00000001 0xffffffff    8    0    0
+U IncrementOffsetX    0x00000001 0xffffffff    8    0    0
+U IncrementOffsetY    0x00000001 0xffffffff    8    0    0
+U AcquisFrameEnable   0x20000048 0xffffffff    1    0    1
+U AcquisFrameTime     0x2000004c 0xffffffff 25000 24721 500000
+U PacketDelayMin      0x00000000 0xffffffff   20    0    0
+U ExposureWait        0x00000001 0xffffffff    1    0    0
+U UseSnapSpeedup      0x00000001 0xffffffff    1    0    0

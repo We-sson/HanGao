@@ -1,0 +1,6 @@
+tb_cart 1           -- cartesian 1. cycle priority 2. path priority
+tb_jnt 1            -- joint 1. cycle priority 2. path priority
+angle 0             -- mount angle
+payload 25          -- max payload
+!MME>j1_range 1     -- J1 Range setting
+ENDOFL              -- end of the file

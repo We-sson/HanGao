@@ -1,76 +1,79 @@
 PROGRAM HIGOLD_MES
-%STACKSIZE = 4000                         --任务栈大小
-%NOLOCKGROUP                              --解锁动作轴组（后台运行不占用运动组）
-%NOABORT = ERROR + COMMAND + TPENABLE     --屏蔽常规报错/指令/示教器开关导致的自动中止
-%NOPAUSE = ERROR + COMMAND + TPENABLE     --屏蔽常规报错/指令/示教器开关导致的暂停
-%SYSTEM                                   --作为系统后台程序运行
-%RWACCESS                                 --允许读写访问其他程序及系统变量
-%NOBUSYLAMP                               --不点亮示教器忙指示灯
---%INVISIBLE                              --隐藏程序 不显示在列表
-%NOPAUSESHFT                              --忽略 SHIFT 键引起的暂停
-%COMMENT = 'HanGao MES v2'                --程序备注（纯 ASCII）
-%ENVIRONMENT uif                          --用户界面支持（USER 画面日志输出）
-%ENVIRONMENT sysdef                       --系统变量定义支持
-%ENVIRONMENT memo                         --内存/程序接口支持
-%ENVIRONMENT kclop                        --KCL 操作支持
-%ENVIRONMENT bynam                        --按名称访问变量支持
-%ENVIRONMENT fdev                         --文件/Socket 设备支持
-%ENVIRONMENT flbt                         --文件属性常量支持（ATR_IA 等）
-%ENVIRONMENT REGOPE                       --寄存器访问支持
+%STACKSIZE = 4000                         --����ջ��С
+%NOLOCKGROUP                              --�����������飨��̨���в�ռ���˶��飩
+%NOABORT = ERROR + COMMAND + TPENABLE     --���γ��汨��/ָ��/ʾ�������ص��µ��Զ���ֹ
+%NOPAUSE = ERROR + COMMAND + TPENABLE     --���γ��汨��/ָ��/ʾ�������ص��µ���ͣ
+%SYSTEM                                   --��Ϊϵͳ��̨��������
+%RWACCESS                                 --������д������������ϵͳ����
+%NOBUSYLAMP                               --������ʾ����æָʾ��
+--%INVISIBLE                              --���س��� ����ʾ���б�
+%NOPAUSESHFT                              --���� SHIFT ���������ͣ
+%COMMENT = 'HanGao MES v2'                --����ע���� ASCII��
+%ENVIRONMENT uif                          --�û�����֧�֣�USER ������־�����
+%ENVIRONMENT sysdef                       --ϵͳ��������֧��
+%ENVIRONMENT memo                         --�ڴ�/����ӿ�֧��
+%ENVIRONMENT kclop                        --KCL ����֧��
+%ENVIRONMENT bynam                        --�����Ʒ��ʱ���֧��
+%ENVIRONMENT fdev                         --�ļ�/Socket �豸֧��
+%ENVIRONMENT flbt                         --�ļ����Գ���֧�֣�ATR_IA �ȣ�
+%ENVIRONMENT REGOPE                       --�Ĵ�������֧��
+%ENVIRONMENT strng                        --�ַ�����ֵת��֧�֣�CNV_REAL_STR��
 %INCLUDE klevccdf
 %INCLUDE klevkeys
 %INCLUDE klevkmsk
 
 CONST
-    -- Host Comm 客户端标签与上位机 IP（需在示教器 SETUP -> Host Comm -> Clients 配置 C2:）
-    TAG_NAME         = 'C2:'              --Host Comm 客户端标签
-    SERVER_IP        = '192.168.0.100'    --上位机 MES 服务端的 IPv4 地址（供 MSG_PING 检测）
+    -- Host Comm �ͻ��˱�ǩ����λ�� IP������ʾ���� SETUP -> Host Comm -> Clients ���� C2:��
+    TAG_NAME         = 'C2:'              --Host Comm �ͻ��˱�ǩ
+    SERVER_IP        = '192.168.0.100'    --��λ�� MES ����˵� IPv4 ��ַ���� MSG_PING ��⣩
 
-    -- 协议头与产线工艺标识（必须与上位机 Robot_Process_Int_Enum 枚举名完全一致）
-    MES_VISION_MODEL = 'Mes_Info_Data'    --通讯类型 固定 Mes_Info_Data
-    MES_ROBOT_TYPE   = 'FANUC'            --机器人类型 FANUC
-    MES_PROCESS_NAME = 'LaserCutting_1'   --机器人工艺类型 LaserCutting_1
+    -- Э��ͷ����߹��ձ�ʶ����������λ�� Robot_Process_Int_Enum ö������ȫһ�£�
+    MES_VISION_MODEL = 'Mes_Info_Data'    --ͨѶ���� �̶� Mes_Info_Data
+    MES_ROBOT_TYPE   = 'FANUC'            --���������� FANUC
+    MES_PROCESS_NAME = 'LaserCutting_1'   --�����˹������� LaserCutting_1
 
-    -- 控制器 I/O 与标志位映射（请按现场激光/焊接输出点调整 WELD_DOUT_NO）
-    UOUT_PROGRUN_NO  = 3                  --UOUT[3] 程序运行信号 ProgramRun
-    UOUT_FAULT_NO    = 6                  --UOUT[6] 系统报警信号 FAULT
-    DOUT_AUTO_NO     = 301                --DOUT[301] 自动模式有效信号 AUTO
-    WELD_DOUT_NO     = 1                  --DOUT[1] 焊接/激光出光开关（对应 MES_Weld_State）
-    FLG_STATION_A    = 102                --FLG[102] A工位运行状态
-    FLG_STATION_B    = 112                --FLG[112] B工位运行状态
-    FLG_STATION_C    = 122                --FLG[122] C工位运行状态
-    FLG_STATION_D    = 132                --FLG[132] D工位运行状态
-    FLG_HEARTBEAT    = 1024               --FLG[1024] 后台任务运行心跳标志位
+    -- ������ I/O ���־λӳ�䣨�밴�ֳ�����/������������ WELD_DOUT_NO��
+    UOUT_PROGRUN_NO  = 3                  --UOUT[3] ���������ź� ProgramRun
+    UOUT_FAULT_NO    = 6                  --UOUT[6] ϵͳ�����ź� FAULT
+    DOUT_AUTO_NO     = 301                --DOUT[301] �Զ�ģʽ��Ч�ź� AUTO
+    WELD_DOUT_NO     = 401                  --DOUT[401] ��/������⿪�أ�$WELD_START / MES_Weld_State��
+    FLG_STATION_A    = 102                --FLG[102] A��λ����״̬
+    FLG_STATION_B    = 112                --FLG[112] B��λ����״̬
+    FLG_STATION_C    = 122                --FLG[122] C��λ����״̬
+    FLG_STATION_D    = 132                --FLG[132] D��λ����״̬
+    FLG_HEARTBEAT    = 1024               --FLG[1024] ��̨��������������־λ
 
-    -- 循环节拍、接收缓存排空上限与断线重连间隔
-    LOOP_DELAY_MS    = 50                 --主循环发送周期（50 ms）
-    ACK_TIMEOUT_MS   = 5000               --连续未收到上位机任何回执字节的超时阈值（5000 ms）
-    RECONNECT_MS     = 2000               --断线或 Ping/连接失败后的重连等待间隔（2000 ms）
-    RX_CHUNK_MAX     = 100                --单次分块读取字节上限（与 STRING[100] 缓冲区长度一致）
-    RX_MAX_ROUNDS    = 10                 --单周期最大排空轮次，防止异常粘包阻塞主循环
+    -- ѭ�����ġ����ջ����ſ�����������������
+    LOOP_DELAY_MS    = 50                 --��ѭ���������ڣ�50 ms��
+    ACK_TIMEOUT_MS   = 5000               --����δ�յ���λ���κλ�ִ�ֽڵĳ�ʱ��ֵ��5000 ms��
+    RECONNECT_MS     = 2000               --���߻� Ping/����ʧ�ܺ�������ȴ������2000 ms��
+    RX_CHUNK_MAX     = 100                --���ηֿ��ȡ�ֽ����ޣ��� STRING[100] ����������һ�£�
+    RX_MAX_ROUNDS    = 10                 --����������ſ��ִΣ���ֹ�쳣ճ��������ѭ��
 
 VAR
-    status            : INTEGER           --通用状态返回码
-    alm_en_entry      : INTEGER           --SET_VAR 访问 $ALM_IF.$ENABLE 专用的目录缓存索引
-    curr_prog_entry   : INTEGER           --GET_VAR 访问 $ALM_IF.$CURR_PROG 专用的目录缓存索引（与上者隔离）
-    rx_bytes          : INTEGER           --本周期实际从 Socket 读取排空的字节数
-    no_rx_ms          : INTEGER           --连续未收到上位机回执字节的累计毫秒数
-    myfile            : FILE              --Socket 通讯文件句柄
+    status            : INTEGER           --ͨ��״̬������
+    alm_en_entry      : INTEGER           --SET_VAR ���� $ALM_IF.$ENABLE ר�õ�Ŀ¼��������
+    curr_prog_entry   : INTEGER           --GET_VAR ���� $ALM_IF.$CURR_PROG ר�õ�Ŀ¼���������������߸��룩
+    arc_on_entry      : INTEGER           --GET_VAR ���� $AWEPOR[1].$ARC_ON ר�õ�Ŀ¼��������
+    welding_entry     : INTEGER           --GET_VAR ���� $AWEPOR[1].$WELDING ר�õ�Ŀ¼��������
+    rx_bytes          : INTEGER           --������ʵ�ʴ� Socket ��ȡ�ſյ��ֽ���
+    no_rx_ms          : INTEGER           --����δ�յ���λ����ִ�ֽڵ��ۼƺ�����
+    myfile            : FILE              --Socket ͨѶ�ļ����
 
     -------------------------------------------------
-    mes_mode          : STRING[16]        --机器人模式 Run / Error / T1
-    mes_prog          : STRING[32]        --清洗后的当前运行程序名称
-    mes_st_a          : STRING[8]         --A工位运行状态 TRUE / FALSE
-    mes_st_b          : STRING[8]         --B工位运行状态 TRUE / FALSE
-    mes_st_c          : STRING[8]         --C工位运行状态 TRUE / FALSE
-    mes_st_d          : STRING[8]         --D工位运行状态 TRUE / FALSE
-    mes_weld          : STRING[8]         --焊接/激光开关状态 TRUE / FALSE
-    raw_prog          : STRING[64]        --系统变量读取到的原始程序名
-    jnt_str           : STRING[96]        --J1~J6 六轴关节角度拼接字符串（带前导逗号）
+    mes_mode          : STRING[16]        --������ģʽ Run / Error / T1
+    mes_prog          : STRING[32]        --��ϴ��ĵ�ǰ���г�������
+    mes_st_a          : STRING[8]         --A��λ����״̬ TRUE / FALSE
+    mes_st_b          : STRING[8]         --B��λ����״̬ TRUE / FALSE
+    mes_st_c          : STRING[8]         --C��λ����״̬ TRUE / FALSE
+    mes_st_d          : STRING[8]         --D��λ����״̬ TRUE / FALSE
+    mes_weld          : STRING[8]         --����/���⿪��״̬ TRUE / FALSE
+    raw_prog          : STRING[64]        --ϵͳ������ȡ����ԭʼ������
+    jnt_str           : STRING[96]        --J1~J6 ����ؽڽǶ�ƴ���ַ�������ǰ�����ţ�
     -------------------------------------------------
-    write_data        : STRING[200]       --待发送的整帧 ASCII 报文缓冲区
+    write_data        : STRING[200]       --�����͵���֡ ASCII ���Ļ�����
 
--- 文本清洗：过滤未初始化值、空格、控制字符及协议分隔符（',' ':' ';'），防止破坏帧结构
+-- �ı���ϴ������δ��ʼ��ֵ���ո񡢿����ַ���Э��ָ�����',' ':' ';'������ֹ�ƻ�֡�ṹ
 ROUTINE CLEAN_TEXT(raw_s : STRING; fallback : STRING; max_len : INTEGER) : STRING
 VAR
     out_s : STRING[64]
@@ -88,7 +91,7 @@ BEGIN
     out_s = ''
     FOR i = 1 TO n DO
         ch = ORD(raw_s, i)
-        -- 仅保留可见 ASCII 字符并剔除协议分隔符（','=44, ':'=58, ';'=59）
+        -- �������ɼ� ASCII �ַ����޳�Э��ָ�����','=44, ':'=58, ';'=59��
         IF (ch > 32) AND (ch < 127) AND (ch <> 44) AND (ch <> 58) AND (ch <> 59) THEN
             IF STR_LEN(out_s) < max_len THEN
                 out_s = out_s + CHR(ch)
@@ -101,7 +104,7 @@ BEGIN
     RETURN(out_s)
 END CLEAN_TEXT
 
--- 布尔量转标准 ASCII 文本 'TRUE' / 'FALSE'
+-- ������ת��׼ ASCII �ı� 'TRUE' / 'FALSE'
 ROUTINE BOOL_TO_STR(flag_val : BOOLEAN) : STRING
 BEGIN
     IF flag_val THEN
@@ -110,7 +113,7 @@ BEGIN
     RETURN('FALSE')
 END BOOL_TO_STR
 
--- 将 REAL 关节角度格式化为保留 2 位小数的文本，并去除 CNV_REAL_STR 产生的前导空格
+-- �� REAL �ؽڽǶȸ�ʽ��Ϊ���� 2 λС�����ı�����ȥ�� CNV_REAL_STR ������ǰ���ո�
 ROUTINE FORMAT_ANGLE(val : REAL) : STRING
 VAR
     raw_s : STRING[24]
@@ -135,10 +138,10 @@ BEGIN
     RETURN(out_s)
 END FORMAT_ANGLE
 
--- 接收排空：沿用旧版 STRING[100] 分块 READ rcvbuf::chunk_len 排空上位机回执（避免使用独立 BYTE 变量导致 ktrans 报错）
+-- �����ſգ����þɰ� STRING[100] �ֿ� READ rcvbuf::chunk_len �ſ���λ����ִ������ʹ�ö��� BYTE �������� ktrans ������
 ROUTINE DRAIN_RX(f : FILE; got_bytes : INTEGER) : BOOLEAN
 VAR
-    rcvbuf    : STRING[100]               --接收缓冲字符串（KAREL 不允许独立 BYTE 变量）
+    rcvbuf    : STRING[100]               --���ջ����ַ�����KAREL ���������� BYTE ������
     n_bytes   : INTEGER
     chunk_len : INTEGER
     st        : INTEGER
@@ -171,7 +174,7 @@ BEGIN
     RETURN(TRUE)
 END DRAIN_RX
 
--- 读取机器人当前 J1~J6 实时关节角度（度）；若读取失败则安全返回 FALSE，降级为 9 字段报文
+-- ��ȡ�����˵�ǰ J1~J6 ʵʱ�ؽڽǶȣ��ȣ�������ȡʧ����ȫ���� FALSE������Ϊ 9 �ֶα���
 ROUTINE READ_JOINTS(jnt_out : STRING) : BOOLEAN
 VAR
     cur_jpos : JOINTPOS
@@ -199,38 +202,73 @@ BEGIN
     RETURN(TRUE)
 END READ_JOINTS
 
+-- ��ȡ��/����״̬�����ȼ�� DOUT[WELD_DOUT_NO]���ֳ� $WELD_START = DOUT[401]����
+-- �����׶�ȡ ArcTool $AWEPOR[1].$ARC_ON �� $AWEPOR[1].$WELDING�����������ģ�⺸�ӣ�
+ROUTINE READ_WELD_STATE : BOOLEAN
+VAR
+    arc_flag  : BOOLEAN
+    weld_flag : BOOLEAN
+    st        : INTEGER
 BEGIN
-    -- 初始化独立系统变量缓存索引，并使能当前程序名输出
+    IF DOUT[WELD_DOUT_NO] = ON THEN
+        RETURN(TRUE)
+    ENDIF
+
+    GET_VAR(arc_on_entry, '*SYSTEM*', '$AWEPOR[1].$ARC_ON', arc_flag, st)
+    IF st = 0 THEN
+        IF NOT UNINIT(arc_flag) THEN
+            IF arc_flag THEN
+                RETURN(TRUE)
+            ENDIF
+        ENDIF
+    ENDIF
+
+    GET_VAR(welding_entry, '*SYSTEM*', '$AWEPOR[1].$WELDING', weld_flag, st)
+    IF st = 0 THEN
+        IF NOT UNINIT(weld_flag) THEN
+            IF weld_flag THEN
+                RETURN(TRUE)
+            ENDIF
+        ENDIF
+    ENDIF
+
+    RETURN(FALSE)
+END READ_WELD_STATE
+
+BEGIN
+    -- ��ʼ������ϵͳ����������������ʹ�ܵ�ǰ���������
     alm_en_entry = 0
     curr_prog_entry = 0
+    arc_on_entry = 0
+    welding_entry = 0
     SET_VAR(alm_en_entry, '*SYSTEM*', '$ALM_IF.$ENABLE', TRUE, status)
     DELAY 1000
 
 RESTR::
     DELAY RECONNECT_MS
 
-    -- 1. 先 Ping 上位机检测网络可达性
+    -- 1. �� Ping ��λ���������ɴ���
     WRITE('C2:RePing', CR)
     MSG_PING(SERVER_IP, status)
-    IF (status <> 0) THEN                 -- 网络不可达则延时重试
+    IF (status <> 0) THEN                 -- ���粻�ɴ�����ʱ����
         WRITE('C2:PingError ', status, CR)
         GOTO RESTR
     ENDIF
     WRITE('C2:PingSuccessful', CR)
     DELAY 500
 
-    -- 2. 先断开旧会话再重新发起 Socket 连接
+    -- 2. �ȶϿ��ɻỰ�����·��� Socket ����
     WRITE('C2:Connecting...', CR)
     MSG_DISCO(TAG_NAME, status)
     MSG_CONNECT(TAG_NAME, status)
-    IF (status <> 0) THEN                 -- 连接失败则断开清理后重试
+    IF (status <> 0) THEN                 -- ����ʧ����Ͽ�����������
         WRITE('C2:ConnectError ', status, CR)
         MSG_DISCO(TAG_NAME, status)
         GOTO RESTR
     ENDIF
     WRITE('C2:ConnectSuccessful', CR)
 
-    -- 3. 文件绑定端口（沿用旧版 ATR_IA 交互模式：无需 CR 立即发送，并保持长连接避免每帧频繁开关）
+    -- 3. �ļ��󶨶˿ڣ����þɰ� ATR_IA ����ģʽ������ CR �������ͣ������ֳ����ӱ���ÿ֡Ƶ�����أ�
     SET_FILE_ATR(myfile, ATR_IA)
     CLR_IO_STAT(myfile)
     OPEN FILE myfile('RW', TAG_NAME)
@@ -247,20 +285,20 @@ RESTR::
     WRITE('C2:Running', CR)
 
 LOOP::
-    FLG[FLG_HEARTBEAT] = ON               --置位后台运行心跳标志
+    FLG[FLG_HEARTBEAT] = ON               --��λ��̨����������־
 
-    -- 机器人状态获取（对齐旧版现场逻辑：FAULT 仅在与 AUTO 同时为 ON 时上报 Error，防止 T1 松开使能误报警）
+    -- ������״̬��ȡ������ɰ��ֳ��߼���FAULT ������ AUTO ͬʱΪ ON ʱ�ϱ� Error����ֹ T1 �ɿ�ʹ���󱨾���
     IF (UOUT[UOUT_FAULT_NO] = ON) AND (DOUT[DOUT_AUTO_NO] = ON) THEN
         mes_mode = 'Error'
     ELSE
         IF (UOUT[UOUT_PROGRUN_NO] = ON) AND (DOUT[DOUT_AUTO_NO] = ON) THEN
             mes_mode = 'Run'
         ELSE
-            mes_mode = 'T1'               --含待机及 T1 手动试运行，避免出现空模式字段
+            mes_mode = 'T1'               --�������� T1 �ֶ������У�������ֿ�ģʽ�ֶ�
         ENDIF
     ENDIF
 
-    -- 读取当前主程序名（若尚未就绪则回退为 UNKNOWN）
+    -- ��ȡ��ǰ��������������δ���������Ϊ UNKNOWN��
     GET_VAR(curr_prog_entry, '*SYSTEM*', '$ALM_IF.$CURR_PROG', raw_prog, status)
     IF status <> 0 THEN
         mes_prog = 'UNKNOWN'
@@ -268,19 +306,19 @@ LOOP::
         mes_prog = CLEAN_TEXT(raw_prog, 'UNKNOWN', 30)
     ENDIF
 
-    -- 工位运行状态（A/B/C/D 四工位）与焊接/激光开关
-    -- 工位1
+    -- ��λ����״̬��A/B/C/D �Ĺ�λ���뺸��/���⿪��
+    -- ��λ1
     mes_st_a = BOOL_TO_STR(FLG[FLG_STATION_A] = ON)
-    -- 工位2
+    -- ��λ2
     mes_st_b = BOOL_TO_STR(FLG[FLG_STATION_B] = ON)
-    -- 工位3
+    -- ��λ3
     mes_st_c = BOOL_TO_STR(FLG[FLG_STATION_C] = ON)
-    -- 工位4
+    -- ��λ4
     mes_st_d = BOOL_TO_STR(FLG[FLG_STATION_D] = ON)
-    -- 焊接/激光开关
-    mes_weld = BOOL_TO_STR(DOUT[WELD_DOUT_NO] = ON)
+    -- ����/���⿪��
+    mes_weld = BOOL_TO_STR(READ_WELD_STATE)
 
-    -- 清空并拼接发送报文：前 9 字段 +（成功读取时附加 J1~J6 六轴）+ ';' 结束符
+    -- ��ղ�ƴ�ӷ��ͱ��ģ�ǰ 9 �ֶ� +���ɹ���ȡʱ���� J1~J6 ���ᣩ+ ';' ������
     write_data = MES_VISION_MODEL + ':' + MES_ROBOT_TYPE + ',' + mes_mode + ','
     write_data = write_data + mes_prog + ',' + MES_PROCESS_NAME + ','
     write_data = write_data + mes_st_a + ',' + mes_st_b + ','
@@ -290,7 +328,7 @@ LOOP::
     ENDIF
     write_data = write_data + CHR(59)
 
-    -- 发送数据并检查写入状态
+    -- �������ݲ����д��״̬
     WRITE myfile(write_data)
     status = IO_STATUS(myfile)
     IF status <> 0 THEN
@@ -303,7 +341,7 @@ LOOP::
 
     DELAY LOOP_DELAY_MS
 
-    -- 排空上位机回执并统计链路存活（半开断线超过 ACK_TIMEOUT_MS 后自动重连）
+    -- �ſ���λ����ִ��ͳ����·���뿪���߳��� ACK_TIMEOUT_MS ���Զ�������
     IF NOT DRAIN_RX(myfile, rx_bytes) THEN
         WRITE('C2:ReadError', CR)
         CLOSE FILE myfile

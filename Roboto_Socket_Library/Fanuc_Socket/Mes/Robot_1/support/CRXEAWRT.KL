@@ -1,0 +1,24 @@
+-- File Name   : crxawrtn.kl
+-- Description : This file defines the CRX Arc Icon Paramater API
+--               routine and variables. 
+--               crxawrtn : CRX Arc Weld api RouTiNe
+-- Author      : -
+-- Last Edit   : -
+-- Version     : 1.00
+--
+-- FANUC CORPORATION
+-- Fanuc America Corporation
+-- All rights reserved
+-- Copyright (C) 2017-2023
+--
+
+-------------------------------------------------------------------------------
+-- Routine Name : AW_CRX_ICNPRM
+-- Description  : This routine get crx arc icon param.
+-- Input Paam   : icn_type  : 
+--                icn_prm   : 
+--                status    : 
+-- Output Param : 
+-- Return       : String type value
+-------------------------------------------------------------------------------
+ROUTINE AW_CRX_ICNPRM(icn_type : INTEGER; icn_prm : ICN_PRM_T; status : INTEGER) FROM crxeawlb

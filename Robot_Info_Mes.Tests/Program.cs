@@ -239,6 +239,9 @@ internal static class Program
         {
             (ToolKind.RSideOldLaserHead, "R边工装旧激光头"),
             (ToolKind.RSideNewLaserHead, "R边工装新激光头"),
+            (ToolKind.SurroundNewLaserHead, "围边工装新激光头"),
+            (ToolKind.SurroundOldLaserHead, "围边工装旧激光头"),
+            (ToolKind.LaserCuttingHead, "激光切割头"),
         })
         {
             Check(RobotSimulator.ViewModels.EnumDescriptionConverter.GetDescription(tool) == expectedName,
@@ -252,6 +255,24 @@ internal static class Program
                 "重新读取 MES 配置时，应恢复已保存的均衡档。");
             Check(restored.Mes_Digital_Simulation.Tool_Model == tool,
                 $"重新读取 MES 配置时，应恢复已保存的 Tool 型号 {tool}。");
+        }
+
+        foreach (var (work, expectedName) in new[]
+        {
+            (WorkKind.RSideWelding, "R边焊接工装"),
+            (WorkKind.DoubleSpotWelding, "双点焊工装"),
+            (WorkKind.LaserCutting, "激光切割工装"),
+        })
+        {
+            Check(RobotSimulator.ViewModels.EnumDescriptionConverter.GetDescription(work) == expectedName,
+                $"WorkKind.{work} 显示名称应为 {expectedName}。");
+            config.Mes_Digital_Simulation.Work_Model = work;
+            using var saved = new StringWriter();
+            serializer.Serialize(saved, config);
+            using var savedXml = new StringReader(saved.ToString());
+            var restored = (File_Int_Model)serializer.Deserialize(savedXml)!;
+            Check(restored.Mes_Digital_Simulation.Work_Model == work,
+                $"重新读取 MES 配置时，应恢复已保存的工装型号 {work}。");
         }
     }
 

@@ -36,13 +36,28 @@ RobotSimulator/Resources/
 │  ├─ R边工装新激光头/
 │  │  ├─ R边工装新激光头.tool.json
 │  │  └─ R边工装新激光头.STEP
-│  └─ R边工装旧激光头/
-│     ├─ R边工装旧激光头.tool.json
-│     └─ R边工装旧激光头.STEP
+│  ├─ R边工装旧激光头/
+│  │  ├─ R边工装旧激光头.tool.json
+│  │  └─ R边工装旧激光头.STEP
+│  ├─ 围边工装新激光头/
+│  │  ├─ 围边工装新激光头.tool.json
+│  │  └─ 围边工装新激光头.STEP
+│  ├─ 围边工装旧激光头/
+│  │  ├─ 围边工装旧激光头.tool.json
+│  │  └─ 围边工装旧激光头.STEP
+│  └─ 激光切割头/
+│     ├─ 激光切割头.tool.json
+│     └─ 激光切割头.STEP
 └─ Work/
-   └─ 双点焊工装/
-      ├─ 双点焊工装.work.json
-      └─ 双点焊工装.STEP
+   ├─ R边焊接工装/
+   │  ├─ R角焊接工装.work.json
+   │  └─ R角焊接工装.STEP
+   ├─ 双点焊工装/
+   │  ├─ 双点焊工装.work.json
+   │  └─ 双点焊工装.STEP
+   └─ 激光切割工装/
+      ├─ 激光切割工装.work.json
+      └─ 激光切割工装.STEP
 ```
 
 机器人型号由同目录的 `<型号>.robot.json` 识别。Tool 与工装目录各放一份 STEP 和同名配置。`Resources` 只保存 STEP 源模型和配置，`modelFile` 仍填写原文件名，客户已保存的 TCP 和工装位姿可直接继续使用。

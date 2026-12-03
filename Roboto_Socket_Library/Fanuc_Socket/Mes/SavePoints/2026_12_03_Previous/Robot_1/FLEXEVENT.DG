@@ -1,0 +1,25 @@
+Func       Date      Time    Tick       NavID              Text
+POWR  72 03-DEC-26 16:42:24   3A2 Power Cycle 
+POWR  72 03-DEC-26 16:42:42   539 Power Cycle 
+KEY   72 03-DEC-26 16:47:50  1091 /wizard/guided/steps 初始设置指南
+KEY   72 03-DEC-26 16:47:50  11B1 /wizard/guided/steps 初始设置指南
+NOTE  72 03-DEC-26 16:47:52  1559 <b>WARNING:</b><br/>Unsafe operation of the robot could injure personnel or damage equipment. 
+KEY   72 03-DEC-26 16:47:52  1559 /wizard/guided/safety 安全须知
+NAV  150 03-DEC-26 16:47:52  1588 /wizard/guided/steps/Safety 
+KEY   72 03-DEC-26 16:47:54  1682 /wizard/guided/steps 初始设置指南
+KEY   72 03-DEC-26 16:47:54  1889 /wizard/guided/steps 初始设置指南
+NAV  150 03-DEC-26 16:47:54  189D /wizard/guided/steps/Expert 
+KEY   72 03-DEC-26 16:47:54  1997 /wizard/guided/steps 初始设置指南
+NAV  150 03-DEC-26 16:47:56  1BA5 /wizard/guided/usertype/Expert 
+KEY   72 03-DEC-26 16:47:56  1BA5 /wizard/guided/steps 初始设置指南
+KEY   72 03-DEC-26 16:47:56  1C9F /wizard/guided/steps 初始设置指南
+KEY   72 03-DEC-26 16:47:56  1DB1 /nav/core/home 主页
+KEY   72 03-DEC-26 16:48:00  2129 /nav/core/home 主页
+EXIT  72 03-DEC-26 16:48:00  2129 71 1 
+KEY   72 03-DEC-26 17:55:36  43F5 /nav/core/home 主页
+KEY   72 03-DEC-26 17:55:54  5673 /nav/core/home 主页
+EXIT  72 03-DEC-26 17:55:54  5673 381 5 
+KEY   72 03-DEC-26 17:56:18  6EDB /nav/core/home 主页
+KEY   72 03-DEC-26 17:56:18  6F6B /nav/core/home 主页
+KEY   72 03-DEC-26 17:56:24  76BA /nav/core/home 主页
+EXIT  72 03-DEC-26 17:56:24  76BA 74 1 

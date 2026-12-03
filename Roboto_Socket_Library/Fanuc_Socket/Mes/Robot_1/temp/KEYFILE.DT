@@ -1,0 +1,475 @@
+$
+$" -1  "#135"2D Guidance Plus     "#135"A05B-2600-R905 "#135
+$" -1  "#135"3D Model Loc. IF     "#135"A05B-2600-S907 "#135
+$" -1  "#135"3DA Guidance Plus    "#135"A05B-2600-R903 "#135
+$" -1  "#135"3DL Guidance Plus    "#135"A05B-2600-R906 "#135
+$" -1  "#135"3DV Guidance Plus    "#135"A05B-2600-R902 "#135
+$" -1  "#135"3rd Party Laser      "#135"A05B-2600-S504 "#135
+$" -1  "#135"4D Graphics          "#135"A05B-2600-R764 "#135
+$" -1  "#135"4D Graphics Import   "#135"A05B-2600-R829 "#135
+$" 639 "#135"ADV-CP Path Ctrl     "#135"A05B-2600-R806 "#135
+$" -1  "#135"ADV-CP Speed Ctrl    "#135"A05B-2600-R805 "#135
+$" -1  "#135"AI Bin Picking       "#135"A05B-2600-S520 "#135
+$" -1  "#135"AI Box Loc. IF       "#135"A05B-2600-S909 "#135
+$" -1  "#135"APC function         "#135"A05B-2600-J574 "#135
+$" -1  "#135"APDT for Robot Link  "#135"A05B-2600-J781 "#135
+$" -1  "#135"AVC                  "#135"A05B-2600-J526 "#135
+$" -1  "#135"AVC with MP/RPM      "#135"A05B-2600-R514 "#135
+$" -1  "#135"Access Macro Variable"#135"A05B-2600-S533 "#135
+$" -1  "#135"Accuracy Package     "#135"A05B-2600-R811 "#135
+$" -1  "#135"Adapt Ctrl           "#135"A05B-2600-R505 "#135
+$" -1  "#135"Adv. Constant Path   "#135"A05B-2600-J891 "#135
+$" -1  "#135"Adv. DCS/PMC Package "#135"A05B-2600-R909 "#135
+$" -1  "#135"Advanced DCS Package "#135"A05B-2600-R859 "#135
+$" -1  "#135"Advanced EIP ADP Pkg "#135"A05B-2600-R860 "#135
+$" -1  "#135"Advanced EIP SCN Pkg "#135"A05B-2600-R887 "#135
+$" -1  "#135"Alarm Cause/Remedy   "#135"A05B-2600-R665 "#135
+$" -1  "#135"All Smooth Stop      "#135"A05B-2600-J651 "#135
+$" -1  "#135"Anti-Deflection      "#135"A05B-2600-J919 "#135
+$" -1  "#135"Arc Advanced Setting "#135"A05B-2600-S552 "#135
+$" -1  "#135"Arc Advisor          "#135"A05B-2600-R666 "#135
+$" -1  "#135"Arc Const Deposition "#135"A05B-2600-R833 "#135
+$" -1  "#135"Arc Monitor          "#135"A05B-2600-J987 "#135
+$" 1374"#135"Arc Override Control "#135"A05B-2600-J880 "#135
+$" -1  "#135"Arc Prod Monitor Pkg "#135"A05B-2600-R788 "#135
+$" -1  "#135"Arc Production Mon   "#135"A05B-2600-R753 "#135
+$" -1  "#135"Arc Resume Offset    "#135"A05B-2600-S554 "#135
+$" -1  "#135"Arc Start Height Adj "#135"A05B-2600-J576 "#135
+$" -1  "#135"Arc Stitch Welding   "#135"A05B-2600-R684 "#135
+$" -1  "#135"Arc Teaching Pkg     "#135"A05B-2600-J581 "#135
+$" -1  "#135"Arc Weld Utility Pkg "#135"A05B-2600-R876 "#135
+$" -1  "#135"Arc Welding Anlg Mtr "#135"A05B-2600-J599 "#135
+$" -1  "#135"ArcTorchMate         "#135"A05B-2600-R795 "#135
+$" 1520"#135"Ascii Program Loader "#135"A05B-2600-R796 "#135
+$" -1  "#135"Ascii Upload         "#135"A05B-2600-R507 "#135
+$" -1  "#135"Auto Backward Exit   "#135"A05B-2600-R861 "#135
+$" -1  "#135"Auto Collision Recov "#135"A05B-2600-R510 "#135
+$" -1  "#135"Auto Error Recovery  "#135"A05B-2600-J924 "#135
+$" -1  "#135"AutoMode TP operation"#135"A05B-2600-J698 "#135
+$" -1  "#135"Basic Interference Ck"#135"A05B-2600-R761 "#135
+$" -1  "#135"Basic Process Axes   "#135"A05B-2600-R689 "#135
+$" -1  "#135"Basic Remote TCP     "#135"A05B-2600-R657 "#135
+$" -1  "#135"Brake check function "#135"A05B-2600-J951 "#135
+$" -1  "#135"BumpBox              "#135"A05B-2600-R516 "#135
+$" -1  "#135"CC-Link IE Field Slv "#135"A05B-2600-J779 "#135
+$" -1  "#135"CC-Link Interface    "#135"A05B-2600-J786 "#135
+$" -1  "#135"CD Dynamic UFrame    "#135"A05B-2600-R700 "#135
+$" -1  "#135"CD Dynamic UFrame Arc"#135"A05B-2600-R845 "#135
+$" -1  "#135"CE Mark              "#135"A05B-2600-J618 "#135
+$" -1  "#135"CORETEC bead insp I/F"#135"A05B-2600-J714 "#135
+$" -1  "#135"CPRUT                "#135"A05B-2600-J858 "#135
+$" -1  "#135"CRT/Keyboard Manager "#135"A05B-2600-J535 "#135
+$" -1  "#135"Camera Disconnection "#135"A05B-2600-J908 "#135
+$" -1  "#135"CeilingMountVisMast  "#135"A05B-2600-S510 "#135
+$" -1  "#135"Center Finder        "#135"A05B-2600-R520 "#135
+$" -1  "#135"Circ Weld Prog Conv  "#135"A05B-2600-J981 "#135
+$" -1  "#135"Collision Guard      "#135"A05B-2600-R534 "#135
+$" 589 "#135"Collision Guard Pack "#135"A05B-2600-J684 "#135
+$" -1  "#135"Collision Recovery   "#135"A05B-2600-R791 "#135
+$" -1  "#135"Compact Controller   "#135"A05B-2600-J765 "#135
+$" 1377"#135"Constant Path        "#135"A05B-2600-R663 "#135
+$" -1  "#135"Cont. Turn Speed     "#135"A05B-2600-R847 "#135
+$" -1  "#135"Continuous Turn      "#135"A05B-2600-J613 "#135
+$" -1  "#135"Coord Motion Package "#135"A05B-2600-J686 "#135
+$" -1  "#135"Coord-Motion Plus    "#135"A05B-2600-R669 "#135
+$" -1  "#135"CornerDistance       "#135"A05B-2600-R748 "#135
+$" -1  "#135"Cust weave           "#135"A05B-2600-J722 "#135
+$" -1  "#135"Custom Config Import "#135"A05B-2600-J947 "#135
+$" -1  "#135"Custom Log Output 1  "#135"A05B-2600-J998 "#135
+$" -1  "#135"Custom Package 1     "#135"A05B-2600-J531 "#135
+$" -1  "#135"Custom Setting 1     "#135"A05B-2600-J652 "#135
+$" -1  "#135"Custom Setting 10    "#135"A05B-2600-S726 "#135
+$" -1  "#135"Custom Setting 11    "#135"A05B-2600-S563 "#135
+$" -1  "#135"Custom Setting 14    "#135"A05B-2600-S546 "#135
+$" -1  "#135"Custom Setting 15    "#135"A05B-2600-S547 "#135
+$" -1  "#135"Custom Setting 17    "#135"A05B-2600-S544 "#135
+$" -1  "#135"Custom Setting 19    "#135"A05B-2600-S542 "#135
+$" -1  "#135"Custom Setting 2     "#135"A05B-2600-J797 "#135
+$" -1  "#135"Custom Setting 21    "#135"A05B-2600-S541 "#135
+$" -1  "#135"Custom Setting 26    "#135"A05B-2600-S574 "#135
+$" -1  "#135"Custom Setting 3     "#135"A05B-2600-J594 "#135
+$" -1  "#135"Custom Setting 4     "#135"A05B-2600-J661 "#135
+$" -1  "#135"Custom Setting 5     "#135"A05B-2600-J636 "#135
+$" -1  "#135"Custom Setting 6     "#135"A05B-2600-S540 "#135
+$" -1  "#135"Customer Reg         "#135"A05B-2600-J508 "#135
+$" 1242"#135"Customize Support    "#135"A05B-2600-J742 "#135
+$" -1  "#135"Cycle Time Logging   "#135"A05B-2600-R802 "#135
+$" -1  "#135"Cycle Time Priority  "#135"A05B-2600-J523 "#135
+$" -1  "#135"Cycle Time Tracking  "#135"A05B-2600-R522 "#135
+$" -1  "#135"DAIHEN D Weld Eq Lib "#135"A05B-2600-J748 "#135
+$" -1  "#135"DAIHEN TIG function  "#135"A05B-2600-S513 "#135
+$" -1  "#135"DAIHEN W400N function"#135"A05B-2600-S512 "#135
+$" -1  "#135"DCS AR               "#135"A05B-2600-R908 "#135
+$" -1  "#135"DCS Basic Pos. check "#135"A05B-2600-J556 "#135
+$" -1  "#135"DCS Joint Pos check  "#135"A05B-2600-DCSJ "#135
+$" -1  "#135"DCS Joint Speed check"#135"A05B-2600-J555 "#135
+$" -1  "#135"DCS Pos./Speed Pkg.  "#135"A05B-2600-R735 "#135
+$" -1  "#135"DCS Pos./Speed check "#135"A05B-2600-J567 "#135
+$" -1  "#135"DCS Safe I/O connect "#135"A05B-2600-J568 "#135
+$" -1  "#135"DCS Safety PMC       "#135"A05B-2600-J764 "#135
+$" -1  "#135"DCS collabo Robot    "#135"A05B-2600-CLLB "#135
+$" -1  "#135"DPM / Spline Add-on  "#135"A05B-2600-R916 "#135
+$" 1516"#135"DRAM File Storage    "#135"A05B-2600-R798 "#135
+$" -1  "#135"DRC-ARC PS PlugIn    "#135"A05B-2600-R532 "#135
+$" -1  "#135"Data Monitor         "#135"A05B-2600-J675 "#135
+$" -1  "#135"Data Transfer        "#135"A05B-2600-J501 "#135
+$" -1  "#135"Data trans.betw.Robot"#135"A05B-2600-J740 "#135
+$" -1  "#135"Deadlock Prevention  "#135"A05B-2600-R772 "#135
+$" -1  "#135"Deflection Comp. II  "#135"A05B-2600-R754 "#135
+$" -1  "#135"Detached Jog         "#135"A05B-2600-R525 "#135
+$" -1  "#135"DeviceNet Interface  "#135"A05B-2600-J753 "#135
+$" -1  "#135"DeviceNet Safety     "#135"A05B-2600-J974 "#135
+$" -1  "#135"DeviceNet(Slave)     "#135"A05B-2600-J754 "#135
+$" -1  "#135"Diagnostics Interface"#135"A05B-2600-R711 "#135
+$" -1  "#135"Digital I/O Jog      "#135"A05B-2600-J543 "#135
+$" -1  "#135"Disabling Tool I/F   "#135"A05B-2600-S602 "#135
+$" -1  "#135"Domain Name Serv.    "#135"A05B-2600-J755 "#135
+$" -1  "#135"Dual Chan. Profinet  "#135"A05B-2600-R834 "#135
+$" -1  "#135"Dual Drive           "#135"A05B-2600-J836 "#135
+$" -1  "#135"Dummy order for FRNA "#135"A05B-2600-J679 "#135
+$" -1  "#135"Dyn Path Modifier    "#135"A05B-2600-R739 "#135
+$" -1  "#135"EGD Ethernet I/O     "#135"A05B-2600-R535 "#135
+$" -1  "#135"EGD I/O              "#135"A05B-2600-R793 "#135
+$" -1  "#135"Easy Teach Suite     "#135"A05B-2600-R803 "#135
+$" -1  "#135"Enh Vision Port      "#135"A05B-2600-R825 "#135
+$" -1  "#135"Enh ZDT Ethernet Port"#135"A05B-2600-R910 "#135
+$" -1  "#135"Enhanced Dry Run     "#135"A05B-2600-J985 "#135
+$" -1  "#135"Enhanced Edit        "#135"A05B-2600-J560 "#135
+$" -1  "#135"Enhanced MIG EYE     "#135"A05B-2600-R537 "#135
+$" -1  "#135"Enhanced Mirror Image"#135"A05B-2600-R698 "#135
+$" -1  "#135"Enhanced PMC Editor  "#135"A05B-2600-S501 "#135
+$" -1  "#135"Error Code Output    "#135"A05B-2600-J527 "#135
+$" -1  "#135"Error Recovery       "#135"A05B-2600-J664 "#135
+$" -1  "#135"EtherCAT             "#135"A05B-2600-J743 "#135
+$" -1  "#135"EtherCAT Safety Slave"#135"A05B-2600-S532 "#135
+$" -1  "#135"EtherNet/IP Safety   "#135"A05B-2600-R713 "#135
+$" -1  "#135"Ethernet Encoder     "#135"A05B-2600-R762 "#135
+$" -1  "#135"Ethernet Sniffer     "#135"A05B-2600-R659 "#135
+$" -1  "#135"Ethernet/IP Adapter  "#135"A05B-2600-R784 "#135
+$" -1  "#135"Ethernet/IP EDA      "#135"A05B-2600-R822 "#135
+$" -1  "#135"Ethernet/IP SCN Lt1  "#135"A05B-2600-R889 "#135
+$" -1  "#135"Ethernet/IP SCN Lt2  "#135"A05B-2600-R890 "#135
+$" 2038"#135"Ethernet/IP Scanner  "#135"A05B-2600-R785 "#135
+$" -1  "#135"European special func"#135"A05B-2600-J537 "#135
+$" -1  "#135"Evaluation Control   "#135"A05B-2600-R855 "#135
+$" -1  "#135"Expanded Registers   "#135"A05B-2600-R830 "#135
+$" -1  "#135"Expanded Registers 2 "#135"A05B-2600-S559 "#135
+$" -1  "#135"Ext Mach Vis I/F Opt "#135"A05B-2600-R897 "#135
+$" -1  "#135"Ext Path Optimization"#135"A05B-2600-J829 "#135
+$" -1  "#135"Extend Arc Start Data"#135"A05B-2600-R895 "#135
+$" -1  "#135"Extended Axis Control"#135"A05B-2600-J518 "#135
+$" -1  "#135"External MPG jog     "#135"A05B-2600-S508 "#135
+$" -1  "#135"External mode select "#135"A05B-2600-J569 "#135
+$" -1  "#135"FANUC S/W Reg.       "#135"A05B-2600-R715 "#135
+$" -1  "#135"FC Basic 3-Axis      "#135"A05B-2600-J844 "#135
+$" -1  "#135"FC Deburring package "#135"A05B-2600-J840 "#135
+$" -1  "#135"FC with LNTK         "#135"A05B-2600-S902 "#135
+$" -1  "#135"FH Weld Eq Lib EIP   "#135"A05B-2600-J774 "#135
+$" -1  "#135"FH350i Weld Eq Lib   "#135"A05B-2600-J747 "#135
+$" -1  "#135"FL-net               "#135"A05B-2600-J759 "#135
+$" -1  "#135"FRA Params           "#135"A05B-2600-R650 "#135
+$" 869 "#135"FRL Params           "#135"A05B-2600-R651 "#135
+$" -1  "#135"Fanuc Fiber Laser    "#135"A05B-2600-J922 "#135
+$" -1  "#135"Fanuc Laser Scanner  "#135"A05B-2600-J939 "#135
+$" -1  "#135"Fault & Incident Rep "#135"A05B-2600-R544 "#135
+$" -1  "#135"Filtered Memory Dev. "#135"A05B-2600-R545 "#135
+$" -1  "#135"Finishing func PKG   "#135"A05B-2600-J558 "#135
+$" -1  "#135"Fixed Force Sensor   "#135"A05B-2600-J843 "#135
+$" -1  "#135"FoE Plugin           "#135"A05B-2600-S581 "#135
+$" -1  "#135"Force Control Basic  "#135"A05B-2600-J876 "#135
+$" -1  "#135"Force Control Fitting"#135"A05B-2600-J877 "#135
+$" -1  "#135"Force Ctl. Contouring"#135"A05B-2600-J835 "#135
+$" -1  "#135"Force Deburring      "#135"A05B-2600-J845 "#135
+$" -1  "#135"Fronius EI Enet pkg  "#135"A05B-2600-J522 "#135
+$" -1  "#135"Fronius Enet package "#135"A05B-2600-J851 "#135
+$" -1  "#135"Fronius Weld Eq Lib  "#135"A05B-2600-R653 "#135
+$" -1  "#135"Gen FS Interface     "#135"A05B-2600-S506 "#135
+$" -1  "#135"Gravity Compensation "#135"A05B-2600-J649 "#135
+$" -1  "#135"HDI for Line Tracking"#135"A05B-2600-J831 "#135
+$" -1  "#135"HMI Device (SNPX)    "#135"A05B-2600-R553 "#135
+$" -1  "#135"Hand Guidance        "#135"A05B-2600-J841 "#135
+$" -1  "#135"Heat Wave Sync       "#135"A05B-2600-R799 "#135
+$" -1  "#135"HeatWave             "#135"A05B-2600-R551 "#135
+$" -1  "#135"High Accuracy LNTK   "#135"A05B-2600-R884 "#135
+$" -1  "#135"High Spd Pos Output  "#135"A05B-2600-R891 "#135
+$" -1  "#135"High speed CD add-on "#135"A05B-2600-S564 "#135
+$" -1  "#135"High speed shift     "#135"A05B-2600-J592 "#135
+$" -1  "#135"IIC DSP Support      "#135"A05B-2600-R783 "#135
+$" -1  "#135"IIC for Arc          "#135"A05B-2600-R872 "#135
+$" -1  "#135"IIC for PaintTool    "#135"A05B-2600-R883 "#135
+$" -1  "#135"IS Tablet TP         "#135"A05B-2600-S551 "#135
+$" -1  "#135"IS Teach Pendant     "#135"A05B-2600-R935 "#135
+$" -1  "#135"Imp. Touch Retract   "#135"A05B-2600-J583 "#135
+$" -1  "#135"Initial Setting Load "#135"A05B-2600-J980 "#135
+$" -1  "#135"Int. Interference Chk"#135"A05B-2600-R759 "#135
+$" -1  "#135"Integrated PMC       "#135"A05B-2600-J760 "#135
+$" -1  "#135"Integrated PMC Pkg   "#135"A05B-2600-R807 "#135
+$" -1  "#135"Interface panel      "#135"A05B-2600-J741 "#135
+$" -1  "#135"Internet Conn/Custo  "#135"A05B-2600-R558 "#135
+$" -1  "#135"JPN ARCPSU PRM       "#135"A05B-2600-J885 "#135
+$" -1  "#135"Jnt Position output  "#135"A05B-2600-J966 "#135
+$" -1  "#135"Jog Retract & Return "#135"A05B-2600-R786 "#135
+$" -1  "#135"Jog in Auto Mode     "#135"A05B-2600-R694 "#135
+$" 876 "#135"KAREL                "#135"A05B-2600-R632 "#135
+$" -1  "#135"KAREL Trans/Comp     "#135"A05B-2600-R567 "#135
+$" -1  "#135"KAREL Use Sprt FCTN  "#135"A05B-2600-J971 "#135
+$" -1  "#135"KAREL Use Sprt UIF   "#135"A05B-2600-J735 "#135
+$" -1  "#135"LVC function         "#135"A05B-2600-J573 "#135
+$" -1  "#135"Laser Interface      "#135"A05B-2600-S555 "#135
+$" -1  "#135"Laser welding I/F    "#135"A05B-2600-J590 "#135
+$" 127 "#135"Learning Path Control"#135"A05B-2600-R816 "#135
+$" -1  "#135"Lincoln 0i Package   "#135"A05B-2600-J689 "#135
+$" -1  "#135"Lincoln 0iA Package  "#135"A05B-2600-J688 "#135
+$" -1  "#135"Lincoln America Pkg  "#135"A05B-2600-R787 "#135
+$" -1  "#135"Lincoln Asia Std EQ  "#135"A05B-2600-J597 "#135
+$" -1  "#135"Lincoln Asia pack    "#135"A05B-2600-J598 "#135
+$" -1  "#135"Lincoln Enet Default "#135"A05B-2600-J960 "#135
+$" -1  "#135"Lincoln Param for JP "#135"A05B-2600-J961 "#135
+$" -1  "#135"Lincoln Param for NA "#135"A05B-2600-J976 "#135
+$" -1  "#135"Lincoln Weld Eq Lib  "#135"A05B-2600-R661 "#135
+$" -1  "#135"Line Track Coord     "#135"A05B-2600-R853 "#135
+$" -1  "#135"Line Tracking        "#135"A05B-2600-J512 "#135
+$" -1  "#135"Local Stop           "#135"A05B-2600-J806 "#135
+$" -1  "#135"Low-Freq Pulse Weld  "#135"A05B-2600-J584 "#135
+$" -1  "#135"M-1iA 1kg Option     "#135"A05B-2600-J848 "#135
+$" -1  "#135"M-2iA/3S,3SL HiOpt   "#135"A05B-2600-J562 "#135
+$" -1  "#135"M-3iA6S HiOpt        "#135"A05B-2600-J595 "#135
+$" -1  "#135"MGT Handle I/F       "#135"A05B-2600-S530 "#135
+$" -1  "#135"MPG Jog for 3 modes  "#135"A05B-2600-S553 "#135
+$" -1  "#135"MPG jog function     "#135"A05B-2600-S507 "#135
+$" -1  "#135"MQTT                 "#135"A05B-2600-S607 "#135
+$" -1  "#135"MROT Instruction     "#135"A05B-2600-R640 "#135
+$" -1  "#135"MTConnect Adapter    "#135"A05B-2600-R914 "#135
+$" -1  "#135"Machine Operation Pnl"#135"A05B-2600-S534 "#135
+$" -1  "#135"Maint Reminder Plus  "#135"A05B-2600-J766 "#135
+$" -1  "#135"Maint. Remind.(ctrl) "#135"A05B-2600-J772 "#135
+$" -1  "#135"Maintenance Package  "#135"A05B-2600-R870 "#135
+$" -1  "#135"Maintenance Reminder "#135"A05B-2600-J771 "#135
+$" 1987"#135"Math Function        "#135"A05B-2600-J593 "#135
+$" -1  "#135"Megmeet Enet pkg     "#135"A05B-2600-S516 "#135
+$" -1  "#135"Megmeet Weld Eq Lib  "#135"A05B-2600-S515 "#135
+$" -1  "#135"Menu Utility         "#135"A05B-2600-R577 "#135
+$" -1  "#135"Miller Weld Eq Lib   "#135"A05B-2600-R580 "#135
+$" -1  "#135"Mini Controller      "#135"A05B-2600-S526 "#135
+$" -1  "#135"Modbus TCP           "#135"A05B-2600-R581 "#135
+$" 627 "#135"Modbus TCP Connection"#135"A05B-2600-R800 "#135
+$" -1  "#135"Motion Interface     "#135"A05B-2600-R583 "#135
+$" -1  "#135"Multi Equipment      "#135"A05B-2600-J617 "#135
+$" -1  "#135"Multi UOP (Dual Arm) "#135"A05B-2600-J605 "#135
+$" -1  "#135"Multi UOP Interface  "#135"A05B-2600-J964 "#135
+$" -1  "#135"Multi-Arm Pkg        "#135"A05B-2600-R819 "#135
+$" -1  "#135"Multi-Arm Pkg(Legacy)"#135"A05B-2600-R671 "#135
+$" -1  "#135"Multi-Group Motion   "#135"A05B-2600-J601 "#135
+$" -1  "#135"Multi-Path PMC       "#135"A05B-2600-J763 "#135
+$" -1  "#135"NC Prog Conversion   "#135"A05B-2600-R775 "#135
+$" -1  "#135"NRTL                 "#135"A05B-2600-J547 "#135
+$" -1  "#135"Nadex DeviceNet WC   "#135"A05B-2600-J925 "#135
+$" -1  "#135"No shift jog         "#135"A05B-2600-J739 "#135
+$" 1991"#135"No shift operation   "#135"A05B-2600-J591 "#135
+$" -1  "#135"Old Stop Function    "#135"A05B-2600-J680 "#135
+$" -1  "#135"Online Help          "#135"A05B-2600-R664 "#135
+$" -1  "#135"Operation logbook    "#135"A05B-2600-J695 "#135
+$" -1  "#135"Orientation Control  "#135"A05B-2600-R723 "#135
+$" 357 "#135"PC Interface         "#135"A05B-2600-R641 "#135
+$" 1148"#135"PC Remote iPendant   "#135"A05B-2600-R850 "#135
+$" -1  "#135"PDF viewer           "#135"A05B-2600-J838 "#135
+$" -1  "#135"PLC Motion I/O Func  "#135"A05B-2600-S525 "#135
+$" -1  "#135"PLC Motion Interface "#135"A05B-2600-R892 "#135
+$" -1  "#135"PMC Change Mode      "#135"A05B-2600-R652 "#135
+$" -1  "#135"PMC and Internet Pkg "#135"A05B-2600-R812 "#135
+$" -1  "#135"PROFIBUS             "#135"A05B-2600-J713 "#135
+$" -1  "#135"PROFIBUS-DP(Master)  "#135"A05B-2600-J752 "#135
+$" -1  "#135"PROFIBUS-DP(Slave)   "#135"A05B-2600-J751 "#135
+$" -1  "#135"PROFINET CP16XX FW.  "#135"A05B-2600-J744 "#135
+$" -1  "#135"PROFINET FANUC board "#135"A05B-2600-S523 "#135
+$" -1  "#135"PROFINET FANUC board+"#135"A05B-2600-S536 "#135
+$" -1  "#135"PROFINET I/O         "#135"A05B-2600-J930 "#135
+$" -1  "#135"PROFINET I/O G2      "#135"A05B-2600-J709 "#135
+$" -1  "#135"PROFINET Safety      "#135"A05B-2600-J931 "#135
+$" -1  "#135"PROGRAM/JOG Override "#135"A05B-2600-J579 "#135
+$" -1  "#135"Palletizing          "#135"A05B-2600-J500 "#135
+$" -1  "#135"Palletizing Mode     "#135"A05B-2600-S575 "#135
+$" -1  "#135"Panel Wizard         "#135"A05B-2600-R594 "#135
+$" -1  "#135"Password Protection  "#135"A05B-2600-J541 "#135
+$" -1  "#135"Path Generation IF   "#135"A05B-2600-S908 "#135
+$" -1  "#135"Path adjust function "#135"A05B-2600-J623 "#135
+$" 67  "#135"PathSwitch           "#135"A05B-2600-J693 "#135
+$" -1  "#135"Payload Ident.       "#135"A05B-2600-J669 "#135
+$" -1  "#135"Payload confirm      "#135"A05B-2600-J878 "#135
+$" -1  "#135"Persistent Strg      "#135"A05B-2600-NVDT "#135
+$" -1  "#135"Pos.Rep.Conversion   "#135"A05B-2600-J975 "#135
+$" -1  "#135"Position BumpBox     "#135"A05B-2600-R797 "#135
+$" -1  "#135"Process Logger       "#135"A05B-2600-R758 "#135
+$" -1  "#135"ProductDisplayImprove"#135"A05B-2600-J887 "#135
+$" -1  "#135"Program ToolBox      "#135"A05B-2600-R598 "#135
+$" -1  "#135"Pump Only Motion     "#135"A05B-2600-J801 "#135
+$" -1  "#135"QSSR for CNC         "#135"A05B-2600-S502 "#135
+$" -1  "#135"QUEUE EXPAND         "#135"A05B-2600-J789 "#135
+$" -1  "#135"R-2000iC 300kg Opt   "#135"A05B-2600-S535 "#135
+$" -1  "#135"ROBOCUT Connection   "#135"A05B-2600-S538 "#135
+$" -1  "#135"ROBODRILL-QSSR Set   "#135"A05B-2600-S503 "#135
+$" -1  "#135"ROBOMachine JOG      "#135"A05B-2600-J803 "#135
+$" -1  "#135"ROBOSHOT Connection  "#135"A05B-2600-S528 "#135
+$" -1  "#135"ROBOWELD FD/DP       "#135"A05B-2600-J587 "#135
+$" -1  "#135"ROBOWELD SW          "#135"A05B-2600-J577 "#135
+$" -1  "#135"ROBOWELD TIG         "#135"A05B-2600-J663 "#135
+$" -1  "#135"ROS 2 Interface      "#135"A05B-2600-S570 "#135
+$" -1  "#135"ROS 2 Package        "#135"A05B-2600-S568 "#135
+$" -1  "#135"ROS Ethernet Packets "#135"A05B-2600-R603 "#135
+$" -1  "#135"RPMP                 "#135"A05B-2600-J532 "#135
+$" -1  "#135"RSI interface        "#135"A05B-2600-J802 "#135
+$" -1  "#135"Realtime Vis. Track  "#135"A05B-2600-S900 "#135
+$" -1  "#135"Remote Motion        "#135"A05B-2600-R912 "#135
+$" -1  "#135"Remote TCP           "#135"A05B-2600-J624 "#135
+$" 1658"#135"Remote iPendant      "#135"A05B-2600-R843 "#135
+$" -1  "#135"Robot Isolation      "#135"A05B-2600-J544 "#135
+$" -1  "#135"Robot Setup Assist   "#135"A05B-2600-J737 "#135
+$" -1  "#135"S/W Reg Enh          "#135"A05B-2600-R774 "#135
+$" -1  "#135"SKS Weld Eq Lib      "#135"A05B-2600-R864 "#135
+$" -1  "#135"SP Weld Eq Lib DNet  "#135"A05B-2600-J662 "#135
+$" -1  "#135"SPI Interface        "#135"A05B-2600-R612 "#135
+$" -1  "#135"SVGN Setup IF package"#135"A05B-2600-J890 "#135
+$" -1  "#135"SVGN Setup Wizard    "#135"A05B-2600-S557 "#135
+$" -1  "#135"Safety func by FL-net"#135"A05B-2600-J586 "#135
+$" -1  "#135"Safety space         "#135"A05B-2600-J667 "#135
+$" -1  "#135"Sensor Interface     "#135"A05B-2600-J502 "#135
+$" -1  "#135"Servo Robot          "#135"A05B-2600-R604 "#135
+$" -1  "#135"Servo Robot Ethernet "#135"A05B-2600-J934 "#135
+$" -1  "#135"Servo Tool           "#135"A05B-2600-R675 "#135
+$" -1  "#135"Servo gun setup pack "#135"A05B-2600-J979 "#135
+$" -1  "#135"Servo-Robot PKG      "#135"A05B-2600-R900 "#135
+$" -1  "#135"ServoConv.LnTk       "#135"A05B-2600-J589 "#135
+$" -1  "#135"ServoTorch           "#135"A05B-2600-J691 "#135
+$" -1  "#135"ServoTorch for Alumi "#135"A05B-2600-J982 "#135
+$" -1  "#135"ServoTorch for Steel "#135"A05B-2600-J580 "#135
+$" 625 "#135"Shape Generation 3   "#135"A05B-2600-R801 "#135
+$" -1  "#135"Shape Generation II  "#135"A05B-2600-R674 "#135
+$" -1  "#135"Shared TP            "#135"A05B-2600-R844 "#135
+$" -1  "#135"Simple Teach Suite   "#135"A05B-2600-R609 "#135
+$" -1  "#135"SimpleTeach          "#135"A05B-2600-R862 "#135
+$" -1  "#135"Simultaneous R. Link "#135"A05B-2600-J777 "#135
+$" -1  "#135"SkipJump Instruction "#135"A05B-2600-R866 "#135
+$" -1  "#135"Slave Robot for PS   "#135"A05B-2600-J659 "#135
+$" 595 "#135"Small Circle Accuracy"#135"A05B-2600-J644 "#135
+$" -1  "#135"Small Hand Guidance  "#135"A05B-2600-S505 "#135
+$" -1  "#135"Smooth Stop Upgrade  "#135"A05B-2600-J548 "#135
+$" -1  "#135"SmthStop at PowerFail"#135"A05B-2600-J639 "#135
+$" -1  "#135"Soft Float           "#135"A05B-2600-J612 "#135
+$" -1  "#135"Special FWD/BWD      "#135"A05B-2600-J538 "#135
+$" -1  "#135"Special Jog Sequence "#135"A05B-2600-J559 "#135
+$" -1  "#135"Spline Motion        "#135"A05B-2600-R904 "#135
+$" -1  "#135"SrvoRbt Fuji-Cam     "#135"A05B-2600-J936 "#135
+$" -1  "#135"SrvoRbt ROBOCOM Lite "#135"A05B-2600-J935 "#135
+$" -1  "#135"Stick Detection      "#135"A05B-2600-J629 "#135
+$" -1  "#135"Stitch function      "#135"A05B-2600-J683 "#135
+$" -1  "#135"Stop Cat.1 by E-Stop "#135"A05B-2600-J521 "#135
+$" -1  "#135"Stream motion        "#135"A05B-2600-J519 "#135
+$" -1  "#135"Strm motn FS         "#135"A05B-2600-S548 "#135
+$" -1  "#135"System Design Tool   "#135"A05B-2600-J738 "#135
+$" -1  "#135"TAST                 "#135"A05B-2600-J511 "#135
+$" -1  "#135"TAST Adaptive Weld   "#135"A05B-2600-R615 "#135
+$" -1  "#135"TAST Multipath Pack  "#135"A05B-2600-R794 "#135
+$" -1  "#135"TAST with MP/RPM     "#135"A05B-2600-R616 "#135
+$" 77  "#135"TCP SPEED OUTPUT     "#135"A05B-2600-J694 "#135
+$" -1  "#135"TIG Arc Weld Package "#135"A05B-2600-J582 "#135
+$" -1  "#135"TP DRAM/FILE Storage "#135"A05B-2600-R709 "#135
+$" -1  "#135"TP Mode Sel. AUTO/T1 "#135"A05B-2600-S519 "#135
+$" -1  "#135"TP mode select       "#135"A05B-2600-J768 "#135
+$" -1  "#135"TUI FANUC std.I/F    "#135"A05B-2600-J821 "#135
+$" -1  "#135"Tablet TP            "#135"A05B-2600-S527 "#135
+$" -1  "#135"Thick Plate Weld Pkg "#135"A05B-2600-R877 "#135
+$" -1  "#135"Tool Torsion Comp.   "#135"A05B-2600-J988 "#135
+$" -1  "#135"Torch Angle          "#135"A05B-2600-R734 "#135
+$" -1  "#135"Torch Mainte Station "#135"A05B-2600-J564 "#135
+$" -1  "#135"TorchGuard           "#135"A05B-2600-J681 "#135
+$" -1  "#135"TorchMate            "#135"A05B-2600-R639 "#135
+$" -1  "#135"Torque Limit         "#135"A05B-2600-J611 "#135
+$" -1  "#135"Touch Adaptive Weld  "#135"A05B-2600-S565 "#135
+$" -1  "#135"Touch Groove Search  "#135"A05B-2600-S566 "#135
+$" 2008"#135"Touch Sensing        "#135"A05B-2600-J536 "#135
+$" -1  "#135"Touch Skip           "#135"A05B-2600-J921 "#135
+$" -1  "#135"Track Optimize tool  "#135"A05B-2600-R722 "#135
+$" -1  "#135"Trigonometric Func   "#135"A05B-2600-J736 "#135
+$" -1  "#135"Triple/Quad Arm Pkg  "#135"A05B-2600-R673 "#135
+$" -1  "#135"USB port on iPendant "#135"A05B-2600-J957 "#135
+$" -1  "#135"Unified UserInterFace"#135"A05B-2600-J893 "#135
+$" -1  "#135"Universal Sensor IF  "#135"A05B-2600-R691 "#135
+$" -1  "#135"Universal Sensor IF2 "#135"A05B-2600-R901 "#135
+$" 375 "#135"User Socket Msg      "#135"A05B-2600-R648 "#135
+$" -1  "#135"VAG Package          "#135"A05B-2600-J658 "#135
+$" -1  "#135"VAG Sign Off Setup   "#135"A05B-2600-J638 "#135
+$" -1  "#135"VAG servogun setup   "#135"A05B-2600-J653 "#135
+$" -1  "#135"VAG setup 1          "#135"A05B-2600-J654 "#135
+$" -1  "#135"VAG setup 2          "#135"A05B-2600-J655 "#135
+$" -1  "#135"VAG setup 3          "#135"A05B-2600-J656 "#135
+$" -1  "#135"VCC Plugin           "#135"A05B-2600-S584 "#135
+$" -1  "#135"Vision support tools "#135"A05B-2600-J873 "#135
+$" -1  "#135"Visual Diagnostics   "#135"A05B-2600-R702 "#135
+$" -1  "#135"WP Process Limit     "#135"A05B-2600-J745 "#135
+$" -1  "#135"Wash teaching        "#135"A05B-2600-J724 "#135
+$" -1  "#135"Weld EQ Setup Tool   "#135"A05B-2600-J708 "#135
+$" -1  "#135"WeldCondMonitor      "#135"A05B-2600-J800 "#135
+$" -1  "#135"WeldSpeedOutput      "#135"A05B-2600-J682 "#135
+$" -1  "#135"Wrist Button Function"#135"A05B-2600-S569 "#135
+$" -1  "#135"Wrist down motion    "#135"A05B-2600-WNSP "#135
+$" -1  "#135"YELLOW BOX           "#135"A05B-2600-J775 "#135
+$" -1  "#135"Zero Down Time Option"#135"A05B-2600-R854 "#135
+$" -1  "#135"Zero Down Time Pkg   "#135"A05B-2600-R851 "#135
+$" -1  "#135"i-cable change       "#135"A05B-2600-S511 "#135
+$" -1  "#135"iPendant Haptic      "#135"A05B-2600-R848 "#135
+$" 2017"#135"iRCalib. Signature   "#135"A05B-2600-R726 "#135
+$" -1  "#135"iRCalibration Frame  "#135"A05B-2600-R518 "#135
+$" -1  "#135"iRCalibration Master "#135"A05B-2600-R601 "#135
+$" -1  "#135"iRCalibration Package"#135"A05B-2600-R810 "#135
+$" -1  "#135"iRCalibration TCP    "#135"A05B-2600-R617 "#135
+$" -1  "#135"iRCalibration VAxis  "#135"A05B-2600-J996 "#135
+$" -1  "#135"iRCalibration VFrame "#135"A05B-2600-J991 "#135
+$" -1  "#135"iRCalibration VMCal  "#135"A05B-2600-J993 "#135
+$" -1  "#135"iRCalibration VMaster"#135"A05B-2600-J992 "#135
+$" -1  "#135"iRCalibration VShift "#135"A05B-2600-J994 "#135
+$" -1  "#135"iRCalibration VTCP   "#135"A05B-2600-J990 "#135
+$" -1  "#135"iRConnect            "#135"A05B-2600-R818 "#135
+$" -1  "#135"iRDiag/IntChkls Addon"#135"A05B-2600-R888 "#135
+$" -1  "#135"iRDiagnostics        "#135"A05B-2600-R765 "#135
+$" -1  "#135"iRPick/iRV 3DV add-on"#135"A05B-2600-S947 "#135
+$" -1  "#135"iRPickTool / iRVision"#135"A05B-2600-J946 "#135
+$" -1  "#135"iRPickTool AR        "#135"A05B-2600-R907 "#135
+$" -1  "#135"iRPickTool Basic     "#135"A05B-2600-J944 "#135
+$" -1  "#135"iRPickTool MVS add on"#135"A05B-2600-S521 "#135
+$" 208 "#135"iRProgrammer         "#135"A05B-2600-J767 "#135
+$" -1  "#135"iRVision 1&2D Barcode"#135"A05B-2600-R742 "#135
+$" -1  "#135"iRVision 1D Barcode  "#135"A05B-2600-R720 "#135
+$" -1  "#135"iRVision 2D Barcode  "#135"A05B-2600-R737 "#135
+$" -1  "#135"iRVision 2D Basic Pkg"#135"A05B-2600-R858 "#135
+$" -1  "#135"iRVision 2D Pkg      "#135"A05B-2600-R685 "#135
+$" -1  "#135"iRVision 2D Upgrd Pkg"#135"A05B-2600-R867 "#135
+$" -1  "#135"iRVision 2DV         "#135"A05B-2600-J901 "#135
+$" -1  "#135"iRVision 3-D Multi VP"#135"A05B-2600-R714 "#135
+$" -1  "#135"iRVision 3D Tri-View "#135"A05B-2600-J904 "#135
+$" -1  "#135"iRVision 3DL         "#135"A05B-2600-J902 "#135
+$" -1  "#135"iRVision 3DLaser Pkg "#135"A05B-2600-R686 "#135
+$" -1  "#135"iRVision 3DM Commun. "#135"A05B-2600-R738 "#135
+$" -1  "#135"iRVision 3DV Sensor  "#135"A05B-2600-J914 "#135
+$" -1  "#135"iRVision AI Error P. "#135"A05B-2600-S522 "#135
+$" -1  "#135"iRVision AntiDefect  "#135"A05B-2600-J910 "#135
+$" -1  "#135"iRVision Area Sensor "#135"A05B-2600-J913 "#135
+$" -1  "#135"iRVision BarcodeRead "#135"A05B-2600-J911 "#135
+$" -1  "#135"iRVision Bin Picking "#135"A05B-2600-J909 "#135
+$" -1  "#135"iRVision Client      "#135"A05B-2600-J917 "#135
+$" -1  "#135"iRVision Code Reader "#135"A05B-2600-J830 "#135
+$" -1  "#135"iRVision Core        "#135"A05B-2600-J900 "#135
+$" -1  "#135"iRVision Edg Pts tool"#135"A05B-2600-R741 "#135
+$" -1  "#135"iRVision ErrP Adv Pkg"#135"A05B-2600-R730 "#135
+$" -1  "#135"iRVision GiGe Camera "#135"A05B-2600-R697 "#135
+$" -1  "#135"iRVision Img Pth Tool"#135"A05B-2600-R736 "#135
+$" -1  "#135"iRVision Img. File CS"#135"A05B-2600-R728 "#135
+$" -1  "#135"iRVision ImgToPnts   "#135"A05B-2600-J912 "#135
+$" -1  "#135"iRVision Inspect Pkg "#135"A05B-2600-R688 "#135
+$" -1  "#135"iRVision Lite        "#135"A05B-2600-J915 "#135
+$" -1  "#135"iRVision Marker Ofs  "#135"A05B-2600-S531 "#135
+$" -1  "#135"iRVision TorchMate   "#135"A05B-2600-R744 "#135
+$" -1  "#135"iRVision UIF Controls"#135"A05B-2600-J871 "#135
+$" -1  "#135"iRVision float frame "#135"A05B-2600-J916 "#135
+$" -1  "#135"iRVision iPC IF      "#135"A05B-2600-S906 "#135
+$" -1  "#135"soft float recovery  "#135"A05B-2600-NGIP "#135
+$" -1  "#135"software for debug   "#135"A05B-2600-J999 "#135

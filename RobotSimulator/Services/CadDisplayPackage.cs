@@ -82,11 +82,17 @@ internal sealed class CadDisplayPackage
         return slot >= 0 && slot < _faceColorIndices.Length ? _faceColorIndices[slot] : 0;
     }
 
+    /// <summary>按颜色槽位返回对应 sRGB 字节三元组；越界槽位退回白色。</summary>
+    public (byte R, byte G, byte B) PaletteSrgb(int slot) =>
+        slot < 0 || slot * 3 + 2 >= _palette.Length
+            ? ((byte)255, (byte)255, (byte)255)
+            : (_palette[slot * 3], _palette[slot * 3 + 1], _palette[slot * 3 + 2]);
+
     /// <summary>按颜色槽位返回对应 sRGB 颜色；越界槽位退回白色。</summary>
     public Quantity_Color PaletteColor(int slot)
     {
-        if (slot < 0 || slot * 3 + 2 >= _palette.Length) return CadColors.Srgb(255, 255, 255);
-        return CadColors.Srgb(_palette[slot * 3], _palette[slot * 3 + 1], _palette[slot * 3 + 2]);
+        var (r, g, b) = PaletteSrgb(slot);
+        return CadColors.Srgb(r, g, b);
     }
 }
 

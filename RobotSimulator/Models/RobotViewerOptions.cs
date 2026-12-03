@@ -215,6 +215,12 @@ public enum ToolKind
     [ModelId("R边工装新激光头")] RSideNewLaserHead,
     /// <summary>R边工装旧激光头。</summary>
     [ModelId("R边工装旧激光头")] RSideOldLaserHead,
+    /// <summary>围边工装新激光头。</summary>
+    [ModelId("围边工装新激光头")] SurroundNewLaserHead,
+    /// <summary>围边工装旧激光头。</summary>
+    [ModelId("围边工装旧激光头")] SurroundOldLaserHead,
+    /// <summary>激光切割头。</summary>
+    [ModelId("激光切割头")] LaserCuttingHead,
 }
 
 /// <summary>内置工装。</summary>
@@ -224,6 +230,9 @@ public enum WorkKind
     [ModelId("R边焊接工装")] RSideWelding,
     [Description("双点焊工装")]
     [ModelId("双点焊工装")] DoubleSpotWelding,
+    /// <summary>激光切割工装。</summary>
+    [Description("激光切割工装")]
+    [ModelId("激光切割工装")] LaserCutting,
 }
 
 /// <summary>把枚举成员映射到内嵌资源目录标识，避免宿主手写字符串。</summary>

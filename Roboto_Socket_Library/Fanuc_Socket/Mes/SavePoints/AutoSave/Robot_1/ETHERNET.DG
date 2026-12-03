@@ -1,0 +1,124 @@
+F Number: YI73835
+VERSION : LR ArcTool           
+$VERSION: V9.40356       3/1/2024
+DATE:     03-DEC-26 19:44 
+
+ETHERNET CONFIGURATION::
+
+$HOSTNAME   :ROBOT
+TMI_ROUTER  :ROUTER
+TMI_ETHERAD :00:e0:e4:9a:40:df
+Subnet mask :255.255.255.0
+Host Table [17]:      QUICC0 addr:192.168.0.12
+Host Table [18]:      QUICC1
+Host Table [19]:      QUICC2
+Host Table [20]:      ROUTER addr: 192.168.0.1
+Host Table [21]:       PCJOG addr:           *
+Host Table [22]:      CAMPRT addr:192.168.1.10
+Host Table [23]:      CAMRTR addr:192.168.1.10
+Host Table [24]:Software Operator Panel addr:192.168.0.100
+Client [1]:          SM: state 3 remote 192.168.0.11
+Client [2]:          SM: state 3 remote 192.168.0.100
+Client [3]:         FTP: state 2 remote 192.168.0.100
+Server [1]:         FTP state: 1
+Server [2]:         FTP state: 1
+Server [3]:         FTP state: 1
+
+ETHERNET STATISTICS:
+-Interrupt count:     0              
+-RX count:            0              
+-RX dequeue:          0              
+-TX start:            0              
+-TX count:            0              
+-TX complete:         0              
+-Busy count :         0              
+-TX error count:      0              
+-RX deliver:          0              
+-RX length violation: 0              
+-RX alignment error:  0              
+-RX short frame:      0              
+-RX crc error:        0              
+-RX overrun:          0              
+-RX collision:        0              
+-TX wait:             0              
+-TX defer:            0              
+-TX late collision:   0              
+-Retransmission limit:0              
+-TX underrun:         0              
+-TX carrier lost:     0              
+-Full Duplex:         0              
+-Speed Mbps:          0              
+-Bucket Misses:       0              
+-link:                DOWN
+-High network traffic:0              
+-watermark:           0              
+-max bds:             0              
+-intr pkt defer:      0              
+-min pps:             0              
+-avg pps:             0              
+-max pps:             0              
+
+ETHERNET STATISTICS:
+-Interrupt count:     0              
+-RX count:            0              
+-RX dequeue:          0              
+-TX start:            0              
+-TX count:            0              
+-TX complete:         0              
+-Busy count :         0              
+-TX error count:      0              
+-RX deliver:          0              
+-RX length violation: 0              
+-RX alignment error:  0              
+-RX short frame:      0              
+-RX crc error:        0              
+-RX overrun:          0              
+-RX collision:        0              
+-TX wait:             0              
+-TX defer:            0              
+-TX late collision:   0              
+-Retransmission limit:0              
+-TX underrun:         0              
+-TX carrier lost:     0              
+-Full Duplex:         0              
+-Speed Mbps:          0              
+-Bucket Misses:       0              
+-link:                DOWN
+-High network traffic:0              
+-watermark:           0              
+-max bds:             0              
+-intr pkt defer:      0              
+-min pps:             0              
+-avg pps:             0              
+-max pps:             0              
+Socket    UseTid    OwnTid   State   NonBlock  TrigEvent  Port
+0x 684   190:SCCD  190:SCCD  NOPEND     N     0x     670   9099
+0x 654   191:SCCD  191:SCCD  NOPEND     N     0x     5D4   9101
+0x 638   188:SCCD  188:SCCD  NOPEND     N     0x     5F0   9102
+0x 298   189:SCCD  189:SCCD  NOPEND     N     0x     640   9103
+0x 2EC   171:RPCM  171:RPCM  SELECT     N     0x     5B4   3002
+0x 5A0   150:HTTP  150:HTTP  SELECT     N     0x     65C   3080
+0x 690   298:TPCN  298:TPCN  SELECT     N     0x     694  60012
+0x 6A8   186:HTTP  186:HTTP  SELECT     N     0x     6A0     80
+0x 4B4   221:SNPX  221:SNPX  SELECT     N     0x     688  18245
+0x 4F0   221:SNPX  221:SNPX  SELECT     N     0x     4EC  60008
+0x 604   XXX:____  194:CIPP  NOPEND     N     0x     698      0
+0x 67C   XXX:____  194:CIPP  NOPEND     N     0x     68C      0
+0x 6AC   XXX:____  241:GIGE  NOPEND     N     0x     6B4      0
+0x 608   XXX:____  337:OPCU  NOPEND     N     0x     658   4840
+0x 618   337:OPCU  337:OPCU  SELECT     Y     0x     678   4880
+0x 5A8   337:OPCU  337:OPCU  SELECT     N     0x     624      0
+0x 6B8   XXX:____   33:TKEY  NOPEND     Y     0x     6C0  60004
+0x 6DC    75:TLNT   75:TLNT  NOPEND     Y     0x     6E0     23
+0x 5F8   184:      184:      SELECT     N     0x     5A4  60007
+0x 294    97:PRXY   97:PRXY  SELECT     Y     0x     64C   8080
+0x 5C0    97:PRXY   97:PRXY  SELECT     Y     0x     2C0  50005
+0x 494    97:PRXY   97:PRXY  SELECT     Y     0x     5B8  60009
+0x 6CC   234:HTTP  234:HTTP  SELECT     N     0x     6C4   4080
+0x 6F8   171:RPCM  171:RPCM  SELECT     N     0x     6F4      0
+0x 6EC   182:PMON  182:PMON  NOPEND     N     0x     6F0      0
+0x 63C   174:TCPM  174:TCPM  NOPEND     N     0x     4F4      0
+0x 5C4   174:TCPM  174:TCPM  NOPEND     N     0x     490      0
+0x 7E4   171:RPCM  171:RPCM  SELECT     N     0x     754      0
+0x 744   182:PMON  182:PMON  NOPEND     N     0x     62C      0
+0x 668   174:TCPM  174:TCPM  NOPEND     N     0x     7D0      0

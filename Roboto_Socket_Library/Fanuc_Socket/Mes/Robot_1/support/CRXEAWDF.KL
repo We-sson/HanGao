@@ -1,0 +1,44 @@
+-- File Name   : crxawdef.kl
+-- Description : This file defines the CRX Arc Icon Paramater API
+--               routine and variables. 
+--               crxawdef : CRX Arc Weld api DEFines
+-- Author      : -
+-- Last Edit   : -
+-- Version     : 1.00
+--
+-- FANUC CORPORATION
+-- Fanuc America Corporation
+-- All rights reserved
+-- Copyright (C) 2017-2023
+--
+
+CONST
+  -- icon type
+  I_ICON_WELD = 0
+  I_ICON_WAVW = 1
+
+TYPE
+  ICN_PRM_T FROM crxeawlb = STRUCTURE
+    AP_SPEED    : REAL    -- [AR03] Approach Speed
+    TR_SPEED    : REAL    -- [AR04] Travel Speed
+    WLD_MODE    : INTEGER -- [AR05] Weld Mode number
+    WLD_CMD1    : REAL    -- [AR06] Weld Command 1
+    WLD_CMD2    : REAL    -- [AR07] Weld Command 2
+    WLD_CMD3    : REAL    -- [AR08] Weld Command 3
+    WLD_CMD4    : REAL    -- [AR09] Weld Command 4
+    WLD_CMD5    : REAL    -- [AR10] Weld Command 5
+    WLD_CMD6    : REAL    -- [AR11] Weld Command 6
+    CRT_CMD1    : REAL    -- [AR12] Craterfill Command 1
+    CRT_CMD2    : REAL    -- [AR13] Craterfill Command 2
+    CRT_CMD3    : REAL    -- [AR14] Craterfill Command 3
+    CRT_CMD4    : REAL    -- [AR15] Craterfill Command 4
+    CRT_CMD5    : REAL    -- [AR16] Craterfill Command 5
+    CRT_CMD6    : REAL    -- [AR17] Craterfill Command 6
+    CRT_TIM     : REAL    -- [AR18] Craterfill Process Time
+    OP_MODE     : INTEGER -- [AR19] Operating Mode number
+    VERSION     : INTEGER -- [AR20] Version number(=1)
+    WV_AMPL     : REAL    -- [AR21] Weave Amplitude
+    WV_FREQ     : REAL    -- [AR22] Weave Frequency
+    RDWLL_TIM   : REAL    -- [AR23] Weave Right dwell Time
+    LDWLL_TIM   : REAL    -- [AR24] Weave Left dwell Time
+  ENDSTRUCTURE 

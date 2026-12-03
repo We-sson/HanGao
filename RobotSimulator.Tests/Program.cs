@@ -79,7 +79,10 @@ internal static class Program
         var toolsRoot = Path.Combine(fixture, "published", "Tools");
         Check(!ModelResources.ToolIds.Contains("Tool")
               && ModelResources.ToolIds.Contains("R边工装旧激光头")
-              && ModelResources.ToolIds.Contains("R边工装新激光头"),
+              && ModelResources.ToolIds.Contains("R边工装新激光头")
+              && ModelResources.ToolIds.Contains("围边工装旧激光头")
+              && ModelResources.ToolIds.Contains("围边工装新激光头")
+              && ModelResources.ToolIds.Contains("激光切割头"),
             "Built-in Tool catalog does not match expected models.");
         var tool = ToolConfigurationStore.Discover(toolsRoot).Single(model => model.Id == ToolId);
         Check(Path.GetFileName(tool.ConfigurationPath) == Path.GetFileNameWithoutExtension(tool.Configuration.ModelFile) + ".tool.json",
@@ -303,13 +306,22 @@ internal static class Program
     private static void TestWorkConfiguration(string fixture)
     {
         var root = Path.Combine(fixture, "work-config", "Work");
-        var work = WorkConfigurationStore.Discover(root).Single(model => model.Id == "双点焊工装");
+        var works = WorkConfigurationStore.Discover(root);
+        var work = works.Single(model => model.Id == "双点焊工装");
         Check(Path.GetFileName(work.ConfigurationPath) == "双点焊工装.work.json", "Work config/model basenames differ.");
         Check(work.Configuration.Pose.X == 0 && work.Configuration.Pose.Y == 0 && work.Configuration.Pose.Z == 0
             && work.Configuration.Pose.A == 0 && work.Configuration.Pose.B == 0 && work.Configuration.Pose.C == 0,
             "Default Work placement must preserve exported CAD coordinates.");
         using var source = ModelResources.OpenWork(work.Id, work.Configuration.ModelFile);
         Check(source.Length > 0, "Work STEP is not embedded.");
+        var laserWork = works.Single(model => model.Id == "激光切割工装");
+        Check(Path.GetFileName(laserWork.ConfigurationPath) == "激光切割工装.work.json", "Laser cutting Work config/model basenames differ.");
+        Check(laserWork.DisplayName == "激光切割工装"
+            && laserWork.Configuration.Pose.X == 0 && laserWork.Configuration.Pose.Y == 0 && laserWork.Configuration.Pose.Z == 0
+            && laserWork.Configuration.Pose.A == 0 && laserWork.Configuration.Pose.B == 0 && laserWork.Configuration.Pose.C == 0,
+            "Laser cutting Work display name or default zero placement mismatch.");
+        using var laserSource = ModelResources.OpenWork(laserWork.Id, laserWork.Configuration.ModelFile);
+        Check(laserSource.Length > 0, "Laser cutting Work .cad is not embedded.");
         WorkConfigurationStore.Save(work.ConfigurationPath, MakeWork(work.DisplayName, 123));
         Check(WorkConfigurationStore.Discover(root).Single(model => model.Id == "双点焊工装").Configuration.Pose.X == 123, "Discovery overwrote saved Work placement.");
         var saved = File.ReadAllBytes(work.ConfigurationPath);

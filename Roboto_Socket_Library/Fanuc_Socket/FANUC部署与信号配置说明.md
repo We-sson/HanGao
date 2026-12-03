@@ -25,7 +25,7 @@
 
 ## 3. 信号映射与现场可调常量
 
-`HIGOLD_MES.KL` 采用与 `旧_HIGOLD_MES.KL` 一致的 UTF-8（无 BOM）中文注释与纯 ASCII 协议/日志字符串，顶部集中定义了现场全部可调常量：
+`HIGOLD_MES.KL` 采用 **GBK（ANSI / CP936）+ CRLF（`\r\n`）** 编码，以便 ROBOGUIDE 内置 KAREL 编辑器正常显示中文注释且不吞行，同时所有可执行代码与协议/日志字符串保持纯 ASCII，顶部集中定义了现场全部可调常量：
 
 | 常量名 | 默认值 | 含义与现场核对要点 |
 | --- | --- | --- |
@@ -37,7 +37,7 @@
 | `UOUT_PROGRUN_NO` | `3` | `UOUT[3]` 程序运行信号（Program Run / `CMDENBL` 对应 UOP 输出） |
 | `UOUT_FAULT_NO` | `6` | `UOUT[6]` 系统报警信号（`FAULT`）；仅在与 `DOUT[301]`（AUTO）同时为 ON 时上报 `Error`，与 `旧_HIGOLD_MES.KL` 现场逻辑一致，避免示教器松开使能触发误报警 |
 | `DOUT_AUTO_NO` | `301` | `DOUT[301]` 自动模式有效信号（由现场 PMC/BG Logic 映射到 `AUTO`） |
-| `WELD_DOUT_NO` | `1` | **`DOUT[1]` 焊接/激光开关**（`Mes_Weld_State`），请按现场实际激光出光输出点编号修改 |
+| `WELD_DOUT_NO` | `401` | **`DOUT[401]` 起弧/激光输出**（`Mes_Weld_State`）；现场 `M-20iB/25` 中 `DOUT[1]` 为 `工位启动灯1`（`RACK 48 SLOT 1 PORT 1`），实际 ArcTool 起弧输出 `$AWEPRR[1].$WELD_START` 位于 `DOUT[401]`（`RACK 34 SLOT 1 PORT 1` 即 `FLG[1]`）；同时 `READ_WELD_STATE` 会兜底读取 `$AWEPOR[1].$ARC_ON` 与 `$AWEPOR[1].$WELDING`（不使用会常亮的 `$ARC_ENABLE`） |
 | `FLG_STATION_A` ~ `D` | `102 / 112 / 122 / 132` | A/B/C/D 四个工位作业状态标志位 `FLG[102..132]` |
 | `FLG_HEARTBEAT` | `1024` | 后台任务心跳标志位 `FLG[1024]` |
 | `LOOP_DELAY_MS` | `50` | 主循环发送节拍（50 ms ≈ 20 Hz） |
@@ -69,11 +69,16 @@
    ```text
    ktrans HIGOLD_MES.KL
    ```
-   生成 `HIGOLD_MES.PC`。程序的代码与字符常量均为纯 ASCII，中文备注采用与 `旧_HIGOLD_MES.KL` 一致的 UTF-8（无 BOM）编码；若现场较旧版本且受区域代码页限制的 `ktrans` 拒绝 UTF-8 注释，可先将文件另存为 GBK/ANSI 再编译。
+   生成 `HIGOLD_MES.PC`。程序的代码与字符常量均为纯 ASCII，中文备注采用 **GBK（ANSI / CP936）+ CRLF** 编码（在 ROBOGUIDE 与 Windows 中文系统下可直接正常显示与编译）；当前标识命名已通过 `KTRANS V9.10` / `V9.40` 编译，若现场为 `V8.30` 及更早版本控制器提示 `Id exceeds 12 characters`，按提示将超长常量/变量名缩短至 12 个字符以内即可。
 2. **系统变量启用**：程序启动时会自动设置 `$ALM_IF.$ENABLE = TRUE`（用于读取 `$ALM_IF.$CURR_PROG` 当前主程序名）；如控制器开启了后台运行权限，确保 `HIGOLD_MES` 属性中的 `%NOLOCKGROUP`、`%SYSTEM`、`%NOBUSYLAMP` 未被修改。
 3. **上电后台自启（Cold Start Auto-Exec）**：
    - 进入 `MENU` → `SETUP` → `Prog Select` 或 `SYSTEM` → `Config` → `Cold start Autoexec program`（`$SHELL_CFG.$AUTO_EXEC`）中填入 `HIGOLD_MES`（注意需在程序运行模式/权限允许下生效）；也可通过主任务或 BG Logic / RUN 指令在开机初始化中启动 `RUN HIGOLD_MES`。
    - 运行期间在示教器 `USER` 屏幕可查看连接状态日志（Ping、Connect、Running、Disconnected），可通过 `FLG[1024]` 监控后台任务是否存活。
+4. **ROBOGUIDE 虚拟机联调与起弧信号核对**：
+   - 替换控制器中的 `higold_mes.pc` 后，先 **Abort（中止）** 正在运行的 `HIGOLD_MES` 后台任务再重新运行（覆盖 `.pc` 文件不会重启已驻留内存的任务）。
+   - 确认示教器 **单步（`STEP`）处于关闭状态**（ArcTool 在 `STEP` 模式下执行 `Weld Start` 会跳过真实起弧）。
+   - 确认 **焊接使能（`Weld Enable`）已开启**（`$AWEPOR[1].$ARC_ENABLE = TRUE`）。
+   - 由于现场配置了 `$AWSPCR.$ARC_CHECK = TRUE` 且电弧检测 `$AWEPRR[1].$ARC_DETECT` 映射到 `DIN[401]`（`FLG[33]`），在 ROBOGUIDE 虚拟机中需开启 **`MENU` → `TEST CYCLE` → `Arc Weld Simulation`（`$AWSCFG.$TST_CYC_SIM = TRUE`）** 或手动强制 **`DIN[401]`（电弧检测）= `ON`**；否则 `Weld Start` 会因未检测到电弧反馈超时报警（如 `ARC-013`）并自动复位 `DOUT[401]`。
 
 ## 6. 上位机配置对照
 
