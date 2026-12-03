@@ -217,14 +217,42 @@ internal static class Program
         var config = (File_Int_Model)serializer.Deserialize(previousXml)!;
         Check(config.Mes_Digital_Simulation.Render_Quality == RenderQuality.High,
             "配置缺少画质时，应使用高清档。");
+        var firstTool = Enum.GetValues<ToolKind>()[0];
+        Check(config.Mes_Digital_Simulation.Tool_Model == firstTool,
+            "配置缺少 Tool 型号时，应默认第一项。");
+
+        foreach (var invalidXml in new[]
+        {
+            "<File_Int_Model><Mes_Digital_Simulation><Tool_Model></Tool_Model></Mes_Digital_Simulation></File_Int_Model>",
+            "<File_Int_Model><Mes_Digital_Simulation><Tool_Model>UnknownToolName</Tool_Model></Mes_Digital_Simulation></File_Int_Model>",
+            "<File_Int_Model><Mes_Digital_Simulation><Tool_Model>999</Tool_Model></Mes_Digital_Simulation></File_Int_Model>",
+        })
+        {
+            using var reader = new StringReader(invalidXml);
+            var fallbackConfig = (File_Int_Model)serializer.Deserialize(reader)!;
+            Check(fallbackConfig.Mes_Digital_Simulation.Tool_Model == firstTool,
+                $"无效或空白的 Tool_Model XML 未回退到第一项：{invalidXml}");
+        }
 
         config.Mes_Digital_Simulation.Render_Quality = RenderQuality.Balanced;
-        using var saved = new StringWriter();
-        serializer.Serialize(saved, config);
-        using var savedXml = new StringReader(saved.ToString());
-        var restored = (File_Int_Model)serializer.Deserialize(savedXml)!;
-        Check(restored.Mes_Digital_Simulation.Render_Quality == RenderQuality.Balanced,
-            "重新读取 MES 配置时，应恢复已保存的均衡档。");
+        foreach (var (tool, expectedName) in new[]
+        {
+            (ToolKind.RSideOldLaserHead, "R边工装旧激光头"),
+            (ToolKind.RSideNewLaserHead, "R边工装新激光头"),
+        })
+        {
+            Check(RobotSimulator.ViewModels.EnumDescriptionConverter.GetDescription(tool) == expectedName,
+                $"ToolKind.{tool} 显示名称应为 {expectedName}。");
+            config.Mes_Digital_Simulation.Tool_Model = tool;
+            using var saved = new StringWriter();
+            serializer.Serialize(saved, config);
+            using var savedXml = new StringReader(saved.ToString());
+            var restored = (File_Int_Model)serializer.Deserialize(savedXml)!;
+            Check(restored.Mes_Digital_Simulation.Render_Quality == RenderQuality.Balanced,
+                "重新读取 MES 配置时，应恢复已保存的均衡档。");
+            Check(restored.Mes_Digital_Simulation.Tool_Model == tool,
+                $"重新读取 MES 配置时，应恢复已保存的 Tool 型号 {tool}。");
+        }
     }
 
     private static void Check_ListenerStart_FailureIsReported()

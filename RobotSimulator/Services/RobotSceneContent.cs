@@ -30,7 +30,7 @@ internal sealed class RobotSceneContent : IDisposable
     readonly AIS_Trihedron _baseAxes;
     readonly AIS_Trihedron _flangeAxes;
     readonly AIS_Trihedron _tcpAxes;
-    readonly AIS_ColoredShape _weldSpot;
+    readonly WeldSparkEffect _weldEffect;
     readonly Trsf _flangePose;
     readonly double _j23CouplingFactor;
 
@@ -48,7 +48,6 @@ internal sealed class RobotSceneContent : IDisposable
     bool _baseAxesVisible = true;
     bool _flangeAxesVisible = true;
     bool _tcpAxesVisible = true;
-    bool _weldVisible;
     double _unitsPerPixel = 1.0;
     double _appliedAxisScale = double.NaN;
     bool _disposed;
@@ -82,13 +81,11 @@ internal sealed class RobotSceneContent : IDisposable
         _baseAxes = CreateAxes(BaseAxisLength);
         _flangeAxes = CreateAxes(FlangeAxisLength);
         _tcpAxes = CreateAxes(TcpAxisLength);
-        _weldSpot = CreateWeldSpot();
+        _weldEffect = new WeldSparkEffect(_context);
 
         _context.Display(_baseAxes, 1, -1, false);
         _context.Display(_flangeAxes, 1, -1, false);
         _context.Display(_tcpAxes, 1, -1, false);
-        _context.Display(_weldSpot, 1, -1, false);
-        _context.Erase(_weldSpot, false);
 
         ApplyTransforms();
     }
@@ -238,10 +235,19 @@ internal sealed class RobotSceneContent : IDisposable
         SetVisible(_tcpAxes, ref _tcpAxesVisible, tcpAxes);
     }
 
-    /// <summary>控制末端焊接光束三维对象的显隐状态。</summary>
+    /// <summary>当前末端焊接电弧与火星是否可见。</summary>
+    internal bool IsWeldVisible => _weldEffect.IsVisible;
+
+    /// <summary>控制末端焊接光束与飞溅火星三维对象的显隐状态。</summary>
     internal void SetWeldBeamVisible(bool visible)
     {
-        SetVisible(_weldSpot, ref _weldVisible, visible);
+        _weldEffect.SetVisible(visible);
+    }
+
+    /// <summary>按时间步推进电弧闪烁与飞溅火星轨迹。</summary>
+    internal void AdvanceWeldEffect(double deltaSeconds)
+    {
+        _weldEffect.Advance(deltaSeconds);
     }
 
     /// <summary>按当前视口像素比例更新坐标轴矢量的屏幕尺寸。</summary>
@@ -256,14 +262,27 @@ internal sealed class RobotSceneContent : IDisposable
     internal Bnd_Box GetModelBounds()
     {
         var box = new Bnd_Box();
+        ForEachModelPart((bounds, world) => AddWorldCorners(bounds, world, box.Add));
+        return box;
+    }
+
+    /// <summary>收集各有效模型部件的 8 个世界空间包围盒角点（不含坐标轴与焊接光），避免跨部件合并引入空白角点。</summary>
+    internal IReadOnlyList<Pnt> GetModelCorners()
+    {
+        var corners = new List<Pnt>(9 * 8);
+        ForEachModelPart((bounds, world) => AddWorldCorners(bounds, world, corners.Add));
+        return corners;
+    }
+
+    /// <summary>遍历当前已加载的机器人连杆、工具与工装局部包围盒及其世界矩阵。</summary>
+    void ForEachModelPart(Action<Bnd_Box, Trsf> visitor)
+    {
         for (var i = 0; i < _parts.Length; i++)
         {
-            if (_parts[i] is null) continue;
-            AddWorldBox(box, _parts[i]!.Bounds, _partWorlds[i]);
+            if (_parts[i] is not null) visitor(_parts[i]!.Bounds, _partWorlds[i]);
         }
-        if (_toolPart is not null) AddWorldBox(box, _toolPart.Bounds, _flangeWorld);
-        if (_workPart is not null) AddWorldBox(box, _workPart.Bounds, _workPose);
-        return box;
+        if (_toolPart is not null) visitor(_toolPart.Bounds, _flangeWorld);
+        if (_workPart is not null) visitor(_workPart.Bounds, _workPose);
     }
 
     /// <summary>全量更新全部件及固定场景元素变换（加载、换工具、换工装时调用）。</summary>
@@ -314,7 +333,7 @@ internal sealed class RobotSceneContent : IDisposable
     {
         _flangeAxes.SetLocalTransformation(_flangeWorld);
         _tcpAxes.SetLocalTransformation(_tcpWorld);
-        _weldSpot.SetLocalTransformation(_tcpWorld);
+        _weldEffect.UpdateTcpWorld(_tcpWorld);
         _toolDisplay?.SetLocalTransformation(_flangeWorld);
     }
 
@@ -376,10 +395,10 @@ internal sealed class RobotSceneContent : IDisposable
         else _context.Erase(obj, false);
     }
 
-    /// <summary>将部件局部包围盒的八个顶点变换到世界空间并并入总包围盒。</summary>
-    static void AddWorldBox(Bnd_Box target, Bnd_Box source, Trsf world)
+    /// <summary>将部件局部有限包围盒的八个顶点变换到世界空间并传递给接收方。</summary>
+    static void AddWorldCorners(Bnd_Box source, Trsf world, Action<Pnt> onCorner)
     {
-        if (source.IsVoid()) return;
+        if (source.IsVoid() || source.IsOpen()) return;
         var min = source.CornerMin();
         var max = source.CornerMax();
         for (var ix = 0; ix < 2; ix++)
@@ -387,7 +406,7 @@ internal sealed class RobotSceneContent : IDisposable
         for (var iz = 0; iz < 2; iz++)
         {
             var point = new Pnt(ix == 0 ? min.X : max.X, iy == 0 ? min.Y : max.Y, iz == 0 ? min.Z : max.Z);
-            target.Add(point.Transformed(world));
+            onCorner(point.Transformed(world));
         }
     }
 
@@ -443,26 +462,6 @@ internal sealed class RobotSceneContent : IDisposable
         return trihedron;
     }
 
-    /// <summary>焊接光：橙色半透明锥 + 前端光晕球。</summary>
-    static AIS_ColoredShape CreateWeldSpot()
-    {
-        var builder = new BRep_Builder();
-        var compound = new TopoDS_Compound();
-        builder.MakeCompound(compound);
-
-        var cone = new BRepPrimAPI_MakeCone(2.0, 0.0, 50.0).Shape();
-        var glow = new BRepPrimAPI_MakeSphere(new Pnt(0, 0, 50), 8.0).Shape();
-        builder.Add(compound, cone);
-        builder.Add(compound, glow);
-
-        var display = new AIS_ColoredShape(compound);
-        display.SetMaterial(new Graphic3d_MaterialAspect(Graphic3d_NameOfMaterial.Plastified));
-        display.SetTransparency(0.35);
-        display.SetCustomColor(cone, CadColors.Srgb(255, 89, 31));
-        display.SetCustomColor(glow, CadColors.Srgb(255, 140, 26));
-        return display;
-    }
-
     /// <summary>关节旋转变换：绕轴心旋转 (当前角 - 模型参考角)。</summary>
     internal static Trsf JointTransform(JointViewModel joint) => JointTransform(joint, 0.0);
 
@@ -504,6 +503,6 @@ internal sealed class RobotSceneContent : IDisposable
         _context.Remove(_baseAxes, false);
         _context.Remove(_flangeAxes, false);
         _context.Remove(_tcpAxes, false);
-        _context.Remove(_weldSpot, false);
+        _weldEffect.Dispose();
     }
 }

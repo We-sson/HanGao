@@ -23,6 +23,19 @@ internal static class CadResourceChecks
             Check(RobotModelCatalog.TryGetDisplayName(tool, out var displayName) && !string.IsNullOrWhiteSpace(displayName),
                 $"RobotModelCatalog 缺少工具 {tool} 的显示名称。");
         }
+        Check(Enum.GetValues<ToolKind>().Select(tool => ModelCatalog.GetId(tool)).Order(StringComparer.OrdinalIgnoreCase)
+                .SequenceEqual(ModelResources.ToolIds, StringComparer.OrdinalIgnoreCase),
+            "ToolKind 枚举与内嵌 Tool 资源目录不一致。");
+        Check(SimulationDefaults.Tool == ModelCatalog.FirstTool,
+            "SimulationDefaults.Tool 应与 ToolKind 第一项一致。");
+        Check(ModelCatalog.NormalizeTool((ToolKind)999) == ModelCatalog.FirstTool
+              && ModelCatalog.ParseToolOrFirst(null) == ModelCatalog.FirstTool
+              && ModelCatalog.ParseToolOrFirst("   ") == ModelCatalog.FirstTool
+              && ModelCatalog.ParseToolOrFirst("UnknownTool") == ModelCatalog.FirstTool
+              && ModelCatalog.ParseToolOrFirst("1") == ModelCatalog.FirstTool
+              && ModelCatalog.ParseToolOrFirst("RSideOldLaserHead") == ToolKind.RSideOldLaserHead
+              && ModelCatalog.ResolveToolId((ToolKind)999) == ModelCatalog.GetId(ModelCatalog.FirstTool),
+            "无效或无法解析的 Tool 枚举值未回退到第一项。");
         foreach (WorkKind work in Enum.GetValues<WorkKind>())
         {
             Check(RobotModelCatalog.TryGetDisplayName(work, out var displayName) && !string.IsNullOrWhiteSpace(displayName),
@@ -214,6 +227,69 @@ internal static class CadResourceChecks
             Check(Math.Abs(j6CenterX - (-50.0)) < 1.0 && Math.Abs(j6CenterY) < 1.0,
                 $"BA013N_AC01 J6.cad 法兰中心应位于 (-50, 0, *)，实际中心 ({j6CenterX:F2}, {j6CenterY:F2})。");
         }
+
+        var expectedBeamX = Math.Cos(15.0 * Math.PI / 180.0);
+        var expectedBeamZ = Math.Sin(15.0 * Math.PI / 180.0);
+        foreach (var toolId in new[] { "R边工装旧激光头", "R边工装新激光头" })
+        {
+            var tcp = ToolConfigurationStore.LoadBuiltIn(toolId).Tcp;
+            var tcpTransform = RobotSceneContent.PoseTransform(tcp);
+            var tip = Pnt.Origin.Transformed(tcpTransform);
+            var beamDir = new Vec(0, 0, 1).Transformed(tcpTransform);
+            Check(Near(tip.X, tcp.X) && Near(tip.Y, tcp.Y) && Near(tip.Z, tcp.Z),
+                $"{toolId} 的 TCP 原点变换错误。");
+            Check(Math.Abs(beamDir.X - expectedBeamX) <= 1e-5
+                  && Math.Abs(beamDir.Y) <= 1e-5
+                  && Math.Abs(beamDir.Z - expectedBeamZ) <= 1e-5,
+                $"{toolId} 的 TCP +Z 出光方向应为 ({expectedBeamX:F4}, 0, {expectedBeamZ:F4})，实际 ({beamDir.X:F4}, {beamDir.Y:F4}, {beamDir.Z:F4})。");
+        }
+
+        CheckWeldSparkPhysics();
+    }
+
+    static void CheckWeldSparkPhysics()
+    {
+        var rng = new Random(42);
+        var focus = new Pnt(1000, 100, 1200);
+        var sprayAxis = new Dir(-1, 0, 0);
+
+        for (var tier = 0; tier < 3; tier++)
+        {
+            var particle = WeldSparkEffect.SpawnParticle(focus, sprayAxis, rng, tier, initialNormalizedAge: 0.0);
+            Check(Near(Distance(particle.Origin, focus), 0.0), "火星发射原点应精确位于焊点。");
+            var speed = particle.Velocity.Magnitude();
+            Check(speed > 200.0 && speed < 900.0, $"火星初速度 {speed:F1} 超出预期物理范围。");
+            var angleDeg = sprayAxis.Angle(new Dir(particle.Velocity.X, particle.Velocity.Y, particle.Velocity.Z)) * 180.0 / Math.PI;
+            Check(angleDeg >= 20.0 && angleDeg <= 105.0, $"火星喷射角 {angleDeg:F1}° 超出预期反冲圆锥范围。");
+        }
+
+        var testParticle = new WeldSparkEffect.SparkParticle
+        {
+            Origin = new Pnt(0, 0, 1000),
+            Velocity = new Vec(400, 0, 200),
+            Age = 0.0,
+            Lifetime = 0.5,
+            SizeScale = 1.0,
+            Tier = 1,
+        };
+        var (p0, v0, s0) = WeldSparkEffect.EvaluateParticle(in testParticle);
+        testParticle.Age = 0.15;
+        var (p1, v1, s1) = WeldSparkEffect.EvaluateParticle(in testParticle);
+        testParticle.Age = 0.45;
+        var (p2, v2, s2) = WeldSparkEffect.EvaluateParticle(in testParticle);
+
+        Check(p1.X > p0.X && p2.X > p1.X, "火星沿水平方向应持续向前飞行。");
+        Check(v1.Z < v0.Z && v2.Z < v1.Z, "受 -Z 重力加速度影响，火星竖直速度应严格递减。");
+        Check(s0 < s1 && s2 < s1, $"火星缩放包络应先弹出达到峰值后在生命末段收细（实际 s0={s0:F2}, s1={s1:F2}, s2={s2:F2}）。");
+
+        var sparkTrsf = WeldSparkEffect.BuildSparkTransform(p1, v1, 0.75);
+        var mappedOrigin = Pnt.Origin.Transformed(sparkTrsf);
+        Check(Near(Distance(mappedOrigin, p1), 0.0), "火星局部原点应映射到当前世界位置。");
+        var mappedForward = new Pnt(0, 0, 10).Transformed(sparkTrsf);
+        var actualDir = new Vec(mappedOrigin, mappedForward).ToDir();
+        var expectedDir = v1.ToDir();
+        Check(actualDir.Angle(expectedDir) < 1e-6, "火星局部 +Z 应精确对齐瞬时速度方向。");
+        Check(Near(Distance(mappedOrigin, mappedForward), 7.5), "火星局部缩放系数应严格作用于几何尺寸。");
     }
 
     static void CheckIdentity(Trsf transform, string message)

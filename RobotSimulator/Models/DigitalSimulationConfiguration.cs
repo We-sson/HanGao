@@ -1,3 +1,5 @@
+using System.ComponentModel;
+using System.Xml.Serialization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using RobotSimulator.Services;
 
@@ -13,7 +15,7 @@ namespace RobotSimulator.Models
         public DigitalSimulationConfiguration()
         {
             Robot_Model = SimulationDefaults.Robot;
-            Tool_Model = SimulationDefaults.Tool;
+            Tool_Model = ModelCatalog.FirstTool;
             Work_Model = SimulationDefaults.Work;
             Show_Base_Axes = SimulationDefaults.ShowBaseCoordinates;
             Show_Flange_Axes = SimulationDefaults.ShowFlangeCoordinates;
@@ -32,9 +34,22 @@ namespace RobotSimulator.Models
         [ObservableProperty]
         public partial RobotModelKind Robot_Model { get; set; }
 
-        /// <summary>Tool 型号；未配置时使用第一个。</summary>
-        [ObservableProperty]
-        public partial ToolKind Tool_Model { get; set; }
+        /// <summary>Tool 型号；未配置或枚举值无效时默认使用第一项。</summary>
+        [XmlIgnore]
+        public ToolKind Tool_Model
+        {
+            get => field;
+            set => SetProperty(ref field, ModelCatalog.NormalizeTool(value));
+        } = ModelCatalog.FirstTool;
+
+        /// <summary>Tool 型号 XML 序列化代理；读取不到或枚举名称错误时默认使用第一项。</summary>
+        [XmlElement("Tool_Model")]
+        [EditorBrowsable(EditorBrowsableState.Never)]
+        public string Tool_Model_Xml
+        {
+            get => Tool_Model.ToString();
+            set => Tool_Model = ModelCatalog.ParseToolOrFirst(value);
+        }
 
         /// <summary>工装型号；未配置时使用第一个。</summary>
         [ObservableProperty]

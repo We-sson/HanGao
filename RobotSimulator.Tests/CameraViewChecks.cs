@@ -102,6 +102,86 @@ internal static class CameraViewChecks
             "正顶视图纯偏航旋转异常。");
 
         Console.WriteLine("PASS: Z-up turntable orbit around pivot (radius lock, zero roll, +/-89° clamp, top-view stability)");
+        RunFramingChecks();
+    }
+
+    public static void RunFramingChecks()
+    {
+        var corners = new List<Pnt>();
+        AddBoxCorners(corners, -660, 1390, -1295, 770, -450, 518);
+        AddBoxCorners(corners, -200, 1150, -220, 220, 0, 1600);
+
+        var az = -45.0 * Math.PI / 180.0;
+        var el = 16.8 * Math.PI / 180.0;
+        var dir = new Vec(Math.Cos(el) * Math.Cos(az), Math.Cos(el) * Math.Sin(az), Math.Sin(el));
+        var desiredUp = new Dir(0, 0, 1);
+
+        // 1. 横屏宽视口（模拟 MES 下半区）：高度受限时底边精确落在 BottomFitMargin，顶边落在 1 - TopFitMargin。
+        const double wideAspect = 2.4;
+        var (wideEye, wideCenter, wideUp, wideScale, _) = RobotSceneService.ComputeOrthographicFraming(
+            corners, dir, desiredUp, wideAspect);
+        var (wideMinX, wideMaxX, wideMinY, wideMaxY) = ProjectNormalizedBounds(
+            corners, wideEye, wideCenter, wideUp, wideAspect, wideScale);
+        Check(wideMinY >= RobotSceneService.BottomFitMargin - 1e-4 && wideMaxY <= 1.0 - RobotSceneService.TopFitMargin + 1e-4,
+            $"低仰角横屏构图超出垂直安全留白：Y=[{wideMinY:F4}, {wideMaxY:F4}]。");
+        Check(Math.Abs(wideMinY - RobotSceneService.BottomFitMargin) < 1e-4
+            && Math.Abs(wideMaxY - (1.0 - RobotSceneService.TopFitMargin)) < 1e-4,
+            $"横屏高度受限时应紧贴上下留白边界：Y=[{wideMinY:F4}, {wideMaxY:F4}]。");
+        Check(wideMinX >= RobotSceneService.SideFitMargin - 1e-4 && wideMaxX <= 1.0 - RobotSceneService.SideFitMargin + 1e-4,
+            $"横屏水平构图越界：X=[{wideMinX:F4}, {wideMaxX:F4}]。");
+
+        // 2. 竖屏窄视口（aspect < 1）：验证 OCCT Scale 换算后左右仍留边且不撞底部浮层。
+        const double tallAspect = 0.75;
+        var (tallEye, tallCenter, tallUp, tallScale, _) = RobotSceneService.ComputeOrthographicFraming(
+            corners, dir, desiredUp, tallAspect);
+        var (tallMinX, tallMaxX, tallMinY, tallMaxY) = ProjectNormalizedBounds(
+            corners, tallEye, tallCenter, tallUp, tallAspect, tallScale);
+        Check(tallMinX >= RobotSceneService.SideFitMargin - 1e-4 && tallMaxX <= 1.0 - RobotSceneService.SideFitMargin + 1e-4,
+            $"竖屏水平构图越界：X=[{tallMinX:F4}, {tallMaxX:F4}]。");
+        Check(tallMinY >= RobotSceneService.BottomFitMargin - 1e-4 && tallMaxY <= 1.0 - RobotSceneService.TopFitMargin + 1e-4,
+            $"竖屏垂直构图超出安全留白：Y=[{tallMinY:F4}, {tallMaxY:F4}]。");
+
+        Console.WriteLine("PASS: per-part orthographic framing keeps model clear of bottom overlay at low elevation");
+    }
+
+    static void AddBoxCorners(List<Pnt> target, double minX, double maxX, double minY, double maxY, double minZ, double maxZ)
+    {
+        for (var ix = 0; ix < 2; ix++)
+        for (var iy = 0; iy < 2; iy++)
+        for (var iz = 0; iz < 2; iz++)
+        {
+            target.Add(new Pnt(ix == 0 ? minX : maxX, iy == 0 ? minY : maxY, iz == 0 ? minZ : maxZ));
+        }
+    }
+
+    static (double MinX, double MaxX, double MinY, double MaxY) ProjectNormalizedBounds(
+        IReadOnlyList<Pnt> corners,
+        Pnt eye,
+        Pnt center,
+        Dir up,
+        double aspect,
+        double scale)
+    {
+        var viewDir = new Vec(eye, center).ToDir().ToVec();
+        var right = viewDir.Crossed(up.ToVec()).ToDir().ToVec();
+        var viewHeight = aspect >= 1.0 ? scale : scale / aspect;
+        var viewWidth = viewHeight * aspect;
+
+        var minX = double.PositiveInfinity;
+        var maxX = double.NegativeInfinity;
+        var minY = double.PositiveInfinity;
+        var maxY = double.NegativeInfinity;
+        foreach (var corner in corners)
+        {
+            var rel = new Vec(center, corner);
+            var xNorm = 0.5 + rel.Dot(right) / viewWidth;
+            var yNorm = 0.5 + rel.Dot(up.ToVec()) / viewHeight;
+            if (xNorm < minX) minX = xNorm;
+            if (xNorm > maxX) maxX = xNorm;
+            if (yNorm < minY) minY = yNorm;
+            if (yNorm > maxY) maxY = yNorm;
+        }
+        return (minX, maxX, minY, maxY);
     }
 
     public static void RunMouseControlChecks()

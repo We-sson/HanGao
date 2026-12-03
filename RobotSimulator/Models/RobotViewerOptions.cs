@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Globalization;
 using System.Reflection;
 using RobotSimulator.Services;
 
@@ -10,7 +11,7 @@ public static class SimulationDefaults
     /// <summary>默认选用的内置机器人型号。</summary>
     public const RobotModelKind Robot = RobotModelKind.KR_20_R1810_2;
     /// <summary>默认选用的内置工具。</summary>
-    public const ToolKind Tool = ToolKind.Default;
+    public const ToolKind Tool = ToolKind.RSideNewLaserHead;
     /// <summary>默认选用的内置工装。</summary>
     public const WorkKind Work = WorkKind.RSideWelding;
     /// <summary>默认三维抗锯齿渲染档位。</summary>
@@ -35,8 +36,12 @@ public sealed class RobotViewerOptions
     /// <summary>内置机器人型号。</summary>
     public RobotModelKind Robot { get; init; } = SimulationDefaults.Robot;
 
-    /// <summary>内置 Tool；未配置时使用枚举的第一项。</summary>
-    public ToolKind Tool { get; init; } = SimulationDefaults.Tool;
+    /// <summary>内置 Tool；未配置或枚举值无效时使用枚举的第一项。</summary>
+    public ToolKind Tool
+    {
+        get => field;
+        init => field = ModelCatalog.NormalizeTool(value);
+    } = ModelCatalog.FirstTool;
 
     /// <summary>内置工装；未配置时使用枚举的第一项。</summary>
     public WorkKind Work { get; init; } = SimulationDefaults.Work;
@@ -203,10 +208,13 @@ public static class RobotModelCatalog
     }
 }
 
-/// <summary>内置 Tool；当前只有默认工具。</summary>
+/// <summary>内置 Tool。</summary>
 public enum ToolKind
 {
-    [ModelId("Tool")] Default,
+    /// <summary>R边工装新激光头。</summary>
+    [ModelId("R边工装新激光头")] RSideNewLaserHead,
+    /// <summary>R边工装旧激光头。</summary>
+    [ModelId("R边工装旧激光头")] RSideOldLaserHead,
 }
 
 /// <summary>内置工装。</summary>
@@ -221,6 +229,39 @@ public enum WorkKind
 /// <summary>把枚举成员映射到内嵌资源目录标识，避免宿主手写字符串。</summary>
 internal static class ModelCatalog
 {
+    /// <summary>内置 Tool 枚举的第一项，作为缺失或无效工具值时的默认项。</summary>
+    public static ToolKind FirstTool { get; } = Enum.GetValues<ToolKind>()[0];
+
+    /// <summary>规范化 Tool 枚举值；未定义值统一回退到第一项。</summary>
+    public static ToolKind NormalizeTool(ToolKind value) =>
+        Enum.IsDefined(value) ? value : FirstTool;
+
+    /// <summary>按枚举名称解析 Tool；为空、数字或无法识别时统一回退到第一项。</summary>
+    public static ToolKind ParseToolOrFirst(string? value)
+    {
+        var trimmed = value?.Trim();
+        return !string.IsNullOrEmpty(trimmed)
+            && !int.TryParse(trimmed, NumberStyles.Integer, CultureInfo.InvariantCulture, out _)
+            && Enum.TryParse<ToolKind>(trimmed, ignoreCase: true, out var parsed)
+            && Enum.IsDefined(parsed)
+            ? parsed
+            : FirstTool;
+    }
+
+    /// <summary>解析内置 Tool 资源标识；枚举无效或对应资源不存在时回退到第一个可用 Tool。</summary>
+    public static string ResolveToolId(ToolKind value)
+    {
+        var id = GetId(NormalizeTool(value));
+        if (ModelResources.ToolIds.Contains(id, StringComparer.OrdinalIgnoreCase))
+        {
+            return id;
+        }
+
+        return ModelResources.ToolIds.Count > 0
+            ? ModelResources.ToolIds[0]
+            : throw new InvalidOperationException("程序中未包含任何内置 Tool 资源。");
+    }
+
     /// <summary>读取枚举成员上的资源标识；缺少特性说明枚举与资源目录脱节。</summary>
     public static string GetId(Enum value)
     {

@@ -18,7 +18,7 @@ using RobotSimulator.ViewModels;
 internal static class ViewportSmokeChecks
 {
     const string RobotId = "KR_10_R1440-2";
-    const string ToolId = "Tool";
+    const string ToolId = "R边工装新激光头";
 
     public static async Task RunAsync()
     {

@@ -14,7 +14,8 @@ internal static class Program
 {
     private const string ModelId = "KR_10_R1440-2";
     private const string Kr35ModelId = "KR_35_R1820_2";
-    private const string ToolId = "Tool";
+    private const string ToolId = "R边工装新激光头";
+    private const string ToolModelFile = "R边工装新激光头.STEP";
 
     [STAThread]
     private static int Main()
@@ -68,7 +69,7 @@ internal static class Program
                 Check(source.Length > 0, "Robot asset is empty.");
             }
             var missing = false;
-            try { using var duplicate = ModelResources.OpenRobot(robot.Id, "Tool.STEP"); }
+            try { using var duplicate = ModelResources.OpenRobot(robot.Id, ToolModelFile); }
             catch (System.IO.FileNotFoundException) { missing = true; }
             Check(missing, "The robot library still contains a duplicate Tool.");
         }
@@ -76,6 +77,10 @@ internal static class Program
             && typeof(JointViewModel).GetProperty(nameof(JointViewModel.ModelReferenceAngle))!.SetMethod is null,
             "Robot calibration parameters are still editable at runtime.");
         var toolsRoot = Path.Combine(fixture, "published", "Tools");
+        Check(!ModelResources.ToolIds.Contains("Tool")
+              && ModelResources.ToolIds.Contains("R边工装旧激光头")
+              && ModelResources.ToolIds.Contains("R边工装新激光头"),
+            "Built-in Tool catalog does not match expected models.");
         var tool = ToolConfigurationStore.Discover(toolsRoot).Single(model => model.Id == ToolId);
         Check(Path.GetFileName(tool.ConfigurationPath) == Path.GetFileNameWithoutExtension(tool.Configuration.ModelFile) + ".tool.json",
             "The Tool configuration does not share the model basename.");
@@ -95,7 +100,7 @@ internal static class Program
         using var geometry = ModelResources.OpenTool(ToolId, tool.Configuration.ModelFile);
         Check(geometry.Length > 0, "The shared Tool geometry is missing.");
         ToolConfigurationStore.Save(tool.ConfigurationPath, MakeTool(tool.DisplayName, 246.8));
-        Check(ToolConfigurationStore.Discover(toolsRoot).Single().Configuration.Tcp.Z == 246.8, "Discovery replaced user TCP edits.");
+        Check(ToolConfigurationStore.Discover(toolsRoot).Single(model => model.Id == ToolId).Configuration.Tcp.Z == 246.8, "Discovery replaced user TCP edits.");
         using (var json = JsonDocument.Parse(File.ReadAllText(tool.ConfigurationPath)))
             Check(json.RootElement.EnumerateObject().Select(property => property.Name).Order().SequenceEqual(new[] { "modelFile", "tcp", "toolName" }),
                 "The Tool configuration contains unrelated robot data.");
@@ -106,7 +111,7 @@ internal static class Program
         Check(rejected && saved.SequenceEqual(File.ReadAllBytes(tool.ConfigurationPath)), "Invalid TCP overwrote the saved configuration.");
         Check(!Directory.GetFiles(toolsRoot, "*.tmp", System.IO.SearchOption.AllDirectories).Any(), "Temporary configuration was left behind.");
         File.Delete(tool.ConfigurationPath);
-        Check(ToolConfigurationStore.Discover(toolsRoot).Single().Configuration.Tcp.Z == ToolConfigurationStore.LoadBuiltIn(ToolId).Tcp.Z,
+        Check(ToolConfigurationStore.Discover(toolsRoot).Single(model => model.Id == ToolId).Configuration.Tcp.Z == ToolConfigurationStore.LoadBuiltIn(ToolId).Tcp.Z,
             "A deleted Tool configuration was not restored.");
     }
 
@@ -114,9 +119,9 @@ internal static class Program
     private static async Task TestViewModelAsync(string fixture)
     {
         var robots = RobotConfigurationStore.Discover();
-        var first = ToolConfigurationStore.Discover(Path.Combine(fixture, "vm-tools")).Single();
+        var first = ToolConfigurationStore.Discover(Path.Combine(fixture, "vm-tools")).Single(model => model.Id == ToolId);
         var secondConfig = MakeTool("第二个工具", 222);
-        var secondPath = Path.Combine(fixture, "second", "Tool.tool.json");
+        var secondPath = Path.Combine(fixture, "second", "R边工装新激光头.tool.json");
         ToolConfigurationStore.Save(secondPath, secondConfig);
         var second = new ToolModelDefinition("SecondTool", secondPath, secondConfig);
         var work = WorkConfigurationStore.Discover(Path.Combine(fixture, "vm-work")).Single(model => model.Id == "双点焊工装");
@@ -328,7 +333,7 @@ internal static class Program
     /// <summary>创建测试用的独立工具配置。</summary>
     private static ToolConfiguration MakeTool(string name, double z) => new()
     {
-        ToolName = name, ModelFile = "Tool.STEP", Tcp = new PoseConfiguration { Z = z }
+        ToolName = name, ModelFile = ToolModelFile, Tcp = new PoseConfiguration { Z = z }
     };
 
     private static void Check(bool condition, string message)

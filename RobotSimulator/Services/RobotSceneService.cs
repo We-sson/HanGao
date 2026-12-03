@@ -32,6 +32,9 @@ public sealed class RobotSceneService : IRobotSceneService
     const double MinRedrawCooldown = 0.016;
     const double CameraResumeDelay = 2.0;
     const double FitMargin = 0.08;
+    internal const double TopFitMargin = 0.07;
+    internal const double BottomFitMargin = 0.14;
+    internal const double SideFitMargin = 0.08;
 
     readonly ViewportPanel _panel;
     RobotSceneContent? _content;
@@ -51,6 +54,8 @@ public sealed class RobotSceneService : IRobotSceneService
     double _orbitElevation;
     double _orbitElapsed;
     long _lastOrbitFrame;
+    double _weldElapsed;
+    long _lastWeldFrame;
     long _lastInteraction;
     Pnt _orbitCenter = Pnt.Origin;
 
@@ -281,6 +286,11 @@ public sealed class RobotSceneService : IRobotSceneService
     public void SetWeldBeamVisible(bool visible)
     {
         _content?.SetWeldBeamVisible(visible);
+        if (!visible)
+        {
+            _lastWeldFrame = 0;
+            _weldElapsed = 0;
+        }
         RequestRedraw();
     }
 
@@ -317,24 +327,18 @@ public sealed class RobotSceneService : IRobotSceneService
         NotifyAdjustingStateIfChanged();
     }
 
-    /// <summary>将当前模型包围盒居中添加边距并适配到视口窗口。</summary>
+    /// <summary>将当前模型各部件投影居中并预留底部浮层留白后适配到视口窗口。</summary>
     public void ZoomAll()
     {
         _pendingZoomAll = true;
         if (ReadyView is not { } view) return;
         _pendingZoomAll = false;
-        var box = _content?.GetModelBounds();
-        if (box is not null && !box.IsVoid())
-        {
-            view.FitAll(box, FitMargin, false);
-            _orbitCenter = BoxCenter(box);
-        }
-        else
-        {
-            view.FitAll(FitMargin, false);
-            _orbitCenter = Pnt.Origin;
-        }
-        view.ZFitAll();
+        var camera = view.Camera();
+        var backVec = new Vec(camera.Center(), camera.Eye());
+        var unitBack = backVec.Magnitude() > 1e-9
+            ? backVec.ToDir().ToVec()
+            : new Vec(1, -1, 1).ToDir().ToVec();
+        FitCameraToModel(view, unitBack, camera.Up());
         UpdateCoordinateScale();
         view.Redraw();
         RememberCamera(view);
@@ -489,6 +493,7 @@ public sealed class RobotSceneService : IRobotSceneService
             RequestRedraw();
         }
 
+        TickWeldEffect();
         TickOrbit(view);
         if (_sceneDirty)
         {
@@ -540,7 +545,7 @@ public sealed class RobotSceneService : IRobotSceneService
         var length = Math.Sqrt(ox * ox + oy * oy + oz * oz);
         if (length <= 1e-12) return;
 
-        ApplyCameraPose(view, new Vec(ox / length, oy / length, oz / length), new Dir(ux, uy, uz), fitModelBox: false);
+        ApplyCameraPose(view, new Vec(ox / length, oy / length, oz / length), new Dir(ux, uy, uz));
     }
 
     /// <summary>根据起始方位角与固定仰角计算初始环绕相机位置。</summary>
@@ -563,31 +568,187 @@ public sealed class RobotSceneService : IRobotSceneService
             Math.Cos(elevation) * Math.Cos(azimuth),
             Math.Cos(elevation) * Math.Sin(azimuth),
             Math.Sin(elevation));
-        ApplyCameraPose(view, direction, new Dir(0, 0, 1), fitModelBox: true);
+        ApplyCameraPose(view, direction, new Dir(0, 0, 1));
     }
 
-    /// <summary>按给定单位观测方向与上方向定位正交相机并适配模型包围盒。</summary>
-    void ApplyCameraPose(V3d_View view, Vec unitOffsetDirection, Dir up, bool fitModelBox)
+    /// <summary>按给定单位观测方向与上方向定位正交相机并逐部件投影适配视口。</summary>
+    void ApplyCameraPose(V3d_View view, Vec unitOffsetDirection, Dir up)
     {
-        var box = _content?.GetModelBounds();
-        var center = box is not null && !box.IsVoid() ? BoxCenter(box) : Pnt.Origin;
-        var distance = box is not null && !box.IsVoid() ? Math.Max(10.0, BoxDiagonal(box)) : 2000.0;
-        var eye = center.Translated(unitOffsetDirection.Multiplied(distance));
-
-        var camera = view.Camera();
-        camera.SetEyeAndCenter(eye, center);
-        camera.SetUp(up);
-        camera.SetProjectionType(Graphic3d_Camera.Projection.Orthographic);
-        view.SetCamera(camera);
-        if (fitModelBox && box is not null && !box.IsVoid()) view.FitAll(box, FitMargin, false);
-        else view.FitAll(FitMargin, false);
-        view.ZFitAll();
-        _orbitCenter = center;
+        FitCameraToModel(view, unitOffsetDirection, up);
         UpdateCoordinateScale();
         _sceneDirty = false;
         view.Redraw();
         _lastRedrawTimestamp = Stopwatch.GetTimestamp();
         RememberCamera(view);
+    }
+
+    /// <summary>基于真实部件包围盒角点做正交相机紧致构图；无部件时回退到默认边距 FitAll。</summary>
+    void FitCameraToModel(V3d_View view, Vec unitOffsetDirection, Dir up)
+    {
+        var corners = _content?.GetModelCorners();
+        if (corners is { Count: > 0 })
+        {
+            var (eye, center, screenUp, scale, orbitPivot) = ComputeOrthographicFraming(
+                corners,
+                unitOffsetDirection,
+                up,
+                ResolveViewportAspect(view));
+            var camera = view.Camera();
+            camera.SetProjectionType(Graphic3d_Camera.Projection.Orthographic);
+            camera.SetEyeAndCenter(eye, center);
+            camera.SetUp(screenUp);
+            camera.SetScale(scale);
+            view.SetCamera(camera);
+            view.ZFitAll();
+            _orbitCenter = orbitPivot;
+            return;
+        }
+
+        var fallbackCamera = view.Camera();
+        var fallbackBack = unitOffsetDirection.Magnitude() > 1e-9
+            ? unitOffsetDirection.ToDir().ToVec()
+            : new Vec(1, -1, 1).ToDir().ToVec();
+        fallbackCamera.SetProjectionType(Graphic3d_Camera.Projection.Orthographic);
+        fallbackCamera.SetEyeAndCenter(Pnt.Origin.Translated(fallbackBack.Multiplied(2000.0)), Pnt.Origin);
+        fallbackCamera.SetUp(up);
+        view.SetCamera(fallbackCamera);
+        view.FitAll(FitMargin, false);
+        view.ZFitAll();
+        _orbitCenter = Pnt.Origin;
+    }
+
+    /// <summary>解析当前视口宽高比，优先取原生窗口比例，缺失时回退相机比例。</summary>
+    static double ResolveViewportAspect(V3d_View view)
+    {
+        if (view.Window() is { } window)
+        {
+            var windowRatio = window.Ratio();
+            if (double.IsFinite(windowRatio) && windowRatio > 1e-4) return windowRatio;
+        }
+
+        var cameraAspect = view.Camera().Aspect();
+        return double.IsFinite(cameraAspect) && cameraAspect > 1e-4 ? cameraAspect : 1.0;
+    }
+
+    /// <summary>
+    /// 按给定观察方向与屏幕宽高比，对全部真实部件顶点做正交投影构图，
+    /// 并通过不对称上下边距把模型整体向上抬升以避开底部状态浮层。
+    /// </summary>
+    internal static (Pnt Eye, Pnt Center, Dir Up, double Scale, Pnt OrbitPivot) ComputeOrthographicFraming(
+        IReadOnlyList<Pnt> corners,
+        Vec unitOffsetDirection,
+        Dir desiredUp,
+        double aspect,
+        double topMargin = TopFitMargin,
+        double bottomMargin = BottomFitMargin,
+        double sideMargin = SideFitMargin)
+    {
+        if (corners.Count == 0)
+            return (new Pnt(1000, -1000, 1000), Pnt.Origin, new Dir(0, 0, 1), 2000.0, Pnt.Origin);
+
+        var backDir = unitOffsetDirection.Magnitude() > 1e-9
+            ? unitOffsetDirection.ToDir().ToVec()
+            : new Vec(1, -1, 1).ToDir().ToVec();
+        var viewDir = backDir.Reversed();
+
+        var rightRaw = viewDir.Crossed(desiredUp.ToVec());
+        if (rightRaw.Magnitude() <= 1e-6)
+        {
+            var fallbackUp = Math.Abs(viewDir.Z) < 0.9 ? new Vec(0, 0, 1) : new Vec(0, 1, 0);
+            rightRaw = viewDir.Crossed(fallbackUp);
+        }
+        var right = rightRaw.ToDir().ToVec();
+        var screenUp = right.Crossed(viewDir).ToDir().ToVec();
+
+        var minU = double.PositiveInfinity;
+        var maxU = double.NegativeInfinity;
+        var minV = double.PositiveInfinity;
+        var maxV = double.NegativeInfinity;
+        var minD = double.PositiveInfinity;
+        var maxD = double.NegativeInfinity;
+        var minX = double.PositiveInfinity;
+        var maxX = double.NegativeInfinity;
+        var minY = double.PositiveInfinity;
+        var maxY = double.NegativeInfinity;
+        var minZ = double.PositiveInfinity;
+        var maxZ = double.NegativeInfinity;
+
+        for (var i = 0; i < corners.Count; i++)
+        {
+            var corner = corners[i];
+            var vec = new Vec(corner.X, corner.Y, corner.Z);
+            var u = vec.Dot(right);
+            var v = vec.Dot(screenUp);
+            var d = vec.Dot(backDir);
+
+            if (u < minU) minU = u;
+            if (u > maxU) maxU = u;
+            if (v < minV) minV = v;
+            if (v > maxV) maxV = v;
+            if (d < minD) minD = d;
+            if (d > maxD) maxD = d;
+
+            if (corner.X < minX) minX = corner.X;
+            if (corner.X > maxX) maxX = corner.X;
+            if (corner.Y < minY) minY = corner.Y;
+            if (corner.Y > maxY) maxY = corner.Y;
+            if (corner.Z < minZ) minZ = corner.Z;
+            if (corner.Z > maxZ) maxZ = corner.Z;
+        }
+
+        var width = Math.Max(1.0, maxU - minU);
+        var height = Math.Max(1.0, maxV - minV);
+        var depth = Math.Max(1.0, maxD - minD);
+        var uMid = (minU + maxU) * 0.5;
+        var vMid = (minV + maxV) * 0.5;
+        var dMid = (minD + maxD) * 0.5;
+
+        var usableW = Math.Max(0.1, 1.0 - 2.0 * sideMargin);
+        var usableH = Math.Max(0.1, 1.0 - topMargin - bottomMargin);
+        var safeAspect = double.IsFinite(aspect) && aspect > 1e-4 ? aspect : 1.0;
+
+        var viewHeight = Math.Max(10.0, Math.Max(height / usableH, (width / usableW) / safeAspect));
+        var scale = safeAspect >= 1.0 ? viewHeight : viewHeight * safeAspect;
+
+        // 相机中心沿屏幕上方向下微移，使模型整体上移，留出底部状态浮层安全区间。
+        var verticalShift = (bottomMargin - topMargin) * 0.5 * viewHeight;
+        var centerVec = right.Multiplied(uMid)
+            .Added(screenUp.Multiplied(vMid - verticalShift))
+            .Added(backDir.Multiplied(dMid));
+        var center = new Pnt(centerVec.X, centerVec.Y, centerVec.Z);
+
+        var eyeDistance = Math.Max(100.0, Math.Max(depth, Math.Max(width, height)) * 1.5);
+        var eye = center.Translated(backDir.Multiplied(eyeDistance));
+        var orbitPivot = new Pnt((minX + maxX) * 0.5, (minY + maxY) * 0.5, (minZ + maxZ) * 0.5);
+
+        return (eye, center, screenUp.ToDir(), scale, orbitPivot);
+    }
+
+    /// <summary>按固定渲染节拍推进电弧闪烁与世界空间飞溅火星动画，休眠时零重绘开销。</summary>
+    void TickWeldEffect()
+    {
+        if (_content is null || !_content.IsWeldVisible)
+        {
+            _lastWeldFrame = 0;
+            _weldElapsed = 0;
+            return;
+        }
+
+        var now = Stopwatch.GetTimestamp();
+        if (_lastWeldFrame == 0)
+        {
+            _lastWeldFrame = now;
+            return;
+        }
+
+        var delta = (now - _lastWeldFrame) / (double)Stopwatch.Frequency;
+        _lastWeldFrame = now;
+        _weldElapsed += Math.Clamp(delta, 0.0, 0.1);
+        if (_weldElapsed < OrbitApplyInterval) return;
+
+        _content.AdvanceWeldEffect(_weldElapsed);
+        _weldElapsed = 0;
+        _sceneDirty = true;
     }
 
     /// <summary>按时间步推进相机绕模型中心的自动旋转，在用户操作后延时恢复。</summary>
@@ -811,25 +972,6 @@ public sealed class RobotSceneService : IRobotSceneService
         RenderQuality.Ultra => 8,
         _ => 4,
     };
-
-    /// <summary>计算三维包围盒的几何中心点。</summary>
-    static Pnt BoxCenter(Bnd_Box box)
-    {
-        var min = box.CornerMin();
-        var max = box.CornerMax();
-        return new Pnt((min.X + max.X) / 2.0, (min.Y + max.Y) / 2.0, (min.Z + max.Z) / 2.0);
-    }
-
-    /// <summary>计算三维包围盒的对角线长度，用于推算初始相机视距。</summary>
-    static double BoxDiagonal(Bnd_Box box)
-    {
-        var min = box.CornerMin();
-        var max = box.CornerMax();
-        var dx = max.X - min.X;
-        var dy = max.Y - min.Y;
-        var dz = max.Z - min.Z;
-        return Math.Sqrt(dx * dx + dy * dy + dz * dz);
-    }
 
     /// <summary>解除渲染与面板事件并释放当前机器人场景资源。</summary>
     public void Dispose()

@@ -148,6 +148,22 @@ internal static class RobotViewerChecks
             Check(liveScene.RobotLoadCount == robotLoadsBeforeWorkSwitch
                   && liveScene.ToolLoadCount == toolLoadsBeforeWorkSwitch,
                 "仅切换工装时不应重新加载机器人或工具。");
+
+            var toolLoadsBeforeToolSwitch = liveScene.ToolLoadCount;
+            var workLoadsBeforeToolSwitch = liveScene.WorkLoadCount;
+            var robotLoadsBeforeToolSwitch = liveScene.RobotLoadCount;
+            liveConfig.Tool_Model = ToolKind.RSideOldLaserHead;
+            Check(current.CommitAssembly(), "切换 Tool 时 CommitAssembly 应该返回 true。");
+            await WaitUntilAsync(() => liveScene.ToolLoadCount == toolLoadsBeforeToolSwitch + 1);
+            Check(liveScene.RobotLoadCount == robotLoadsBeforeToolSwitch
+                  && liveScene.WorkLoadCount == workLoadsBeforeToolSwitch,
+                "仅切换 Tool 时不应重新加载机器人或工装。");
+
+            Check(new RobotViewerOptions { Tool = (ToolKind)999 }.Tool == ModelCatalog.FirstTool,
+                "RobotViewerOptions 传入未定义 Tool 枚举时未回退到第一项。");
+            liveConfig.Tool_Model = (ToolKind)999;
+            Check(liveConfig.Tool_Model == ModelCatalog.FirstTool,
+                "DigitalSimulationConfiguration 写入未定义 Tool 枚举时未回退到第一项。");
         }
 
         var partialScene = new RecordingScene();

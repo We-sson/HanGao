@@ -349,7 +349,7 @@ public partial class RobotViewer : UserControl, IDisposable
     /// <summary>加载内置末端工具模型并在指定时应用 TCP 偏移。</summary>
     private async Task LoadToolPartAsync(IRobotSceneService scene, RobotViewerOptions options)
     {
-        var toolId = ModelCatalog.GetId(options.Tool);
+        var toolId = ModelCatalog.ResolveToolId(options.Tool);
         var tool = ToolConfigurationStore.LoadBuiltIn(toolId);
         await scene.LoadToolAsync(toolId, tool);
         ObjectDisposedException.ThrowIf(_disposed, this);

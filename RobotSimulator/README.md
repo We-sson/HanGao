@@ -13,7 +13,7 @@
 
 - 机器人、Tool 和 Work 工装是三个独立资源库，可自由组合，不为每个机器人复制 Tool 或工装。
 - 机器人显示缓存 `.cad`、六轴参数和法兰参数内嵌。Debug 提供基于源 STEP 的开发配置向导，Release 不包含此向导。
-- Tool 显示缓存 `.cad` 和默认配置内嵌。`Tool.STEP` 是配置里的源模型名，运行时加载同名 `Tool.cad`；首次运行只生成 `Tools/<工具标识>/<模型名>.tool.json`。
+- Tool 显示缓存 `.cad` 和默认配置内嵌。例如 `R边工装新激光头.STEP` 是配置里的源模型名，运行时加载同名 `R边工装新激光头.cad`；首次运行只生成 `Tools/<工具标识>/<模型名>.tool.json`。
 - 工装显示缓存 `.cad` 与默认安装配置内嵌。首次运行生成 `Work/<工装标识>/<模型名>.work.json`，工装保持在机器人基坐标下。
 - 机器人只允许改变当前关节角度；行程、CAD 参考角、初始角、轴心、方向和法兰均在开发阶段固定。
 - 切换 Tool 只替换工具几何，不重新读取机器人，不重置当前六轴姿态；切换机器人保留当前 Tool 及其 TCP。
@@ -33,9 +33,12 @@ RobotSimulator/Resources/
 │     ├─ Base.STEP
 │     └─ J1.STEP … J6.STEP
 ├─ Tools/
-│  └─ Tool/
-│     ├─ Tool.tool.json
-│     └─ Tool.STEP
+│  ├─ R边工装新激光头/
+│  │  ├─ R边工装新激光头.tool.json
+│  │  └─ R边工装新激光头.STEP
+│  └─ R边工装旧激光头/
+│     ├─ R边工装旧激光头.tool.json
+│     └─ R边工装旧激光头.STEP
 └─ Work/
    └─ 双点焊工装/
       ├─ 双点焊工装.work.json
@@ -123,9 +126,9 @@ KR35 轴心已与 STEP 同轴圆柱面核对，其主要尺寸与用户提供的
 
 ```json
 {
-  "toolName": "默认 Tool",
-  "modelFile": "Tool.STEP",
-  "tcp": { "x": 0, "y": 0, "z": 0, "a": 0, "b": 0, "c": 0 }
+  "toolName": "R边工装新激光头",
+  "modelFile": "R边工装新激光头.STEP",
+  "tcp": { "x": 239.29, "y": -56.25, "z": 279.5, "a": 0.0, "b": 75.0, "c": 0.0 }
 }
 ```
 
