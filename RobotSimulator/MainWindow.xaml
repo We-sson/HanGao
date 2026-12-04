@@ -309,7 +309,7 @@
                         <Run Text=" · " />
                         <Run Foreground="#83BDFF" Text="Z 蓝" />
                     </TextBlock>
-                    <!--  画质档只切换抗锯齿与超采样，模型不重新加载；现场低配机先看性能档。  -->
+                    <!--  画质档切换抗锯齿、灯光着色与超采样，模型不重新加载；现场低配机先看性能档。  -->
                     <Grid Margin="0,10,0,0" IsEnabled="{Binding CanOperate}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />

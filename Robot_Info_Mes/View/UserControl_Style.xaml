@@ -1059,4 +1059,97 @@
         <Setter Property="FontSize" Value="13" />
         <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
+    <Style
+        x:Key="SettingsPopupSecondaryButtonStyle"
+        BasedOn="{StaticResource Halcon_Window_Button}"
+        TargetType="Button">
+        <Setter Property="Width" Value="88" />
+        <Setter Property="Height" Value="36" />
+        <Setter Property="Background" Value="{DynamicResource 全局_按钮_灰蓝颜色}" />
+        <Setter Property="Foreground" Value="White" />
+        <Setter Property="FontFamily" Value="{DynamicResource 全局_文字_中文字体}" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style
+        x:Key="SettingsPopupInlineActionButtonStyle"
+        BasedOn="{StaticResource Halcon_Window_Button}"
+        TargetType="Button">
+        <Setter Property="Height" Value="28" />
+        <Setter Property="Padding" Value="12,0" />
+        <Setter Property="Background" Value="{DynamicResource 全局_按钮_灰蓝颜色}" />
+        <Setter Property="Foreground" Value="White" />
+        <Setter Property="FontFamily" Value="{DynamicResource 全局_文字_中文字体}" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Cursor" Value="Hand" />
+    </Style>
+
+    <!--  设置弹层二级菜单共享样式：左侧分类导航栏、分组标题、分隔线与状态胶囊。  -->
+    <Style x:Key="SettingsPopupNavRailBorderStyle" TargetType="Border">
+        <Setter Property="Background" Value="#F4F6F8" />
+        <Setter Property="BorderBrush" Value="#D8E0E7" />
+        <Setter Property="BorderThickness" Value="0,1,1,1" />
+    </Style>
+    <Style x:Key="SettingsPopupNavItemStyle" TargetType="RadioButton">
+        <Setter Property="Height" Value="38" />
+        <Setter Property="Margin" Value="0,0,0,6" />
+        <Setter Property="Padding" Value="12,0" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FontFamily" Value="{DynamicResource 全局_文字_中文字体}" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="Foreground" Value="#3B4D63" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Border
+                        x:Name="NavBorder"
+                        Padding="{TemplateBinding Padding}"
+                        Background="Transparent"
+                        CornerRadius="8">
+                        <ContentPresenter
+                            HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                            VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="IsMouseOver" Value="True" />
+                                <Condition Property="IsChecked" Value="False" />
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="NavBorder" Property="Background" Value="#E6ECF2" />
+                            <Setter Property="Foreground" Value="{DynamicResource 全局_按钮_蓝颜色}" />
+                        </MultiTrigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="NavBorder" Property="Background" Value="{DynamicResource 全局_背景_蓝颜色}" />
+                            <Setter TargetName="NavBorder" Property="Effect" Value="{DynamicResource 全局背景阴影}" />
+                            <Setter Property="Foreground" Value="{DynamicResource 全局_按钮_白颜色}" />
+                            <Setter Property="FontWeight" Value="SemiBold" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="SettingsPopupSectionTitleStyle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{DynamicResource 全局_文字_中文字体}" />
+        <Setter Property="FontSize" Value="16" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="#344F6D" />
+    </Style>
+    <Style x:Key="SettingsPopupSectionSubtitleStyle" TargetType="TextBlock">
+        <Setter Property="Margin" Value="0,3,0,0" />
+        <Setter Property="FontFamily" Value="{DynamicResource 全局_文字_中文字体}" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Foreground" Value="#65758A" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style x:Key="SettingsPopupSectionDividerStyle" TargetType="Border">
+        <Setter Property="Height" Value="1" />
+        <Setter Property="Margin" Value="0,10,0,8" />
+        <Setter Property="Background" Value="#CFD7E0" />
+    </Style>
 </ResourceDictionary>

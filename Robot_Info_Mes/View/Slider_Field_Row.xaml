@@ -17,7 +17,7 @@
             <ColumnDefinition Width="{Binding LabelColumnWidth}" />
             <ColumnDefinition />
             <ColumnDefinition Width="auto" />
-            <ColumnDefinition Width="30" />
+            <ColumnDefinition Width="38" />
         </Grid.ColumnDefinitions>
         <TextBlock
             Grid.Column="0"
@@ -40,7 +40,7 @@
             Value="{Binding Value, Mode=TwoWay}" />
         <TextBox
             Grid.Column="2"
-            Width="200"
+            Width="190"
             HorizontalContentAlignment="Center"
             VerticalContentAlignment="Center"
             Background="Transparent"

@@ -322,6 +322,14 @@ internal static class Program
             "Laser cutting Work display name or default zero placement mismatch.");
         using var laserSource = ModelResources.OpenWork(laserWork.Id, laserWork.Configuration.ModelFile);
         Check(laserSource.Length > 0, "Laser cutting Work .cad is not embedded.");
+        var surroundWork = works.Single(model => model.Id == "围边焊接工装");
+        Check(Path.GetFileName(surroundWork.ConfigurationPath) == "围边焊接工装.work.json", "Surround welding Work config/model basenames differ.");
+        Check(surroundWork.DisplayName == "围边焊接工装"
+            && surroundWork.Configuration.Pose.X == 0 && surroundWork.Configuration.Pose.Y == 0 && surroundWork.Configuration.Pose.Z == 0
+            && surroundWork.Configuration.Pose.A == 0 && surroundWork.Configuration.Pose.B == 0 && surroundWork.Configuration.Pose.C == 0,
+            "Surround welding Work display name or default zero placement mismatch.");
+        using var surroundSource = ModelResources.OpenWork(surroundWork.Id, surroundWork.Configuration.ModelFile);
+        Check(surroundSource.Length > 0, "Surround welding Work .cad is not embedded.");
         WorkConfigurationStore.Save(work.ConfigurationPath, MakeWork(work.DisplayName, 123));
         Check(WorkConfigurationStore.Discover(root).Single(model => model.Id == "双点焊工装").Configuration.Pose.X == 123, "Discovery overwrote saved Work placement.");
         var saved = File.ReadAllBytes(work.ConfigurationPath);

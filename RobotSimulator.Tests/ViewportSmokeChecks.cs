@@ -94,6 +94,8 @@ internal static class ViewportSmokeChecks
                 $"({stats.Width}x{stats.Height}, {stats.RowsWithModel}/{stats.Height} rows, " +
                 $"{stats.OrangePixels} robot px, {stats.DarkPixels} edge px): {dumpPath}");
 
+            await CheckCoordinateVisibilityToggleAsync(scene, view, outputDirectory, dumpPath);
+
             // 验证真实 V3d_View 上的鼠标转盘旋转严格围绕模型包围盒中心 _orbitCenter 且保持 Z-up 无滚转。
             var pivot = (Pnt)typeof(RobotSceneService)
                 .GetField("_orbitCenter", BindingFlags.Instance | BindingFlags.NonPublic)!
@@ -125,12 +127,69 @@ internal static class ViewportSmokeChecks
             panel.MouseControl.Cancel();
             Check(!scene.IsUserAdjustingView, "未按键移出视口触发 Cancel 后，自动环绕被误暂停。");
             Console.WriteLine("PASS: idle viewport mouse leave (Cancel) does not pause auto-orbit");
+
+            CheckQualityLighting(scene, view);
         }
         finally
         {
             scene?.Dispose();
             window.Close();
         }
+    }
+
+    static async Task CheckCoordinateVisibilityToggleAsync(
+        RobotSceneService scene,
+        V3d_View view,
+        string outputDirectory,
+        string axesOnPath)
+    {
+        const BindingFlags fields = BindingFlags.Instance | BindingFlags.NonPublic;
+        var aisContext = InteractiveContext.Current?.WorkspaceController?.AisContext
+            ?? throw new InvalidOperationException("Macad AIS 上下文未就绪。");
+        var content = typeof(RobotSceneService).GetField("_content", fields)!.GetValue(scene)
+            ?? throw new InvalidOperationException("三维场景内容未初始化。");
+        var contentType = content.GetType();
+        var axesList = new[]
+        {
+            ("_baseAxes", (AIS_Trihedron)contentType.GetField("_baseAxes", fields)!.GetValue(content)!),
+            ("_flangeAxes", (AIS_Trihedron)contentType.GetField("_flangeAxes", fields)!.GetValue(content)!),
+            ("_tcpAxes", (AIS_Trihedron)contentType.GetField("_tcpAxes", fields)!.GetValue(content)!),
+        };
+
+        void AssertDisplayedState(bool expectedDisplayed)
+        {
+            foreach (var (name, axes) in axesList)
+            {
+                Check(aisContext.IsDisplayed(axes) == expectedDisplayed,
+                    $"坐标轴 {name} 的显示状态应为 {expectedDisplayed}。");
+                if (expectedDisplayed)
+                {
+                    var presentations = axes.Presentations();
+                    Check(presentations.Length() >= 1 && !presentations.Value(1).IsEmpty(),
+                        $"坐标轴 {name} 处于显示状态，但呈现图元为空（可能使用了错误的 DisplayMode）。");
+                }
+            }
+        }
+
+        AssertDisplayedState(expectedDisplayed: true);
+
+        scene.SetCoordinateVisibility(false, false, false);
+        await Task.Delay(250);
+        AssertDisplayedState(expectedDisplayed: false);
+        var axesOffPath = Path.Combine(outputDirectory, "viewport-smoke-axes-off.png");
+        Check(view.Dump(axesOffPath) && File.Exists(axesOffPath), "关闭坐标轴后的视口截图生成失败。");
+        Check(!File.ReadAllBytes(axesOnPath).AsSpan().SequenceEqual(File.ReadAllBytes(axesOffPath)),
+            "关闭坐标轴后视口渲染画面未发生变化。");
+
+        scene.SetCoordinateVisibility(true, true, true);
+        await Task.Delay(250);
+        AssertDisplayedState(expectedDisplayed: true);
+        var axesRestoredPath = Path.Combine(outputDirectory, "viewport-smoke-axes-on.png");
+        Check(view.Dump(axesRestoredPath) && File.Exists(axesRestoredPath), "重新开启坐标轴后的视口截图生成失败。");
+        Check(!File.ReadAllBytes(axesOffPath).AsSpan().SequenceEqual(File.ReadAllBytes(axesRestoredPath)),
+            "重新开启坐标轴后视口渲染画面未恢复变化。");
+
+        Console.WriteLine("PASS: coordinate axes render non-empty presentations and toggle live via RequestRedraw");
     }
 
     static void CheckToolMount(RobotSceneService scene, JointViewModel[] joints, PoseConfiguration originalTcp)
@@ -157,6 +216,52 @@ internal static class ViewportSmokeChecks
         scene.ApplyJoint(joints[0]);
         scene.SetToolTcp(originalTcp);
         Console.WriteLine("PASS: Tool mount position and direction, joint motion and independent TCP");
+    }
+
+    static void CheckQualityLighting(RobotSceneService scene, V3d_View view)
+    {
+        var viewer = view.Viewer();
+        CheckStudioRig(viewer, view, "默认高清档");
+
+        scene.SetRenderQuality(RenderQuality.Balanced);
+        Check(view.ShadingModel() == Graphic3d_TypeOfShadingModel.Gouraud
+              && viewer.DefinedLights().Size() == 2 && view.ActiveLights().Size() == 2,
+            $"均衡档应使用 Gouraud 着色与 OCCT 默认双灯，实际为 {view.ShadingModel()} / 已定义 {viewer.DefinedLights().Size()} / 激活 {view.ActiveLights().Size()}。");
+
+        scene.SetRenderQuality(RenderQuality.Performance);
+        Check(view.ShadingModel() == Graphic3d_TypeOfShadingModel.Gouraud
+              && viewer.DefinedLights().Size() == 2 && view.ActiveLights().Size() == 2,
+            $"性能档应使用 Gouraud 着色与 OCCT 默认双灯，实际为 {view.ShadingModel()} / 已定义 {viewer.DefinedLights().Size()} / 激活 {view.ActiveLights().Size()}。");
+
+        scene.SetRenderQuality(RenderQuality.Ultra);
+        CheckStudioRig(viewer, view, "极致档");
+
+        scene.SetRenderQuality(RenderQuality.High);
+        scene.InitializeViewport();
+        CheckStudioRig(viewer, view, "高清档重复 InitializeViewport");
+
+        Console.WriteLine("PASS: render quality switches cleanly between default lights and High/Ultra studio lighting");
+    }
+
+    static void CheckStudioRig(V3d_Viewer viewer, V3d_View view, string stage)
+    {
+        Check(view.ShadingModel() == Graphic3d_TypeOfShadingModel.Phong,
+            $"{stage} 应启用逐像素 Phong 着色，实际为 {view.ShadingModel()}。");
+        Check(viewer.DefinedLights().Size() == 4 && view.ActiveLights().Size() == 4,
+            $"{stage} 应激活 4 盏棚拍灯，实际已定义 {viewer.DefinedLights().Size()} / 激活 {view.ActiveLights().Size()}。");
+
+        var ambientCount = 0;
+        var headlightDirectionalCount = 0;
+        for (viewer.InitDefinedLights(); viewer.MoreDefinedLights(); viewer.NextDefinedLights())
+        {
+            var light = viewer.DefinedLight();
+            if (light.Type() == Graphic3d_TypeOfLightSource.Ambient) ambientCount++;
+            else if (light.Type() == Graphic3d_TypeOfLightSource.Directional && light.IsHeadlight())
+                headlightDirectionalCount++;
+        }
+
+        Check(ambientCount == 1 && headlightDirectionalCount == 3,
+            $"{stage} 应包含 1 盏环境光与 3 盏跟随视角平行光，实际为 Ambient={ambientCount}, HeadlightDirectional={headlightDirectionalCount}。");
     }
 
     static void CheckPoint(Pnt actual, double x, double y, double z)

@@ -16,6 +16,10 @@ namespace RobotSimulator.Services;
 internal sealed class RobotSceneContent : IDisposable
 {
     const int JointCount = 6;
+    // AIS_Trihedron 仅接受显示模式 0（Shaded 由 SetDatumDisplayMode 控制），传 1 会生成空图元。
+    const int TrihedronDisplayMode = 0;
+    // OCCT Graphic3d_ZLayerId_Topmost (-3)：清空深度后启用深度测试，避免基坐标与法兰轴被机器人或工具遮挡。
+    const int TopmostZLayer = -3;
     const double BaseAxisLength = 64.0;
     const double FlangeAxisLength = 48.0;
     const double TcpAxisLength = 64.0;
@@ -83,9 +87,9 @@ internal sealed class RobotSceneContent : IDisposable
         _tcpAxes = CreateAxes(TcpAxisLength);
         _weldEffect = new WeldSparkEffect(_context);
 
-        _context.Display(_baseAxes, 1, -1, false);
-        _context.Display(_flangeAxes, 1, -1, false);
-        _context.Display(_tcpAxes, 1, -1, false);
+        DisplayAxes(_baseAxes);
+        DisplayAxes(_flangeAxes);
+        DisplayAxes(_tcpAxes);
 
         ApplyTransforms();
     }
@@ -230,9 +234,9 @@ internal sealed class RobotSceneContent : IDisposable
     /// <summary>分别控制基座、法兰与 TCP 三组参考坐标轴的显示状态。</summary>
     internal void SetCoordinateVisibility(bool baseAxes, bool flangeAxes, bool tcpAxes)
     {
-        SetVisible(_baseAxes, ref _baseAxesVisible, baseAxes);
-        SetVisible(_flangeAxes, ref _flangeAxesVisible, flangeAxes);
-        SetVisible(_tcpAxes, ref _tcpAxesVisible, tcpAxes);
+        SetAxisVisible(_baseAxes, ref _baseAxesVisible, baseAxes);
+        SetAxisVisible(_flangeAxes, ref _flangeAxesVisible, flangeAxes);
+        SetAxisVisible(_tcpAxes, ref _tcpAxesVisible, tcpAxes);
     }
 
     /// <summary>当前末端焊接电弧与火星是否可见。</summary>
@@ -386,13 +390,20 @@ internal sealed class RobotSceneContent : IDisposable
         if (_tcpAxesVisible) _context.Redisplay(_tcpAxes, false);
     }
 
-    /// <summary>统一按目标显隐状态展示或隐藏三维交互对象。</summary>
-    void SetVisible(AIS_InteractiveObject obj, ref bool state, bool visible)
+    /// <summary>在顶层 Z-Layer 以模式 0 初次显示参考坐标轴图元。</summary>
+    void DisplayAxes(AIS_Trihedron axes)
+    {
+        _context.Display(axes, TrihedronDisplayMode, -1, false);
+        _context.SetZLayer(axes, TopmostZLayer);
+    }
+
+    /// <summary>统一按目标显隐状态展示或隐藏坐标轴交互对象；AIS_Trihedron 仅接受显示模式 0。</summary>
+    void SetAxisVisible(AIS_Trihedron axes, ref bool state, bool visible)
     {
         if (state == visible) return;
         state = visible;
-        if (visible) _context.Display(obj, 1, -1, false);
-        else _context.Erase(obj, false);
+        if (visible) _context.Display(axes, TrihedronDisplayMode, -1, false);
+        else _context.Erase(axes, false);
     }
 
     /// <summary>将部件局部有限包围盒的八个顶点变换到世界空间并传递给接收方。</summary>
@@ -410,6 +421,17 @@ internal sealed class RobotSceneContent : IDisposable
         }
     }
 
+    /// <summary>构造保留逐面原色并具备细腻缎面高光的工业 CAD 材质，避免默认 Plastified 零高光发灰。</summary>
+    internal static Graphic3d_MaterialAspect CreatePartMaterial()
+    {
+        var material = new Graphic3d_MaterialAspect(Graphic3d_NameOfMaterial.Plastified);
+        material.SetAmbientColor(new Quantity_Color(0.24, 0.24, 0.24, Quantity_TypeOfColor.RGB));
+        material.SetDiffuseColor(new Quantity_Color(0.80, 0.80, 0.80, Quantity_TypeOfColor.RGB));
+        material.SetSpecularColor(new Quantity_Color(0.36, 0.36, 0.36, Quantity_TypeOfColor.RGB));
+        material.SetShininess(0.32f);
+        return material;
+    }
+
     /// <summary>为单个 CAD 部件构造着色显示对象并按面分组恢复原始配色与边界线。</summary>
     static AIS_ColoredShape CreatePartDisplay(CadModelPart part)
     {
@@ -418,7 +440,7 @@ internal sealed class RobotSceneContent : IDisposable
 
         var boundary = new Prs3d_LineAspect(CadColors.Srgb(41, 45, 51), Aspect_TypeOfLine.SOLID, 1.0);
         var display = new AIS_ColoredShape(part.Package.Shape);
-        display.SetMaterial(new Graphic3d_MaterialAspect(Graphic3d_NameOfMaterial.Plastified));
+        display.SetMaterial(CreatePartMaterial());
         display.SetColor(CadColors.Srgb(255, 255, 255));
         display.Attributes().SetFaceBoundaryAspect(boundary);
         display.Attributes().SetFaceBoundaryDraw(true);
@@ -455,9 +477,15 @@ internal sealed class RobotSceneContent : IDisposable
         trihedron.SetDrawArrows(true);
         trihedron.Attributes().DatumAspect().SetDrawLabels(false);
         trihedron.SetSize(size);
-        trihedron.SetXAxisColor(CadColors.Srgb(255, 26, 26));
-        trihedron.SetYAxisColor(CadColors.Srgb(26, 204, 26));
-        trihedron.SetAxisColor(CadColors.Srgb(31, 107, 255));
+        var xColor = CadColors.Srgb(255, 26, 26);
+        var yColor = CadColors.Srgb(26, 204, 26);
+        var zColor = CadColors.Srgb(31, 107, 255);
+        trihedron.SetXAxisColor(xColor);
+        trihedron.SetYAxisColor(yColor);
+        trihedron.SetAxisColor(zColor);
+        trihedron.SetArrowColor(Prs3d_DatumParts.XAxis, xColor);
+        trihedron.SetArrowColor(Prs3d_DatumParts.YAxis, yColor);
+        trihedron.SetArrowColor(Prs3d_DatumParts.ZAxis, zColor);
         trihedron.SetOriginColor(CadColors.Srgb(230, 230, 230));
         return trihedron;
     }

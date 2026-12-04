@@ -11,6 +11,7 @@
                                      IsDesignTimeCreatable=False}"
     mc:Ignorable="d">
     <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
         <Style x:Key="SimulationFieldLabelStyle" TargetType="TextBlock">
             <Setter Property="HorizontalAlignment" Value="Left" />
             <Setter Property="VerticalAlignment" Value="Center" />
@@ -41,8 +42,8 @@
         </Style>
     </UserControl.Resources>
 
-    <!--  仿真设置弹层：保存后立即重建/切换三维装配并写入全局配置；直接绑定 SimulationFeature。  -->
-    <Grid Width="500">
+    <!--  仿真设置弹层：左侧二级菜单切换分组，支持工装全局偏移、即时应用与保存落盘；直接绑定 SimulationFeature。  -->
+    <Grid Width="660" Height="520">
         <Grid.RowDefinitions>
             <RowDefinition Height="60" />
             <RowDefinition Height="*" />
@@ -51,150 +52,366 @@
 
         <Border Style="{StaticResource SettingsPopupHeaderBorderStyle}">
             <Grid Margin="22,0,18,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
                 <StackPanel VerticalAlignment="Center" Orientation="Horizontal">
                     <TextBlock Style="{StaticResource SettingsPopupTitleStyle}" Text="仿真设置" />
-                    <TextBlock Style="{StaticResource SettingsPopupSubtitleStyle}" Text="机器人组合、相机自转与关节跟随" />
+                    <TextBlock Style="{StaticResource SettingsPopupSubtitleStyle}" Text="模型装配、工装偏移、画面与跟随" />
                 </StackPanel>
+                <Border
+                    Grid.Column="1"
+                    Padding="10,4"
+                    VerticalAlignment="Center"
+                    Background="#FFF5E8"
+                    BorderBrush="#E7C08E"
+                    BorderThickness="1"
+                    CornerRadius="12"
+                    Visibility="{Binding HasPendingModelChanges, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <StackPanel Orientation="Horizontal">
+                        <Ellipse
+                            Width="7"
+                            Height="7"
+                            Margin="0,0,6,0"
+                            VerticalAlignment="Center"
+                            Fill="#D49A2E" />
+                        <TextBlock
+                            VerticalAlignment="Center"
+                            FontFamily="{DynamicResource 全局_文字_中文字体}"
+                            FontSize="12"
+                            FontWeight="SemiBold"
+                            Foreground="#A55B14"
+                            Text="模型待应用" />
+                    </StackPanel>
+                </Border>
             </Grid>
         </Border>
 
         <Border Grid.Row="1" Style="{StaticResource SettingsPopupBodyBorderStyle}">
-            <ScrollViewer
-                Background="{DynamicResource 全局_背景_灰白颜色}"
-                HorizontalScrollBarVisibility="Disabled"
-                Style="{DynamicResource Vision_Data_List_ScrollViewerStyle}"
-                VerticalScrollBarVisibility="Auto">
-                <StackPanel Margin="10" Orientation="Vertical">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="148" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
 
-                    <Grid Height="35" Margin="0,8,0,8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="85" />
-                            <ColumnDefinition />
-                            <ColumnDefinition Width="auto" />
-                            <ColumnDefinition Width="30" />
-                        </Grid.ColumnDefinitions>
+                <!--  左侧二级菜单导航栏  -->
+                <Border Grid.Column="0" Style="{StaticResource SettingsPopupNavRailBorderStyle}">
+                    <StackPanel Margin="10,12,10,12" Orientation="Vertical">
                         <TextBlock
-                            Grid.Column="0"
-                            Style="{StaticResource SimulationFieldLabelStyle}"
-                            Text="机器人型号" />
-                        <ComboBox
-                            Grid.Column="1"
-                            ItemsSource="{View:EnumBindingSource Sim:RobotModelKind}"
-                            SelectedValue="{Binding Config.Robot_Model}"
-                            Style="{StaticResource SimulationEnumComboBoxStyle}" />
-                    </Grid>
-
-                    <TextBlock
-                        Margin="85,0,30,6"
-                        FontFamily="{DynamicResource 全局_文字_中文字体}"
-                        FontSize="12"
-                        Foreground="#C86D1F"
-                        Text="{Binding ProtocolMismatchWarning}"
-                        TextWrapping="Wrap">
-                        <TextBlock.Style>
-                            <Style TargetType="TextBlock">
-                                <Setter Property="Visibility" Value="Visible" />
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding ProtocolMismatchWarning}" Value="">
-                                        <Setter Property="Visibility" Value="Collapsed" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
-
-                    <Grid Height="35" Margin="0,8,0,8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="85" />
-                            <ColumnDefinition />
-                            <ColumnDefinition Width="auto" />
-                            <ColumnDefinition Width="30" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock
-                            Grid.Column="0"
-                            Style="{StaticResource SimulationFieldLabelStyle}"
-                            Text="Tool 型号" />
-                        <ComboBox
-                            Grid.Column="1"
-                            ItemsSource="{View:EnumBindingSource Sim:ToolKind}"
-                            SelectedValue="{Binding Config.Tool_Model}"
-                            Style="{StaticResource SimulationEnumComboBoxStyle}" />
-                    </Grid>
-
-                    <Grid Height="35" Margin="0,8,0,8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="85" />
-                            <ColumnDefinition />
-                            <ColumnDefinition Width="auto" />
-                            <ColumnDefinition Width="30" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock
-                            Grid.Column="0"
-                            Style="{StaticResource SimulationFieldLabelStyle}"
-                            Text="工装型号" />
-                        <ComboBox
-                            Grid.Column="1"
-                            ItemsSource="{View:EnumBindingSource Sim:WorkKind}"
-                            SelectedValue="{Binding Config.Work_Model}"
-                            Style="{StaticResource SimulationEnumComboBoxStyle}" />
-                    </Grid>
-
-                    <Grid Height="35" Margin="0,8,0,8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="85" />
-                            <ColumnDefinition />
-                            <ColumnDefinition Width="30" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock
-                            VerticalAlignment="Center"
+                            Margin="8,0,0,8"
                             FontFamily="{DynamicResource 全局_文字_中文字体}"
-                            FontSize="16"
-                            Foreground="{DynamicResource 全局_背景_蓝颜色}"
-                            Text="渲染画质" />
-                        <ComboBox
-                            Grid.Column="1"
-                            HorizontalContentAlignment="Center"
-                            VerticalContentAlignment="Center"
-                            AutomationProperties.LabeledBy="{Binding Children[0], RelativeSource={RelativeSource AncestorType={x:Type Grid}}}"
-                            SelectedItem="{Binding Config.Render_Quality, Mode=TwoWay}"
-                            Style="{DynamicResource Data_ComboBoxStyle}">
-                            <ComboBox.ItemsSource>
-                                <x:Array Type="{x:Type Sim:RenderQuality}">
-                                    <x:Static Member="Sim:RenderQuality.Performance" />
-                                    <x:Static Member="Sim:RenderQuality.Balanced" />
-                                    <x:Static Member="Sim:RenderQuality.High" />
-                                </x:Array>
-                            </ComboBox.ItemsSource>
-                            <ComboBox.ItemTemplate>
-                                <DataTemplate>
+                            FontSize="11"
+                            Foreground="#8793A2"
+                            Text="设置分类" />
+
+                        <RadioButton
+                            GroupName="SimulationSettingsMenu"
+                            IsChecked="{Binding SelectedSectionIndex, Mode=TwoWay, Converter={StaticResource IndexEqualsConverter}, ConverterParameter=0}"
+                            Style="{StaticResource SettingsPopupNavItemStyle}">
+                            <Grid>
+                                <TextBlock VerticalAlignment="Center" Text="模型装配" />
+                                <Ellipse
+                                    Width="7"
+                                    Height="7"
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Center"
+                                    Fill="#E8A638"
+                                    Visibility="{Binding HasProtocolMismatchWarning, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                            </Grid>
+                        </RadioButton>
+
+                        <RadioButton
+                            GroupName="SimulationSettingsMenu"
+                            IsChecked="{Binding SelectedSectionIndex, Mode=TwoWay, Converter={StaticResource IndexEqualsConverter}, ConverterParameter=1}"
+                            Style="{StaticResource SettingsPopupNavItemStyle}">
+                            <Grid>
+                                <TextBlock VerticalAlignment="Center" Text="工装偏移" />
+                                <Ellipse
+                                    Width="7"
+                                    Height="7"
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Center"
+                                    Visibility="{Binding HasNonZeroWorkOffset, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                    <Ellipse.Style>
+                                        <Style TargetType="Ellipse">
+                                            <Setter Property="Fill" Value="{DynamicResource 全局_按钮_蓝颜色}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsChecked, RelativeSource={RelativeSource AncestorType=RadioButton}}" Value="True">
+                                                    <Setter Property="Fill" Value="White" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Ellipse.Style>
+                                </Ellipse>
+                            </Grid>
+                        </RadioButton>
+
+                        <RadioButton
+                            Content="画面显示"
+                            GroupName="SimulationSettingsMenu"
+                            IsChecked="{Binding SelectedSectionIndex, Mode=TwoWay, Converter={StaticResource IndexEqualsConverter}, ConverterParameter=2}"
+                            Style="{StaticResource SettingsPopupNavItemStyle}" />
+
+                        <RadioButton
+                            Content="相机环绕"
+                            GroupName="SimulationSettingsMenu"
+                            IsChecked="{Binding SelectedSectionIndex, Mode=TwoWay, Converter={StaticResource IndexEqualsConverter}, ConverterParameter=3}"
+                            Style="{StaticResource SettingsPopupNavItemStyle}" />
+
+                        <RadioButton
+                            Content="关节跟随"
+                            GroupName="SimulationSettingsMenu"
+                            IsChecked="{Binding SelectedSectionIndex, Mode=TwoWay, Converter={StaticResource IndexEqualsConverter}, ConverterParameter=4}"
+                            Style="{StaticResource SettingsPopupNavItemStyle}" />
+                    </StackPanel>
+                </Border>
+
+                <!--  右侧当前分类参数内容区  -->
+                <Border
+                    Grid.Column="1"
+                    Background="{DynamicResource 全局_背景_灰白颜色}"
+                    BorderBrush="#DDE3E9"
+                    BorderThickness="0,1,0,1">
+                    <ScrollViewer
+                        Background="Transparent"
+                        HorizontalScrollBarVisibility="Disabled"
+                        Style="{DynamicResource Vision_Data_List_ScrollViewerStyle}"
+                        VerticalScrollBarVisibility="Auto">
+                        <Grid Margin="16,12,14,12">
+                            <!--  0: 模型装配  -->
+                            <StackPanel x:Name="AssemblySectionPanel" Orientation="Vertical">
+                                <StackPanel.Style>
+                                    <Style TargetType="StackPanel">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SelectedSectionIndex}" Value="0">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </StackPanel.Style>
+                                <TextBlock Style="{StaticResource SettingsPopupSectionTitleStyle}" Text="模型装配" />
+                                <TextBlock Style="{StaticResource SettingsPopupSectionSubtitleStyle}" Text="切换机器人、Tool 或工装后，点击“应用”即可更新三维模型" />
+                                <Border Style="{StaticResource SettingsPopupSectionDividerStyle}" />
+
+                                <Grid Height="35" Margin="0,8,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="85" />
+                                        <ColumnDefinition />
+                                        <ColumnDefinition Width="auto" />
+                                        <ColumnDefinition Width="30" />
+                                    </Grid.ColumnDefinitions>
                                     <TextBlock
-                                        Padding="0,4,0,4"
-                                        FontFamily="{DynamicResource 全局_文字_中文字体}"
-                                        FontSize="14"
-                                        Foreground="{DynamicResource 全局_背景_蓝颜色}"
-                                        Text="{Binding Converter={StaticResource EnumDescriptionConverter}}" />
-                                </DataTemplate>
-                            </ComboBox.ItemTemplate>
-                        </ComboBox>
-                    </Grid>
+                                        Grid.Column="0"
+                                        Style="{StaticResource SimulationFieldLabelStyle}"
+                                        Text="机器人型号" />
+                                    <ComboBox
+                                        Grid.Column="1"
+                                        ItemsSource="{View:EnumBindingSource Sim:RobotModelKind}"
+                                        SelectedValue="{Binding Config.Robot_Model}"
+                                        Style="{StaticResource SimulationEnumComboBoxStyle}" />
+                                </Grid>
 
-                    <ItemsControl ItemsSource="{Binding Toggles}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <View:Toggle_Field_Row />
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+                                <TextBlock
+                                    Margin="85,0,30,6"
+                                    FontFamily="{DynamicResource 全局_文字_中文字体}"
+                                    FontSize="12"
+                                    Foreground="#C86D1F"
+                                    Text="{Binding ProtocolMismatchWarning}"
+                                    TextWrapping="Wrap">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding ProtocolMismatchWarning}" Value="">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
 
-                    <ItemsControl ItemsSource="{Binding Sliders}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <View:Slider_Field_Row />
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </StackPanel>
-            </ScrollViewer>
+                                <Grid Height="35" Margin="0,8,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="85" />
+                                        <ColumnDefinition />
+                                        <ColumnDefinition Width="auto" />
+                                        <ColumnDefinition Width="30" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock
+                                        Grid.Column="0"
+                                        Style="{StaticResource SimulationFieldLabelStyle}"
+                                        Text="Tool 型号" />
+                                    <ComboBox
+                                        Grid.Column="1"
+                                        ItemsSource="{View:EnumBindingSource Sim:ToolKind}"
+                                        SelectedValue="{Binding Config.Tool_Model}"
+                                        Style="{StaticResource SimulationEnumComboBoxStyle}" />
+                                </Grid>
+
+                                <Grid Height="35" Margin="0,8,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="85" />
+                                        <ColumnDefinition />
+                                        <ColumnDefinition Width="auto" />
+                                        <ColumnDefinition Width="30" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock
+                                        Grid.Column="0"
+                                        Style="{StaticResource SimulationFieldLabelStyle}"
+                                        Text="工装型号" />
+                                    <ComboBox
+                                        Grid.Column="1"
+                                        ItemsSource="{View:EnumBindingSource Sim:WorkKind}"
+                                        SelectedValue="{Binding Config.Work_Model}"
+                                        Style="{StaticResource SimulationEnumComboBoxStyle}" />
+                                </Grid>
+                            </StackPanel>
+
+                            <!--  1: 工装偏移  -->
+                            <StackPanel x:Name="WorkOffsetSectionPanel" Orientation="Vertical">
+                                <StackPanel.Style>
+                                    <Style TargetType="StackPanel">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SelectedSectionIndex}" Value="1">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </StackPanel.Style>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Orientation="Vertical">
+                                        <TextBlock Style="{StaticResource SettingsPopupSectionTitleStyle}" Text="工装偏移" />
+                                        <TextBlock Style="{StaticResource SettingsPopupSectionSubtitleStyle}" Text="切换任意工装均自动应用（平移 mm，旋转 °，顺序 Rz·Ry·Rx）" />
+                                    </StackPanel>
+                                    <Button
+                                        Grid.Column="1"
+                                        VerticalAlignment="Top"
+                                        Command="{Binding ResetWorkOffsetCommand}"
+                                        Content="偏移归零"
+                                        Style="{StaticResource SettingsPopupInlineActionButtonStyle}"
+                                        ToolTip="将工装 XYZ 与旋转偏移归零（点击“应用”更新模型，“保存参数”写入本地）" />
+                                </Grid>
+                                <Border Style="{StaticResource SettingsPopupSectionDividerStyle}" />
+
+                                <ItemsControl ItemsSource="{Binding WorkOffsetSliders}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <View:Slider_Field_Row />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+
+                            <!--  2: 画面显示  -->
+                            <StackPanel x:Name="DisplaySectionPanel" Orientation="Vertical">
+                                <StackPanel.Style>
+                                    <Style TargetType="StackPanel">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SelectedSectionIndex}" Value="2">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </StackPanel.Style>
+                                <TextBlock Style="{StaticResource SettingsPopupSectionTitleStyle}" Text="画面显示" />
+                                <TextBlock Style="{StaticResource SettingsPopupSectionSubtitleStyle}" Text="画质与坐标显示修改后实时生效，保存参数后持久化到本地" />
+                                <Border Style="{StaticResource SettingsPopupSectionDividerStyle}" />
+
+                                <Grid Height="35" Margin="0,8,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="85" />
+                                        <ColumnDefinition />
+                                        <ColumnDefinition Width="30" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock
+                                        Grid.Column="0"
+                                        Style="{StaticResource SimulationFieldLabelStyle}"
+                                        Text="渲染画质" />
+                                    <ComboBox
+                                        Grid.Column="1"
+                                        AutomationProperties.LabeledBy="{Binding Children[0], RelativeSource={RelativeSource AncestorType={x:Type Grid}}}"
+                                        SelectedItem="{Binding Config.Render_Quality, Mode=TwoWay}"
+                                        Style="{StaticResource SimulationEnumComboBoxStyle}">
+                                        <ComboBox.ItemsSource>
+                                            <x:Array Type="{x:Type Sim:RenderQuality}">
+                                                <x:Static Member="Sim:RenderQuality.Performance" />
+                                                <x:Static Member="Sim:RenderQuality.Balanced" />
+                                                <x:Static Member="Sim:RenderQuality.High" />
+                                            </x:Array>
+                                        </ComboBox.ItemsSource>
+                                    </ComboBox>
+                                </Grid>
+
+                                <ItemsControl ItemsSource="{Binding Toggles}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <View:Toggle_Field_Row />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+
+                            <!--  3: 相机环绕  -->
+                            <StackPanel x:Name="CameraSectionPanel" Orientation="Vertical">
+                                <StackPanel.Style>
+                                    <Style TargetType="StackPanel">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SelectedSectionIndex}" Value="3">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </StackPanel.Style>
+                                <TextBlock Style="{StaticResource SettingsPopupSectionTitleStyle}" Text="相机环绕" />
+                                <TextBlock Style="{StaticResource SettingsPopupSectionSubtitleStyle}" Text="调整三维视口默认观察角度与自动环绕速度，修改后实时生效" />
+                                <Border Style="{StaticResource SettingsPopupSectionDividerStyle}" />
+
+                                <ItemsControl ItemsSource="{Binding CameraSliders}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <View:Slider_Field_Row />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+
+                            <!--  4: 关节跟随  -->
+                            <StackPanel x:Name="MotionSectionPanel" Orientation="Vertical">
+                                <StackPanel.Style>
+                                    <Style TargetType="StackPanel">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SelectedSectionIndex}" Value="4">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </StackPanel.Style>
+                                <TextBlock Style="{StaticResource SettingsPopupSectionTitleStyle}" Text="关节跟随" />
+                                <TextBlock Style="{StaticResource SettingsPopupSectionSubtitleStyle}" Text="调整实时通信下的关节平滑响应与刷新频率，修改后实时生效" />
+                                <Border Style="{StaticResource SettingsPopupSectionDividerStyle}" />
+
+                                <ItemsControl ItemsSource="{Binding MotionSliders}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <View:Slider_Field_Row />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Grid>
+                    </ScrollViewer>
+                </Border>
+            </Grid>
         </Border>
 
         <Border Grid.Row="2" Style="{StaticResource SettingsPopupFooterBorderStyle}">
@@ -207,12 +424,20 @@
                 <TextBlock
                     Grid.Column="0"
                     Style="{StaticResource SettingsPopupFooterHintStyle}"
-                    Text="仿真参数保存后立即生效，并作为下次启动的默认值" />
-                <Button
-                    Grid.Column="2"
-                    Command="{Binding SaveCommand}"
-                    Content="保存参数"
-                    Style="{StaticResource SettingsPopupSaveButtonStyle}" />
+                    Text="点击“应用”立即更新模型；“保存参数”才写入本地配置" />
+                <StackPanel Grid.Column="2" Orientation="Horizontal">
+                    <Button
+                        Margin="0,0,10,0"
+                        Command="{Binding ApplyCommand}"
+                        Content="应用"
+                        Style="{StaticResource SettingsPopupSecondaryButtonStyle}"
+                        ToolTip="立即更新当前三维模型与工装偏移，不保存到本地配置文件" />
+                    <Button
+                        Command="{Binding SaveCommand}"
+                        Content="保存参数"
+                        Style="{StaticResource SettingsPopupSaveButtonStyle}"
+                        ToolTip="保存全部仿真参数到本地配置并同步更新三维模型" />
+                </StackPanel>
             </Grid>
         </Border>
     </Grid>

@@ -107,23 +107,23 @@ public sealed class RobotViewerOptions
     }
 }
 
-/// <summary>三维视口的多重采样抗锯齿档位。</summary>
+/// <summary>三维视口的多重采样抗锯齿、灯光着色及分辨率档位。</summary>
 public enum RenderQuality
 {
-    /// <summary>两倍多重采样，兼顾低配显卡。</summary>
+    /// <summary>两倍多重采样与默认双灯，兼顾低配显卡。</summary>
     [Description("性能（2× MSAA）")]
     Performance,
 
-    /// <summary>四倍多重采样。</summary>
+    /// <summary>四倍多重采样与默认双灯。</summary>
     [Description("均衡（4× MSAA）")]
     Balanced,
 
-    /// <summary>八倍多重采样，模型轮廓最平滑。</summary>
-    [Description("高清（8× MSAA）")]
+    /// <summary>八倍多重采样并启用三点棚拍灯光与逐像素 Phong 着色，轮廓平滑且立体层次清晰。</summary>
+    [Description("高清（8× MSAA + 灯光）")]
     High,
 
-    /// <summary>八倍多重采样叠加 1.5 倍超采样；显卡不支持时由驱动自动降级。</summary>
-    [Description("极致（8× MSAA + 超采样）")]
+    /// <summary>八倍多重采样叠加三点棚拍灯光与 1.5 倍超采样；显卡不支持时由驱动自动降级。</summary>
+    [Description("极致（8× MSAA + 灯光/超采样）")]
     Ultra,
 }
 
@@ -233,6 +233,9 @@ public enum WorkKind
     /// <summary>激光切割工装。</summary>
     [Description("激光切割工装")]
     [ModelId("激光切割工装")] LaserCutting,
+    /// <summary>围边焊接工装。</summary>
+    [Description("围边焊接工装")]
+    [ModelId("围边焊接工装")] SurroundWelding,
 }
 
 /// <summary>把枚举成员映射到内嵌资源目录标识，避免宿主手写字符串。</summary>

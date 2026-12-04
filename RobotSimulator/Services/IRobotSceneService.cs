@@ -45,6 +45,6 @@ public interface IRobotSceneService : IDisposable
     void ZoomAll();
     /// <summary>设置相机绕模型中心环绕的速度（度/秒）、起始方位角和仰角；速度为 0 时不旋转。</summary>
     void SetOrbit(double speedDegreesPerSecond, double startAngleDegrees, double elevationDegrees);
-    /// <summary>应用视口的抗锯齿和渲染分辨率档位。</summary>
+    /// <summary>应用视口的抗锯齿、灯光着色和渲染分辨率档位。</summary>
     void SetRenderQuality(RenderQuality quality);
 }

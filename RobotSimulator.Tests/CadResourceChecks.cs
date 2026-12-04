@@ -67,6 +67,15 @@ internal static class CadResourceChecks
             loadedParts++;
         }
 
+        using (var laserHeadSource = ModelResources.OpenTool("激光切割头", "激光切割头.STEP"))
+        {
+            var laserHeadPart = CadModelPart.Load("激光切割头", laserHeadSource);
+            Check(laserHeadPart.Package.FaceCount == 7287,
+                $"激光切割头应包含 7287 个面，实际为 {laserHeadPart.Package.FaceCount}。");
+            Check(laserHeadPart.Package.ColorCount >= 8,
+                $"激光切割头应保留 8 种以上 STEP 配色，实际为 {laserHeadPart.Package.ColorCount}。");
+        }
+
         foreach (var workId in ModelResources.WorkIds)
         {
             var configuration = WorkConfigurationStore.LoadBuiltIn(workId);

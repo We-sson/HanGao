@@ -40,7 +40,7 @@ public sealed partial class ViewportControlFeature : ObservableObject
     [ObservableProperty]
     private double _orbitAngle = -45;
 
-    /// <summary>渲染画质档位；切换只影响抗锯齿与超采样，不重载模型。</summary>
+    /// <summary>渲染画质档位；切换只影响抗锯齿、灯光着色与超采样，不重载模型。</summary>
     [ObservableProperty]
     private RenderQuality _renderQuality = RenderQuality.High;
 

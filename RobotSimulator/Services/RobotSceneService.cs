@@ -131,8 +131,7 @@ public sealed class RobotSceneService : IRobotSceneService
             ViewportController = context.ViewportController,
         };
 
-        workspace.V3dViewer.SetDefaultLights();
-        workspace.V3dViewer.SetLightOn();
+        ApplyLighting(workspace.V3dViewer, ReadyView, _quality);
         workspace.AisContext.SetAutoActivateSelection(false);
 
         if (!_eventsBound)
@@ -364,7 +363,7 @@ public sealed class RobotSceneService : IRobotSceneService
         NotifyAdjustingStateIfChanged();
     }
 
-    /// <summary>切换多重采样及超采样画质并重绘视口。</summary>
+    /// <summary>切换多重采样、灯光着色及超采样画质并重绘视口。</summary>
     public void SetRenderQuality(RenderQuality quality)
     {
         _quality = quality;
@@ -953,14 +952,152 @@ public sealed class RobotSceneService : IRobotSceneService
     }
 
     /// <summary>
-    /// 画质档同时决定多重采样数与渲染分辨率倍率：光栅化线条和模型轮廓在 4× MSAA 以上才接近
-    /// SolidWorks 的平滑观感，因此最低档也保留 2×；极致档再叠加 1.5 倍超采样。
+    /// 画质档同时决定多重采样数、渲染分辨率倍率与灯光着色方案：
+    /// 性能/均衡沿用 OCCT 默认双灯以降低低配显卡开销；高清与极致启用三点跟随棚拍灯光与逐像素 Phong 着色，
+    /// 极致档再叠加 1.5 倍超采样。
     /// </summary>
     static void ApplyQuality(V3d_View view, RenderQuality quality)
     {
         var parameters = view.ChangeRenderingParams();
         parameters.NbMsaaSamples = MsaaSamples(quality);
         parameters.RenderResolutionScale = quality == RenderQuality.Ultra ? 1.5f : 1.0f;
+        view.SetShadingModel(UsesStudioLighting(quality)
+            ? Graphic3d_TypeOfShadingModel.Phong
+            : Graphic3d_TypeOfShadingModel.Gouraud);
+        ApplyLighting(view.Viewer(), view, quality);
+    }
+
+    /// <summary>判断指定渲染画质档位是否启用高清三点棚拍灯光与逐像素 Phong 着色。</summary>
+    internal static bool UsesStudioLighting(RenderQuality quality)
+        => quality is RenderQuality.High or RenderQuality.Ultra;
+
+    /// <summary>按画质档位切换视口灯光并同步到全部视图，避免重复切换或重建视口时残留旧光源。</summary>
+    static void ApplyLighting(V3d_Viewer viewer, V3d_View? view, RenderQuality quality)
+    {
+        var views = CollectViews(viewer, view);
+        ClearLights(viewer, views);
+
+        if (UsesStudioLighting(quality))
+        {
+            foreach (var light in CreateStudioLights())
+            {
+                viewer.AddLight(light);
+                viewer.SetLightOn(light);
+                foreach (var targetView in views)
+                {
+                    targetView.SetLightOn(light);
+                }
+            }
+        }
+        else
+        {
+            viewer.SetDefaultLights();
+            viewer.SetLightOn();
+            foreach (var targetView in views)
+            {
+                targetView.SetLightOn();
+            }
+        }
+
+        viewer.UpdateLights();
+        foreach (var targetView in views)
+        {
+            targetView.UpdateLights();
+        }
+    }
+
+    /// <summary>收集查看器已定义的全部视图以及当前显式传入的视图。</summary>
+    static List<V3d_View> CollectViews(V3d_Viewer viewer, V3d_View? view)
+    {
+        var views = new List<V3d_View>();
+        for (viewer.InitDefinedViews(); viewer.MoreDefinedViews(); viewer.NextDefinedViews())
+        {
+            views.Add(viewer.DefinedView());
+        }
+
+        if (view is not null && !views.Contains(view))
+        {
+            views.Add(view);
+        }
+
+        return views;
+    }
+
+    /// <summary>先从查看器逐盏解绑并删除已定义与初始激活光源，再清理各视图残留的非全局光源引用。</summary>
+    static void ClearLights(V3d_Viewer viewer, IReadOnlyList<V3d_View> views)
+    {
+        var viewerLights = new List<Graphic3d_CLight>();
+        for (viewer.InitDefinedLights(); viewer.MoreDefinedLights(); viewer.NextDefinedLights())
+        {
+            viewerLights.Add(viewer.DefinedLight());
+        }
+
+        foreach (var light in viewerLights)
+        {
+            viewer.SetLightOff(light);
+            viewer.DelLight(light);
+        }
+
+        // Macad 宿主初始化时部分默认光源只挂在 ActiveLights 而未进入 DefinedLights，需补充摘除。
+        viewerLights.Clear();
+        for (viewer.InitActiveLights(); viewer.MoreActiveLights(); viewer.NextActiveLights())
+        {
+            viewerLights.Add(viewer.ActiveLight());
+        }
+
+        foreach (var light in viewerLights)
+        {
+            viewer.SetLightOff(light);
+            viewer.DelLight(light);
+        }
+
+        foreach (var targetView in views)
+        {
+            var active = new List<Graphic3d_CLight>();
+            for (targetView.InitActiveLights(); targetView.MoreActiveLights(); targetView.NextActiveLights())
+            {
+                active.Add(targetView.ActiveLight());
+            }
+
+            foreach (var light in active)
+            {
+                if (!viewer.IsGlobalLight(light))
+                {
+                    targetView.SetLightOff(light);
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// 构造高清/极致档的工业 CAD 三点跟随棚拍灯光（柔和天光环境 + 左上前主光 + 右前冷补光 + 右上后轮廓光）。
+    /// OCCT 非 PBR 的 Phong 着色器直接读取光源线性 RGB（PackedColor）而不乘 Intensity，因此各灯强度直接以线性 RGB 写入。
+    /// </summary>
+    internal static Graphic3d_CLight[] CreateStudioLights()
+    {
+        var ambient = new Graphic3d_CLight(Graphic3d_TypeOfLightSource.Ambient);
+        ambient.SetName(new TCollection_AsciiString("studio_ambient"));
+        ambient.SetColor(new Quantity_Color(0.58, 0.60, 0.63, Quantity_TypeOfColor.RGB));
+
+        var key = new Graphic3d_CLight(Graphic3d_TypeOfLightSource.Directional);
+        key.SetName(new TCollection_AsciiString("studio_key"));
+        key.SetHeadlight(true);
+        key.SetDirection(new Dir(0.52, -0.40, -0.76));
+        key.SetColor(new Quantity_Color(1.00, 0.99, 0.96, Quantity_TypeOfColor.RGB));
+
+        var fill = new Graphic3d_CLight(Graphic3d_TypeOfLightSource.Directional);
+        fill.SetName(new TCollection_AsciiString("studio_fill"));
+        fill.SetHeadlight(true);
+        fill.SetDirection(new Dir(-0.76, 0.08, -0.64));
+        fill.SetColor(new Quantity_Color(0.45, 0.48, 0.54, Quantity_TypeOfColor.RGB));
+
+        var rim = new Graphic3d_CLight(Graphic3d_TypeOfLightSource.Directional);
+        rim.SetName(new TCollection_AsciiString("studio_rim"));
+        rim.SetHeadlight(true);
+        rim.SetDirection(new Dir(-0.46, -0.64, 0.61));
+        rim.SetColor(new Quantity_Color(0.54, 0.57, 0.62, Quantity_TypeOfColor.RGB));
+
+        return [ambient, key, fill, rim];
     }
 
     /// <summary>将渲染画质枚举映射为 OpenGL 多重采样数。</summary>

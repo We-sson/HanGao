@@ -297,9 +297,10 @@ public partial class RobotViewer : UserControl, IDisposable
             {
                 await LoadWorkPartAsync(scene, target);
             }
-            else if (!RobotViewerOptions.ArePosesEqual(previous.WorkPose, target.WorkPose) && target.WorkPose is not null)
+            else if (!RobotViewerOptions.ArePosesEqual(previous.WorkPose, target.WorkPose))
             {
-                scene.SetWorkPose(target.WorkPose);
+                var pose = target.WorkPose ?? WorkConfigurationStore.LoadBuiltIn(ModelCatalog.GetId(target.Work)).Pose;
+                scene.SetWorkPose(pose);
             }
 
             if (robotChanged)
@@ -361,9 +362,16 @@ public partial class RobotViewer : UserControl, IDisposable
     {
         var workId = ModelCatalog.GetId(options.Work);
         var work = WorkConfigurationStore.LoadBuiltIn(workId);
-        await scene.LoadWorkAsync(workId, work);
+        var effectiveWork = options.WorkPose is null
+            ? work
+            : new WorkConfiguration
+            {
+                WorkName = work.WorkName,
+                ModelFile = work.ModelFile,
+                Pose = options.WorkPose,
+            };
+        await scene.LoadWorkAsync(workId, effectiveWork);
         ObjectDisposedException.ThrowIf(_disposed, this);
-        if (options.WorkPose is not null) scene.SetWorkPose(options.WorkPose);
     }
 
     /// <summary>用初始角填补未收到外部输入的关节，并直接贴合到三维场景。</summary>

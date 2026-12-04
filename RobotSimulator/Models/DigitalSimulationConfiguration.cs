@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Runtime.CompilerServices;
 using System.Xml.Serialization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using RobotSimulator.Services;
@@ -106,12 +107,72 @@ namespace RobotSimulator.Models
         [ObservableProperty]
         public partial double Joint_Apply_Rate { get; set; }
 
+        /// <summary>工装相对机器人基坐标系的 X 轴偏移，单位 mm；切换任意工装时均自动应用。</summary>
+        public double Work_Offset_X
+        {
+            get => field;
+            set => SetFinite(ref field, value);
+        }
+
+        /// <summary>工装相对机器人基坐标系的 Y 轴偏移，单位 mm；切换任意工装时均自动应用。</summary>
+        public double Work_Offset_Y
+        {
+            get => field;
+            set => SetFinite(ref field, value);
+        }
+
+        /// <summary>工装相对机器人基坐标系的 Z 轴偏移，单位 mm；切换任意工装时均自动应用。</summary>
+        public double Work_Offset_Z
+        {
+            get => field;
+            set => SetFinite(ref field, value);
+        }
+
+        /// <summary>工装相对机器人基坐标系绕 Z 轴旋转（A），单位度；切换任意工装时均自动应用。</summary>
+        public double Work_Offset_A
+        {
+            get => field;
+            set => SetFinite(ref field, value);
+        }
+
+        /// <summary>工装相对机器人基坐标系绕 Y 轴旋转（B），单位度；切换任意工装时均自动应用。</summary>
+        public double Work_Offset_B
+        {
+            get => field;
+            set => SetFinite(ref field, value);
+        }
+
+        /// <summary>工装相对机器人基坐标系绕 X 轴旋转（C），单位度；切换任意工装时均自动应用。</summary>
+        public double Work_Offset_C
+        {
+            get => field;
+            set => SetFinite(ref field, value);
+        }
+
+        /// <summary>统一校验并写入有限浮点偏移值，忽略 NaN 或无穷大。</summary>
+        private void SetFinite(ref double storage, double value, [CallerMemberName] string? propertyName = null)
+        {
+            if (double.IsFinite(value))
+            {
+                SetProperty(ref storage, value, propertyName);
+            }
+        }
+
         /// <summary>映射为三维视口消费的不可变参数快照。</summary>
         public RobotViewerOptions ToViewerOptions(bool weldActive = true) => new()
         {
             Robot = Robot_Model,
             Tool = Tool_Model,
             Work = Work_Model,
+            WorkPose = new PoseConfiguration
+            {
+                X = Work_Offset_X,
+                Y = Work_Offset_Y,
+                Z = Work_Offset_Z,
+                A = Work_Offset_A,
+                B = Work_Offset_B,
+                C = Work_Offset_C,
+            },
             RenderQuality = Render_Quality,
             ShowBaseCoordinates = Show_Base_Axes,
             ShowFlangeCoordinates = Show_Flange_Axes,

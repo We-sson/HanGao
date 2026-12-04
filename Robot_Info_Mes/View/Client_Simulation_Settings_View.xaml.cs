@@ -3,7 +3,7 @@ using UserControl = System.Windows.Controls.UserControl;
 namespace Robot_Info_Mes.View
 {
     /// <summary>
-    /// 客户端仿真参数弹层，用于编辑机器人组合、相机自转和关节跟随参数。
+    /// 客户端仿真参数弹层，通过左侧二级菜单管理模型装配、工装偏移、画面显示、相机自转与关节跟随。
     /// </summary>
     public partial class Client_Simulation_Settings_View : UserControl
     {

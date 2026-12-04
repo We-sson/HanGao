@@ -159,6 +159,45 @@ internal static class RobotViewerChecks
                   && liveScene.WorkLoadCount == workLoadsBeforeToolSwitch,
                 "仅切换 Tool 时不应重新加载机器人或工装。");
 
+            // 工装偏移修改仅在 CommitAssembly 时更新三维位姿，且不重读 CAD；切换其他工装后自动保留并应用同一偏移。
+            var workLoadsBeforeOffset = liveScene.WorkLoadCount;
+            var poseUpdatesBeforeOffset = liveScene.WorkPoseUpdateCount;
+            liveConfig.Work_Offset_X = 120.5;
+            liveConfig.Work_Offset_Y = -45.0;
+            liveConfig.Work_Offset_Z = 18.25;
+            liveConfig.Work_Offset_A = 15.0;
+            liveConfig.Work_Offset_B = -3.5;
+            liveConfig.Work_Offset_C = 2.0;
+            Check(current.HasPendingAssemblyChange, "修改工装偏移后 HasPendingAssemblyChange 应为 true。");
+            Check(liveScene.WorkPoseUpdateCount == poseUpdatesBeforeOffset && liveScene.WorkLoadCount == workLoadsBeforeOffset,
+                "未点击应用前不应更新工装三维位姿或重载模型。");
+            Check(current.CommitAssembly(), "应用工装偏移时 CommitAssembly 应返回 true。");
+            await WaitUntilAsync(() => liveScene.WorkPoseUpdateCount == poseUpdatesBeforeOffset + 1);
+            Check(liveScene.WorkLoadCount == workLoadsBeforeOffset
+                  && liveScene.LastSetWorkPose is { X: 120.5, Y: -45.0, Z: 18.25, A: 15.0, B: -3.5, C: 2.0 },
+                "应用工装偏移应在原地更新位姿而不重读工装 CAD。");
+
+            liveConfig.Work_Model = WorkKind.SurroundWelding;
+            Check(current.CommitAssembly(), "切换到围边焊接工装时 CommitAssembly 应返回 true。");
+            await WaitUntilAsync(() => liveScene.WorkLoadCount == workLoadsBeforeOffset + 1);
+            Check(liveScene.RobotLoadCount == robotLoadsBeforeToolSwitch
+                  && liveScene.ToolLoadCount == toolLoadsBeforeToolSwitch + 1
+                  && liveScene.LastLoadedWorkPose is { X: 120.5, Y: -45.0, Z: 18.25, A: 15.0, B: -3.5, C: 2.0 },
+                "切换到其他工装后必须自动沿用当前工装偏移。");
+
+            var poseUpdatesBeforeReset = liveScene.WorkPoseUpdateCount;
+            liveConfig.Work_Offset_X = 0;
+            liveConfig.Work_Offset_Y = 0;
+            liveConfig.Work_Offset_Z = 0;
+            liveConfig.Work_Offset_A = 0;
+            liveConfig.Work_Offset_B = 0;
+            liveConfig.Work_Offset_C = 0;
+            Check(current.CommitAssembly(), "归零工装偏移后 CommitAssembly 应返回 true。");
+            await WaitUntilAsync(() => liveScene.WorkPoseUpdateCount == poseUpdatesBeforeReset + 1);
+            Check(liveScene.LastSetWorkPose is { X: 0, Y: 0, Z: 0, A: 0, B: 0, C: 0 }
+                  && liveScene.WorkLoadCount == workLoadsBeforeOffset + 1,
+                "工装偏移归零应用后应恢复零位姿且不重读 CAD。");
+
             Check(new RobotViewerOptions { Tool = (ToolKind)999 }.Tool == ModelCatalog.FirstTool,
                 "RobotViewerOptions 传入未定义 Tool 枚举时未回退到第一项。");
             liveConfig.Tool_Model = (ToolKind)999;
@@ -287,6 +326,9 @@ internal static class RobotViewerChecks
         public int RobotLoadCount { get; private set; }
         public int ToolLoadCount { get; private set; }
         public int WorkLoadCount { get; private set; }
+        public int WorkPoseUpdateCount { get; private set; }
+        public PoseConfiguration? LastLoadedWorkPose { get; private set; }
+        public PoseConfiguration? LastSetWorkPose { get; private set; }
         public int ApplyCount { get; private set; }
         public int ZoomAllCount { get; private set; }
         public int OrbitCount { get; private set; }
@@ -310,6 +352,7 @@ internal static class RobotViewerChecks
         public Task LoadWorkAsync(string workId, WorkConfiguration configuration, IProgress<RobotLoadProgress>? progress = null)
         {
             WorkLoadCount++;
+            LastLoadedWorkPose = configuration.Pose;
             return Task.CompletedTask;
         }
         public void ApplyAll(IEnumerable<JointViewModel> joints)
@@ -326,7 +369,11 @@ internal static class RobotViewerChecks
             WeldBeamVisible = show;
         }
         public void SetToolTcp(PoseConfiguration pose) { }
-        public void SetWorkPose(PoseConfiguration pose) { }
+        public void SetWorkPose(PoseConfiguration pose)
+        {
+            WorkPoseUpdateCount++;
+            LastSetWorkPose = pose;
+        }
         public void SetView(RobotView view) { }
         public void ZoomAll() => ZoomAllCount++;
         public void SetOrbit(double speedDegreesPerSecond, double startAngleDegrees, double elevationDegrees) => OrbitCount++;

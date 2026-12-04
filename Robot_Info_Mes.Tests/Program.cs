@@ -257,22 +257,46 @@ internal static class Program
                 $"重新读取 MES 配置时，应恢复已保存的 Tool 型号 {tool}。");
         }
 
+        Check(config.Mes_Digital_Simulation.Work_Offset_X == 0
+              && config.Mes_Digital_Simulation.Work_Offset_Y == 0
+              && config.Mes_Digital_Simulation.Work_Offset_Z == 0
+              && config.Mes_Digital_Simulation.Work_Offset_A == 0
+              && config.Mes_Digital_Simulation.Work_Offset_B == 0
+              && config.Mes_Digital_Simulation.Work_Offset_C == 0,
+            "配置缺少工装偏移时，默认应全部为 0。");
+
         foreach (var (work, expectedName) in new[]
         {
             (WorkKind.RSideWelding, "R边焊接工装"),
             (WorkKind.DoubleSpotWelding, "双点焊工装"),
             (WorkKind.LaserCutting, "激光切割工装"),
+            (WorkKind.SurroundWelding, "围边焊接工装"),
         })
         {
             Check(RobotSimulator.ViewModels.EnumDescriptionConverter.GetDescription(work) == expectedName,
                 $"WorkKind.{work} 显示名称应为 {expectedName}。");
             config.Mes_Digital_Simulation.Work_Model = work;
+            config.Mes_Digital_Simulation.Work_Offset_X = 150.5;
+            config.Mes_Digital_Simulation.Work_Offset_Y = -80.25;
+            config.Mes_Digital_Simulation.Work_Offset_Z = 42.0;
+            config.Mes_Digital_Simulation.Work_Offset_A = 12.5;
+            config.Mes_Digital_Simulation.Work_Offset_B = -4.0;
+            config.Mes_Digital_Simulation.Work_Offset_C = 3.2;
+            config.Mes_Digital_Simulation.Work_Offset_X = double.NaN;
+            config.Mes_Digital_Simulation.Work_Offset_A = double.PositiveInfinity;
             using var saved = new StringWriter();
             serializer.Serialize(saved, config);
             using var savedXml = new StringReader(saved.ToString());
             var restored = (File_Int_Model)serializer.Deserialize(savedXml)!;
             Check(restored.Mes_Digital_Simulation.Work_Model == work,
                 $"重新读取 MES 配置时，应恢复已保存的工装型号 {work}。");
+            Check(restored.Mes_Digital_Simulation.Work_Offset_X == 150.5
+                  && restored.Mes_Digital_Simulation.Work_Offset_Y == -80.25
+                  && restored.Mes_Digital_Simulation.Work_Offset_Z == 42.0
+                  && restored.Mes_Digital_Simulation.Work_Offset_A == 12.5
+                  && restored.Mes_Digital_Simulation.Work_Offset_B == -4.0
+                  && restored.Mes_Digital_Simulation.Work_Offset_C == 3.2,
+                $"重新读取 MES 配置时，应完整恢复工装偏移参数（工装 {work}）。");
         }
     }
 

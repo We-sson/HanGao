@@ -8,6 +8,7 @@ using System.Windows.Data;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Macad.Interaction;
+using Macad.Occt;
 using Robot_Info_Mes;
 using Robot_Info_Mes.Model;
 using Robot_Info_Mes.View;
@@ -94,6 +95,8 @@ internal static class MesViewportChecks
             view.Redraw();
             Check(view.Dump(homeImage) && new FileInfo(homeImage).Length > 10_000, "MES 三维视口没有渲染模型。");
 
+            await CheckCoordinateTogglesAsync(vm, view, output);
+
             await MesRobotCommunicationChecks.RunAsync(vm, async (angles, cycle) =>
             {
                 var joints = (IReadOnlyList<JointViewModel>)typeof(RobotViewer)
@@ -148,11 +151,54 @@ internal static class MesViewportChecks
         }
     }
 
+    /// <summary>验证 MES 画面显示中的基坐标、法兰、TCP 开关实时驱动三维视口重绘。</summary>
+    private static async Task CheckCoordinateTogglesAsync(Robot_Info_VM vm, V3d_View view, string output)
+    {
+        var toggles = vm.Simulation.Toggles;
+        // 先关闭焊接光，避免 WeldSparkEffect 每帧闪烁导致无坐标变化时截图字节也不同。
+        toggles[3].IsChecked = false;
+        await Task.Delay(250);
+        view.Redraw();
+        var axesOnImage = Path.Combine(output, "mes-axes-on.png");
+        Check(view.Dump(axesOnImage), "MES 坐标轴开启截图生成失败。");
+
+        toggles[0].IsChecked = false;
+        toggles[1].IsChecked = false;
+        toggles[2].IsChecked = false;
+        var config = vm.Simulation.Config;
+        var options = vm.Simulation.Model!.Options;
+        Check(!config.Show_Base_Axes && !config.Show_Flange_Axes && !config.Show_Tcp_Axes
+              && !options.ShowBaseCoordinates && !options.ShowFlangeCoordinates && !options.ShowTcpCoordinates,
+            "关闭 MES 坐标开关后配置或视口 Options 未同步为 false。");
+
+        await Task.Delay(250);
+        var axesOffImage = Path.Combine(output, "mes-axes-off.png");
+        Check(view.Dump(axesOffImage), "MES 坐标轴关闭截图生成失败。");
+        Check(!File.ReadAllBytes(axesOnImage).AsSpan().SequenceEqual(File.ReadAllBytes(axesOffImage)),
+            "关闭 MES 基坐标/法兰/TCP 开关后三维视口画面未变化。");
+
+        toggles[0].IsChecked = true;
+        Check(config.Show_Base_Axes && vm.Simulation.Model.Options.ShowBaseCoordinates,
+            "开启 MES 基坐标开关后配置或视口 Options 未同步为 true。");
+        await Task.Delay(250);
+        var baseOnImage = Path.Combine(output, "mes-base-axis-on.png");
+        Check(view.Dump(baseOnImage), "MES 基坐标重新开启截图生成失败。");
+        Check(!File.ReadAllBytes(axesOffImage).AsSpan().SequenceEqual(File.ReadAllBytes(baseOnImage)),
+            "重新开启 MES 基坐标开关后三维视口画面未更新。");
+
+        for (int i = 0; i < 4; i++)
+        {
+            toggles[i].IsChecked = true;
+        }
+        view.Redraw();
+        Console.WriteLine("PASS: MES simulation toggles show/hide coordinate axes in live viewport");
+    }
+
     private static void CheckSettingsPanels(Robot_Info_VM vm)
     {
         var expectations = new (Type View, object Context, double Width, int SliderRows)[]
         {
-            (typeof(Client_Simulation_Settings_View), vm.Simulation, 500, 7),
+            (typeof(Client_Simulation_Settings_View), vm.Simulation, 660, 0),
             (typeof(Client_Communication_Settings_View), vm.Communication, 500, 4),
             (typeof(Client_Process_Settings_View), vm.Process, 500, 5),
             (typeof(Client_Modbus_Settings_View), vm.Modbus, 940, 0)
@@ -169,6 +215,8 @@ internal static class MesViewportChecks
             int rows = Descendants(view).OfType<Slider_Field_Row>().Count();
             Check(rows == sliderRows, $"{viewType.Name} 滑块行为 {rows} 条，期望 {sliderRows} 条。");
         }
+
+        CheckSimulationSettingsMenuAndApplyBehavior();
 
         // 验证 SliderSettingField 的双向绑定与非法/超限输入文本回弹。
         SliderSettingField standardTimeField = vm.Process.Sliders[0];
@@ -204,6 +252,105 @@ internal static class MesViewportChecks
         finally
         {
             vm.File_Int_Parameters.Mes_Standard_Time.Work_Standard_Time = originalStandardTime;
+        }
+    }
+
+    /// <summary>验证仿真设置左侧二级菜单切换、工装偏移跨工装保留，以及“应用(不落盘)”与“保存参数(全部落盘)”语义。</summary>
+    private static void CheckSimulationSettingsMenuAndApplyBehavior()
+    {
+        var isolatedConfig = new File_Int_Model();
+        var robotSocket = new Roboto_Socket_Library.Model.Socket_Robot_Info_Parameters_Model();
+        var monitor = new MonitorFeature(robotSocket, () => isolatedConfig.Mes_Run_Parameters.Socket_Robot_Model);
+        int saveCount = 0;
+        int robotCommittedCount = 0;
+        var feature = new SimulationFeature(isolatedConfig, monitor, () => robotCommittedCount++, _ => saveCount++);
+        feature.Initialize();
+        try
+        {
+            var view = new Client_Simulation_Settings_View { DataContext = feature };
+            view.Measure(new Size(2000, 2000));
+            view.Arrange(new Rect(0, 0, view.DesiredSize.Width, view.DesiredSize.Height));
+            view.UpdateLayout();
+
+            var menuButtons = Descendants(view).OfType<RadioButton>()
+                .Where(button => button.GroupName == "SimulationSettingsMenu")
+                .ToArray();
+            Check(menuButtons.Length == 5, $"仿真设置左侧二级菜单数量应为 5，实际为 {menuButtons.Length}。");
+
+            string[] sectionNames =
+            [
+                "AssemblySectionPanel",
+                "WorkOffsetSectionPanel",
+                "DisplaySectionPanel",
+                "CameraSectionPanel",
+                "MotionSectionPanel"
+            ];
+            var panels = sectionNames.Select(name => (StackPanel)view.FindName(name)!).ToArray();
+            int[] expectedSlidersPerSection = [0, 6, 0, 3, 4];
+            for (int section = 0; section < panels.Length; section++)
+            {
+                feature.SelectedSectionIndex = section;
+                view.UpdateLayout();
+                for (int index = 0; index < panels.Length; index++)
+                {
+                    Visibility expectedVisibility = index == section ? Visibility.Visible : Visibility.Collapsed;
+                    Check(panels[index].Visibility == expectedVisibility,
+                        $"切换到二级菜单 {section} 时，分组 {sectionNames[index]} 可见性应为 {expectedVisibility}，实际为 {panels[index].Visibility}。");
+                }
+
+                int sectionSliders = Descendants(panels[section]).OfType<Slider_Field_Row>().Count();
+                Check(sectionSliders == expectedSlidersPerSection[section],
+                    $"二级菜单分组 {sectionNames[section]} 滑块行为 {sectionSliders} 条，期望 {expectedSlidersPerSection[section]} 条。");
+                if (section == 2)
+                {
+                    int displayToggles = Descendants(panels[2]).OfType<Toggle_Field_Row>().Count();
+                    Check(displayToggles == 4, $"画面显示分组开关行为 {displayToggles} 条，期望 4 条。");
+                }
+            }
+
+            int totalSliders = Descendants(view).OfType<Slider_Field_Row>().Count();
+            Check(totalSliders == 13, $"遍历全部二级菜单后仿真设置总滑块行为 {totalSliders} 条，期望 13 条。");
+
+            feature.SelectedSectionIndex = 99;
+            Check(feature.SelectedSectionIndex == 4, "二级菜单索引上限未正确限幅到 4。");
+            feature.SelectedSectionIndex = -1;
+            Check(feature.SelectedSectionIndex == 0, "二级菜单索引下限未正确限幅到 0。");
+
+            feature.Config.Work_Offset_X = 200.0;
+            feature.Config.Work_Offset_Y = -50.0;
+            feature.Config.Work_Offset_Z = 30.0;
+            feature.Config.Work_Offset_A = 15.0;
+            feature.Config.Work_Offset_B = -2.0;
+            feature.Config.Work_Offset_C = 1.0;
+            Check(feature.HasPendingModelChanges && feature.HasNonZeroWorkOffset && saveCount == 0,
+                "修改工装偏移后应标记待应用与非零状态，但不应触发保存落盘。");
+
+            feature.ApplyCommand.Execute(null);
+            Check(saveCount == 0 && !feature.HasPendingModelChanges
+                  && feature.Model!.LoadOptions.WorkPose is { X: 200.0, Y: -50.0, Z: 30.0, A: 15.0, B: -2.0, C: 1.0 },
+                "点击应用后应立即更新模型工装位姿而不保存本地配置。");
+
+            feature.Config.Work_Model = WorkKind.SurroundWelding;
+            Check(feature.HasPendingModelChanges && saveCount == 0, "切换工装后应存在待应用模型变更。");
+            feature.ApplyCommand.Execute(null);
+            Check(saveCount == 0 && !feature.HasPendingModelChanges
+                  && feature.Model!.LoadOptions.Work == WorkKind.SurroundWelding
+                  && feature.Model!.LoadOptions.WorkPose is { X: 200.0, Y: -50.0, Z: 30.0, A: 15.0, B: -2.0, C: 1.0 },
+                "切换到其他工装并点击应用后，应更新工装型号并自动沿用工装偏移，且不写盘。");
+
+            feature.ResetWorkOffsetCommand.Execute(null);
+            Check(saveCount == 0 && !feature.HasNonZeroWorkOffset && feature.HasPendingModelChanges
+                  && feature.Config.Work_Offset_X == 0 && feature.Config.Work_Offset_A == 0,
+                "偏移归零应清空内存中的 XYZ 与旋转参数并标记待应用，但不写盘。");
+
+            feature.SaveCommand.Execute(null);
+            Check(saveCount == 1 && robotCommittedCount == 0 && !feature.HasPendingModelChanges
+                  && feature.Model!.LoadOptions.WorkPose is { X: 0, Y: 0, Z: 0, A: 0, B: 0, C: 0 },
+                "点击保存参数后应写入本地配置并同步提交归零后的工装偏移。");
+        }
+        finally
+        {
+            feature.Detach();
         }
     }
 
