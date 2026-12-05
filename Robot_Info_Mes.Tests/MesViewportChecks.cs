@@ -15,6 +15,7 @@ using Robot_Info_Mes.View;
 using Robot_Info_Mes.ViewModel;
 using RobotSimulator.Controls;
 using RobotSimulator.Models;
+using RobotSimulator.Services;
 using RobotSimulator.ViewModels;
 
 /// <summary>用真实采集端 XAML、Macad 视口和本机回环验证模型、动作与节拍。</summary>
@@ -122,33 +123,97 @@ internal static class MesViewportChecks
             await WaitAsync(() => viewer.IsVisible && InteractiveContext.Current?.ViewportController?.V3dView?.Window()?.IsMapped() == true,
                 () => "重新打开三维标签后模型窗口未恢复。");
             Console.WriteLine($"PASS: MES client rendered model, moved on TCP input, displayed cycle and restored its viewport: {output}");
+            await CheckWeldTrailToggleAndAutoExpireAsync(vm, viewer, view, output);
+
+            var verifiedModels = new HashSet<RobotModelKind>();
+
+            // 1. 初始 KUKA KR 10 R1440-2 完整边缘测试，随后逐一验证其余内置 KUKA 机型。
+            await MesClientEdgeChecks.RunAsync(vm, viewer);
+            verifiedModels.Add(RobotModelKind.KR_10_R1440_2);
+
+            foreach (var (kukaModel, snapshotFile) in new[]
+            {
+                (RobotModelKind.KR_10_R1420_HP, "mes-kr10-r1420-home.png"),
+                (RobotModelKind.KR_20_R1810_2, "mes-kr20-r1810-home.png"),
+                (RobotModelKind.KR_35_R1820_2, "mes-kr35-r1820-home.png"),
+            })
+            {
+                await SwitchRobotModelAsync(vm, viewer, view, output, kukaModel, snapshotFile);
+                await MesRobotCommunicationChecks.RunModelFollowCheckAsync(vm, viewer, kukaModel);
+                verifiedModels.Add(kukaModel);
+            }
+
+            // 2. 切换到内置 ABB IRB 2600-20/1.65 模型，验证增量加载与 ABB 二进制通讯全流程。
+            await SwitchRobotModelAsync(vm, viewer, view, output, RobotModelKind.IRB2600_20_165, "mes-abb-home.png");
             await AbbMesCommunicationChecks.RunLoopbackAsync(vm, viewer);
             await AbbMesCommunicationChecks.RunEdgeChecksAsync(vm, viewer);
-            await MesClientEdgeChecks.RunAsync(vm, viewer);
-            await MesBoardCommunicationChecks.RunAsync();
-            await SocketLifecycleChecks.RunAsync();
+            verifiedModels.Add(RobotModelKind.IRB2600_20_165);
 
-            // 切换到内置 FANUC M-20iB/25 模型，验证增量加载渲染并跑通 FANUC 视口联动测试。
-            vm.Simulation.Config.Robot_Model = RobotModelKind.M_20iB_25;
-            vm.Production.ClearLatestAxes();
+            // 3. 切换到内置 FANUC M-20iB/25 模型，验证增量加载与 FANUC ASCII 通讯全流程。
+            await SwitchRobotModelAsync(vm, viewer, view, output, RobotModelKind.M_20iB_25, "mes-fanuc-home.png");
+            await FanucMesCommunicationChecks.RunLoopbackAsync(vm, viewer);
+            await FanucMesCommunicationChecks.RunEdgeChecksAsync(vm, viewer);
+            verifiedModels.Add(RobotModelKind.M_20iB_25);
+
+            // 4. 切换到内置 Kawasaki BA013N-AC01 模型，验证增量加载与川崎 ASCII 通讯全流程。
+            await SwitchRobotModelAsync(vm, viewer, view, output, RobotModelKind.BA013N_AC01, "mes-kawasaki-home.png");
+            await KawasakiMesCommunicationChecks.RunLoopbackAsync(vm, viewer);
+            await KawasakiMesCommunicationChecks.RunEdgeChecksAsync(vm, viewer);
+            verifiedModels.Add(RobotModelKind.BA013N_AC01);
+
+            var missingModels = Enum.GetValues<RobotModelKind>().Except(verifiedModels).ToArray();
+            Check(missingModels.Length == 0,
+                $"存在未纳入真实 MES 通讯与三维视口联动校验的内置机型：{string.Join(", ", missingModels)}。");
+            Console.WriteLine($"PASS: all {verifiedModels.Count} built-in robot models verified in live MES TCP communication and 3D viewport");
+
+            // 5. 增量切换到内置面板焊接工装（搭配 Kawasaki BA013N-AC01），验证加载与实况渲染。
+            vm.Simulation.Config.Work_Model = WorkKind.PanelWelding;
             vm.Simulation.Model!.CommitAssembly();
             var loadedOptionsField = typeof(RobotViewer)
                 .GetField("_loadedOptions", BindingFlags.Instance | BindingFlags.NonPublic)!;
-            await WaitAsync(() => (loadedOptionsField.GetValue(viewer) as RobotViewerOptions)?.Robot == RobotModelKind.M_20iB_25
+            await WaitAsync(() => (loadedOptionsField.GetValue(viewer) as RobotViewerOptions)?.Work == WorkKind.PanelWelding
                     && vm.Simulation.Model?.StatusMessage == "模型已加载",
-                () => $"MES 切换到 FANUC M-20iB/25 模型失败：{vm.Simulation.Model?.StatusMessage}");
-            var fanucHomeImage = Path.Combine(output, "mes-fanuc-home.png");
+                () => $"MES 切换到面板焊接工装失败：{vm.Simulation.Model?.StatusMessage}");
+            var panelWorkImage = Path.Combine(output, "mes-panel-welding-work.png");
             view.Redraw();
-            Check(view.Dump(fanucHomeImage) && new FileInfo(fanucHomeImage).Length > 10_000,
-                "FANUC M-20iB/25 三维视口没有渲染模型。");
-            await FanucMesCommunicationChecks.RunLoopbackAsync(vm, viewer);
-            await FanucMesCommunicationChecks.RunEdgeChecksAsync(vm, viewer);
+            Check(view.Dump(panelWorkImage) && new FileInfo(panelWorkImage).Length > 10_000,
+                "MES 三维视口没有渲染面板焊接工装。");
+            Console.WriteLine("PASS: MES viewport incrementally loaded PanelWelding work fixture");
+
+            await MesBoardCommunicationChecks.RunAsync();
+            await SocketLifecycleChecks.RunAsync();
         }
         finally
         {
             window.DataContext = null;
             window.Close();
         }
+    }
+
+    /// <summary>增量切换三维仿真机器人型号并等待视口完成装配加载与首帧截图。</summary>
+    private static async Task SwitchRobotModelAsync(
+        Robot_Info_VM vm,
+        RobotViewer viewer,
+        V3d_View view,
+        string output,
+        RobotModelKind targetRobot,
+        string snapshotFileName)
+    {
+        vm.Production.DisconnectAllSenders();
+        vm.Production.ClearLatestAxes();
+        vm.Simulation.Config.Robot_Model = targetRobot;
+        vm.Simulation.Model!.CommitAssembly();
+
+        var loadedOptionsField = typeof(RobotViewer)
+            .GetField("_loadedOptions", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        await WaitAsync(() => (loadedOptionsField.GetValue(viewer) as RobotViewerOptions)?.Robot == targetRobot
+                && vm.Simulation.Model?.StatusMessage == "模型已加载",
+            () => $"MES 切换到 {targetRobot} 模型失败：{vm.Simulation.Model?.StatusMessage}");
+
+        var snapshotPath = Path.Combine(output, snapshotFileName);
+        view.Redraw();
+        Check(view.Dump(snapshotPath) && new FileInfo(snapshotPath).Length > 10_000,
+            $"{targetRobot} 三维视口没有渲染模型。");
     }
 
     /// <summary>验证 MES 画面显示中的基坐标、法兰、TCP 开关实时驱动三维视口重绘。</summary>
@@ -186,12 +251,138 @@ internal static class MesViewportChecks
         Check(!File.ReadAllBytes(axesOffImage).AsSpan().SequenceEqual(File.ReadAllBytes(baseOnImage)),
             "重新开启 MES 基坐标开关后三维视口画面未更新。");
 
-        for (int i = 0; i < 4; i++)
+        for (int i = 0; i < toggles.Count; i++)
         {
             toggles[i].IsChecked = true;
         }
         view.Redraw();
         Console.WriteLine("PASS: MES simulation toggles show/hide coordinate axes in live viewport");
+    }
+
+    /// <summary>验证 MES 焊接痕迹开关可实时隐藏/恢复 3D 焊道，工位周期、工艺切换与断线不提前清痕，仅在固定时长后自动消失。</summary>
+    private static async Task CheckWeldTrailToggleAndAutoExpireAsync(
+        Robot_Info_VM vm,
+        RobotViewer viewer,
+        V3d_View view,
+        string output)
+    {
+        var toggles = vm.Simulation.Toggles;
+        var joints = (IReadOnlyList<JointViewModel>)typeof(RobotViewer)
+            .GetField("_joints", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(viewer)!;
+        var scene = (RobotSceneService)typeof(RobotViewer)
+            .GetField("_scene", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(viewer)!;
+        var content = typeof(RobotSceneService)
+            .GetField("_content", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(scene)!;
+        var weldTrail = content.GetType()
+            .GetField("_weldTrail", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(content)!;
+        var pointCountProp = weldTrail.GetType().GetProperty("PointCount", BindingFlags.Instance | BindingFlags.Public)!;
+        var advanceMethod = weldTrail.GetType().GetMethod("Advance", BindingFlags.Instance | BindingFlags.Public)!;
+        int GetTrailPointCount() => (int)pointCountProp.GetValue(weldTrail)!;
+
+        // 仅保留焊接痕迹开启，排除坐标轴与闪烁焊接光干扰像素比对。
+        toggles[0].IsChecked = false;
+        toggles[1].IsChecked = false;
+        toggles[2].IsChecked = false;
+        toggles[3].IsChecked = false;
+        toggles[4].IsChecked = true;
+
+        var idleHome = new Roboto_Socket_Library.Model.Roboto_Socket_Model.Robot_Mes_Info_Data_Receive
+        {
+            Mes_Robot_Mode = Roboto_Socket_Library.Model.KUKA_Mode_OP_Enum.Run,
+            Robot_Process_Int = Roboto_Socket_Library.Model.Robot_Process_Int_Enum.Spot_Surround_1,
+            Mes_Work_A_State = false,
+            Mes_Weld_State = false,
+            Robot_Axis = new Roboto_Socket_Library.Model.Roboto_Socket_Model.Robot_Axis_Model
+            {
+                J1 = 0, J2 = -90, J3 = 90, J4 = 0, J5 = 0, J6 = 0
+            },
+        };
+        vm.Production.SetRobotInfoData(idleHome);
+        await WaitAsync(() =>
+                Math.Abs(joints[0].Angle) < 0.05
+                && Math.Abs(joints[1].Angle + 90) < 0.05
+                && Math.Abs(joints[2].Angle - 90) < 0.05
+                && Math.Abs(joints[3].Angle) < 0.05
+                && Math.Abs(joints[4].Angle) < 0.05
+                && Math.Abs(joints[5].Angle) < 0.05,
+            () => $"等待机器人回到零位超时，当前 J1={joints[0].Angle:F2}。");
+
+        var weldingSweep = new Roboto_Socket_Library.Model.Roboto_Socket_Model.Robot_Mes_Info_Data_Receive(idleHome)
+        {
+            Mes_Work_A_State = true,
+            Mes_Weld_State = true,
+            Robot_Axis = new Roboto_Socket_Library.Model.Roboto_Socket_Model.Robot_Axis_Model
+            {
+                J1 = 30, J2 = -90, J3 = 90, J4 = 0, J5 = 0, J6 = 0
+            },
+        };
+        vm.Production.SetRobotInfoData(weldingSweep);
+        await WaitAsync(() => Math.Abs(joints[0].Angle - 30) < 0.03,
+            () => $"等待机器人扫描焊接轨迹超时，当前 J1={joints[0].Angle:F2}。");
+        await Task.Delay(250);
+        Check(GetTrailPointCount() > 0, "出光移动扫描后应生成 3D 焊接痕迹采样点。");
+        var trailOnImage = Path.Combine(output, "mes-weld-trail-on.png");
+        Check(view.Dump(trailOnImage), "MES 焊接痕迹开启截图生成失败。");
+
+        toggles[4].IsChecked = false;
+        Check(!vm.Simulation.Config.Show_Weld_Trail && !vm.Simulation.Model!.Options.ShowWeldTrail,
+            "关闭 MES 焊接痕迹开关后配置或 Options 未同步为 false。");
+        await Task.Delay(250);
+        var trailOffImage = Path.Combine(output, "mes-weld-trail-off.png");
+        Check(view.Dump(trailOffImage), "MES 焊接痕迹关闭截图生成失败。");
+        Check(!File.ReadAllBytes(trailOnImage).AsSpan().SequenceEqual(File.ReadAllBytes(trailOffImage)),
+            "强制关闭 MES 焊接痕迹开关后三维视口未隐藏焊道。");
+
+        toggles[4].IsChecked = true;
+        await Task.Delay(250);
+        var trailRestoredImage = Path.Combine(output, "mes-weld-trail-restored.png");
+        Check(view.Dump(trailRestoredImage), "MES 焊接痕迹重开截图生成失败。");
+        Check(!File.ReadAllBytes(trailOffImage).AsSpan().SequenceEqual(File.ReadAllBytes(trailRestoredImage)),
+            "重新开启 MES 焊接痕迹开关后三维视口未恢复焊道。");
+
+        var cycleDone = new Roboto_Socket_Library.Model.Roboto_Socket_Model.Robot_Mes_Info_Data_Receive(weldingSweep)
+        {
+            Mes_Work_A_State = false,
+            Mes_Weld_State = false,
+        };
+        vm.Production.SetRobotInfoData(cycleDone);
+        var processSwitched = new Roboto_Socket_Library.Model.Roboto_Socket_Model.Robot_Mes_Info_Data_Receive(cycleDone)
+        {
+            Robot_Process_Int = Roboto_Socket_Library.Model.Robot_Process_Int_Enum.R_Side_7,
+        };
+        vm.Production.SetRobotInfoData(processSwitched);
+        vm.Production.DisconnectAllSenders();
+        vm.Production.GetType()
+            .GetMethod("SetRobotDisconnected", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .Invoke(vm.Production, null);
+        await Task.Delay(250);
+        Check(GetTrailPointCount() > 0, "工位周期完成、工艺切换或断线不应提前清除 3D 焊接痕迹。");
+        var trailStillVisibleImage = Path.Combine(output, "mes-weld-trail-still-visible.png");
+        Check(view.Dump(trailStillVisibleImage), "MES 工位周期/工艺切换/断线后焊道保留截图生成失败。");
+        Check(!File.ReadAllBytes(trailOffImage).AsSpan().SequenceEqual(File.ReadAllBytes(trailStillVisibleImage)),
+            "工位周期完成、工艺切换或断线后三维视口焊道被提前清空。");
+
+        advanceMethod.Invoke(weldTrail, new object[] { 16.0 });
+        Check(GetTrailPointCount() == 0, "固定时长到期后立体焊道采样点未全部自动清空。");
+        view.Redraw();
+        await Task.Delay(100);
+        view.Redraw();
+        var trailExpiredImage = Path.Combine(output, "mes-weld-trail-expired.png");
+        Check(view.Dump(trailExpiredImage), "MES 焊道固定时长过期消失截图生成失败。");
+        Check(File.ReadAllBytes(trailOffImage).AsSpan().SequenceEqual(File.ReadAllBytes(trailExpiredImage)),
+            "固定时长到期后三维视口焊道未自动消失。");
+
+        for (int i = 0; i < toggles.Count; i++)
+        {
+            toggles[i].IsChecked = true;
+        }
+        vm.Production.SetRobotInfoData(idleHome);
+        vm.Production.DisconnectAllSenders();
+        vm.Simulation.Model!.ResetJointsToHome();
+        vm.Simulation.Model!.WeldActive = true;
+        await WaitAsync(() => Math.Abs(joints[0].Angle) < 0.5, () => "焊接痕迹测试后恢复零位超时。");
+        view.Redraw();
+        Console.WriteLine("PASS: MES 3D weld trail renders on weld sweep, hides when disabled, ignores cycle/process/disconnect, and auto-expires after fixed lifetime");
     }
 
     private static void CheckSettingsPanels(Robot_Info_VM vm)
@@ -304,7 +495,7 @@ internal static class MesViewportChecks
                 if (section == 2)
                 {
                     int displayToggles = Descendants(panels[2]).OfType<Toggle_Field_Row>().Count();
-                    Check(displayToggles == 4, $"画面显示分组开关行为 {displayToggles} 条，期望 4 条。");
+                    Check(displayToggles == 5, $"画面显示分组开关行为 {displayToggles} 条，期望 5 条。");
                 }
             }
 

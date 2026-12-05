@@ -300,6 +300,11 @@
                             Content="焊接光"
                             IsChecked="{Binding Viewport.ShowWeldBeam, Mode=TwoWay}"
                             ToolTip="显示或隐藏从 TCP 沿工具 Z 轴射出的焊接光" />
+                        <CheckBox
+                            Command="{Binding Viewport.UpdateCoordinateVisibilityCommand}"
+                            Content="焊痕"
+                            IsChecked="{Binding Viewport.ShowWeldTrail, Mode=TwoWay}"
+                            ToolTip="在激光焦点处保留 3D 余温冷却焊接痕迹" />
                     </WrapPanel>
                     <TextBlock FontSize="12" Foreground="{StaticResource MutedBrush}">
                         <Run Text="XYZ 方向：" />

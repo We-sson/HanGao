@@ -131,6 +131,16 @@ internal static class RobotViewerChecks
             Check(!liveScene.WeldBeamVisible, "机器人焊接状态关闭后仍显示焊接光。");
             digitalModel.WeldActive = true;
             Check(liveScene.WeldBeamVisible, "机器人焊接状态开启后没有显示焊接光。");
+
+            // 焊接痕迹独立于焊接光开关，可单独开启或强制关闭，并按固定时间自动消失。
+            liveConfig.Show_Weld_Beam = false;
+            Check(!liveScene.WeldBeamVisible && liveScene.WeldTrailVisible && liveScene.WeldTrailWelding,
+                "关闭焊接光开关不应影响焊接痕迹继续根据出光状态记录。");
+            liveConfig.Show_Weld_Trail = false;
+            Check(!liveScene.WeldTrailVisible, "强制关闭焊接痕迹开关未同步到三维场景。");
+            liveConfig.Show_Weld_Trail = true;
+            liveConfig.Show_Weld_Beam = true;
+            Check(liveScene.WeldTrailVisible, "重新开启焊接痕迹开关未同步到三维场景。");
             // 机器人选择变化只更新实时参数，加载快照保持原值，宿主据此判断保存时是否重建。
             var loadedRobot = viewer.Model is Digital_Simulation digital ? digital.LoadOptions.Robot : default;
             liveConfig.Robot_Model = RobotModelKind.KR_10_R1440_2;
@@ -185,6 +195,14 @@ internal static class RobotViewerChecks
                   && liveScene.LastLoadedWorkPose is { X: 120.5, Y: -45.0, Z: 18.25, A: 15.0, B: -3.5, C: 2.0 },
                 "切换到其他工装后必须自动沿用当前工装偏移。");
 
+            liveConfig.Work_Model = WorkKind.PanelWelding;
+            Check(current.CommitAssembly(), "切换到面板焊接工装时 CommitAssembly 应返回 true。");
+            await WaitUntilAsync(() => liveScene.WorkLoadCount == workLoadsBeforeOffset + 2);
+            Check(liveScene.RobotLoadCount == robotLoadsBeforeToolSwitch
+                  && liveScene.ToolLoadCount == toolLoadsBeforeToolSwitch + 1
+                  && liveScene.LastLoadedWorkPose is { X: 120.5, Y: -45.0, Z: 18.25, A: 15.0, B: -3.5, C: 2.0 },
+                "切换到面板焊接工装后必须自动沿用当前工装偏移。");
+
             var poseUpdatesBeforeReset = liveScene.WorkPoseUpdateCount;
             liveConfig.Work_Offset_X = 0;
             liveConfig.Work_Offset_Y = 0;
@@ -195,7 +213,7 @@ internal static class RobotViewerChecks
             Check(current.CommitAssembly(), "归零工装偏移后 CommitAssembly 应返回 true。");
             await WaitUntilAsync(() => liveScene.WorkPoseUpdateCount == poseUpdatesBeforeReset + 1);
             Check(liveScene.LastSetWorkPose is { X: 0, Y: 0, Z: 0, A: 0, B: 0, C: 0 }
-                  && liveScene.WorkLoadCount == workLoadsBeforeOffset + 1,
+                  && liveScene.WorkLoadCount == workLoadsBeforeOffset + 2,
                 "工装偏移归零应用后应恢复零位姿且不重读 CAD。");
 
             Check(new RobotViewerOptions { Tool = (ToolKind)999 }.Tool == ModelCatalog.FirstTool,
@@ -335,6 +353,9 @@ internal static class RobotViewerChecks
         public int VisibilityCount { get; private set; }
         public int WeldVisibilityCount { get; private set; }
         public bool WeldBeamVisible { get; private set; } = true;
+        public bool WeldTrailVisible { get; private set; } = true;
+        public bool WeldTrailWelding { get; private set; }
+        public int WeldTrailClearCount { get; private set; }
         public double[] Angles { get; private set; } = [];
         public bool Disposed { get; private set; }
         public bool IsUserAdjustingView => false;
@@ -368,6 +389,12 @@ internal static class RobotViewerChecks
             WeldVisibilityCount++;
             WeldBeamVisible = show;
         }
+        public void SetWeldTrailState(bool show, bool welding)
+        {
+            WeldTrailVisible = show;
+            WeldTrailWelding = welding;
+        }
+        public void ClearWeldTrail() => WeldTrailClearCount++;
         public void SetToolTcp(PoseConfiguration pose) { }
         public void SetWorkPose(PoseConfiguration pose)
         {

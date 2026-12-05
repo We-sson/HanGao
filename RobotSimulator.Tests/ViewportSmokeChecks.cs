@@ -95,6 +95,7 @@ internal static class ViewportSmokeChecks
                 $"{stats.OrangePixels} robot px, {stats.DarkPixels} edge px): {dumpPath}");
 
             await CheckCoordinateVisibilityToggleAsync(scene, view, outputDirectory, dumpPath);
+            await CheckWeldTrailEffectAsync(scene, view, joints, outputDirectory);
 
             // 验证真实 V3d_View 上的鼠标转盘旋转严格围绕模型包围盒中心 _orbitCenter 且保持 Z-up 无滚转。
             var pivot = (Pnt)typeof(RobotSceneService)
@@ -190,6 +191,91 @@ internal static class ViewportSmokeChecks
             "重新开启坐标轴后视口渲染画面未恢复变化。");
 
         Console.WriteLine("PASS: coordinate axes render non-empty presentations and toggle live via RequestRedraw");
+    }
+
+    static async Task CheckWeldTrailEffectAsync(
+        RobotSceneService scene,
+        V3d_View view,
+        JointViewModel[] joints,
+        string outputDirectory)
+    {
+        var hotColor = WeldTrailEffect.EvaluateAnnealingColor(0.0);
+        var midColor = WeldTrailEffect.EvaluateAnnealingColor(0.85);
+        var cooledColor = WeldTrailEffect.EvaluateAnnealingColor(4.0);
+        Check(hotColor.Red() > midColor.Red() && hotColor.Green() > midColor.Green()
+              && cooledColor.Red() > 0.75 && cooledColor.Green() > 0.75 && cooledColor.Blue() > 0.75
+              && Math.Abs(cooledColor.Red() - cooledColor.Blue()) < 0.15
+              && cooledColor.Blue() >= cooledColor.Green() && cooledColor.Green() >= cooledColor.Red(),
+            "焊道余温退火色阶变化不符合白黄→橙红→银白金属规律。");
+        Check(Math.Abs(WeldTrailEffect.EvaluateRadiusScale(0.0) - 1.0) < 1e-6
+              && Math.Abs(WeldTrailEffect.EvaluateRadiusScale(WeldTrailEffect.FadeStartSeconds) - 1.0) < 1e-6
+              && WeldTrailEffect.EvaluateRadiusScale(WeldTrailEffect.FadeStartSeconds + 0.5 * WeldTrailEffect.FadeOutDurationSeconds) is > 0.0 and < 1.0
+              && Math.Abs(WeldTrailEffect.EvaluateRadiusScale(WeldTrailEffect.TrailLifetimeSeconds)) < 1e-6,
+            "焊道固定时长渐隐缩放曲线不符合预期。");
+
+        const BindingFlags fields = BindingFlags.Instance | BindingFlags.NonPublic;
+        var content = typeof(RobotSceneService).GetField("_content", fields)!.GetValue(scene)!;
+        var trail = (WeldTrailEffect)content.GetType().GetField("_weldTrail", fields)!.GetValue(content)!;
+
+        scene.SetCoordinateVisibility(false, false, false);
+        scene.SetWeldBeamVisible(false);
+        scene.ClearWeldTrail();
+        scene.SetWeldTrailState(true, true);
+
+        var homeJ1 = joints[0].HomeAngle;
+        for (int step = 1; step <= 10; step++)
+        {
+            joints[0].Angle = homeJ1 + step * 4.0;
+            scene.ApplyAll(joints);
+            await Task.Delay(30);
+        }
+
+        Check(trail.PointCount >= 5, $"连续出光运动后应记录多个焊道采样点，实际为 {trail.PointCount}。");
+        view.Redraw();
+        var hotPath = Path.Combine(outputDirectory, "viewport-smoke-weld-trail-hot.png");
+        Check(view.Dump(hotPath) && new FileInfo(hotPath).Length > 10_000, "高温焊道截图生成失败。");
+
+        Check(trail.Advance(4.0), "进入冷却阶段时应触发重绘以更新为银白色。");
+        Check(trail.PointCount >= 5 && trail.HasActivePoints, "冷却后尚未到消失时间，焊道应继续保留。");
+        view.Redraw();
+        var cooledPath = Path.Combine(outputDirectory, "viewport-smoke-weld-trail-cooled.png");
+        Check(view.Dump(cooledPath), "银白冷却焊道截图生成失败。");
+        Check(!File.ReadAllBytes(hotPath).AsSpan().SequenceEqual(File.ReadAllBytes(cooledPath)),
+            "冷却推进后焊道颜色未变为银白色。");
+        Check(!trail.Advance(1.0), "处于稳定银白保持期时不应重复重建焊道网格。");
+
+        scene.SetWeldTrailState(false, false);
+        await Task.Delay(150);
+        view.Redraw();
+        var hiddenPath = Path.Combine(outputDirectory, "viewport-smoke-weld-trail-hidden.png");
+        Check(view.Dump(hiddenPath), "强制关闭焊痕后截图生成失败。");
+        Check(!File.ReadAllBytes(cooledPath).AsSpan().SequenceEqual(File.ReadAllBytes(hiddenPath)),
+            "强制关闭焊痕开关后画面未隐藏 3D 焊道。");
+
+        scene.SetWeldTrailState(true, false);
+        Check(trail.Advance(WeldTrailEffect.TrailLifetimeSeconds), "超过固定保留时长时应触发重绘并自动消失。");
+        Check(trail.PointCount == 0 && trail.StrokeCount == 0 && !trail.HasActivePoints,
+            "超过固定保留时长后焊道应自动清空。");
+        view.Redraw();
+        var expiredPath = Path.Combine(outputDirectory, "viewport-smoke-weld-trail-expired.png");
+        Check(view.Dump(expiredPath), "超时消失后焊道截图生成失败。");
+        Check(File.ReadAllBytes(hiddenPath).AsSpan().SequenceEqual(File.ReadAllBytes(expiredPath)),
+            "超时自动消失后画面未恢复干净背景。");
+
+        scene.SetWeldTrailState(true, true);
+        joints[0].Angle = homeJ1 + 20.0;
+        scene.ApplyAll(joints);
+        await Task.Delay(30);
+        Check(trail.PointCount > 0, "重新出光后应重新生成焊道。");
+        scene.SetWeldTrailState(true, false);
+        scene.ClearWeldTrail();
+        Check(trail.PointCount == 0 && trail.StrokeCount == 0, "ClearWeldTrail 未清空全部焊道采样点。");
+
+        joints[0].Angle = homeJ1;
+        scene.ApplyAll(joints);
+        scene.SetCoordinateVisibility(true, true, true);
+        view.Redraw();
+        Console.WriteLine("PASS: 3D laser-focus weld trail renders, cools to silver-white, hides when disabled, and auto-expires/clears cleanly");
     }
 
     static void CheckToolMount(RobotSceneService scene, JointViewModel[] joints, PoseConfiguration originalTcp)

@@ -22,6 +22,8 @@ public static class SimulationDefaults
     public const bool ShowFlangeCoordinates = true;
     /// <summary>默认显示工具中心点（TCP）坐标轴。</summary>
     public const bool ShowTcpCoordinates = true;
+    /// <summary>默认显示焊接痕迹。</summary>
+    public const bool ShowWeldTrail = true;
     /// <summary>默认相机自动环绕角速度（度/秒）。</summary>
     public const double OrbitSpeedDegreesPerSecond = 15;
     /// <summary>默认相机环绕起始方位角（度，对应标准等轴测视图）。</summary>
@@ -66,6 +68,12 @@ public sealed class RobotViewerOptions
 
     /// <summary>是否显示 TCP 前方的焊接光显示模型；仅用于视觉效果。</summary>
     public bool ShowWeldBeam { get; init; } = false;
+
+    /// <summary>是否显示激光焦点处的 3D 立体焊接痕迹；关闭时立即隐藏并暂停记录。</summary>
+    public bool ShowWeldTrail { get; init; } = SimulationDefaults.ShowWeldTrail;
+
+    /// <summary>机器人当前是否处于真实出光状态（独立于焊接光显示开关）。</summary>
+    public bool IsWelding { get; init; }
 
     /// <summary>相机环绕速度，度/秒；0 表示不旋转，默认加载完成后缓慢旋转。</summary>
     public double OrbitSpeedDegreesPerSecond { get; init; } = SimulationDefaults.OrbitSpeedDegreesPerSecond;
@@ -236,6 +244,9 @@ public enum WorkKind
     /// <summary>围边焊接工装。</summary>
     [Description("围边焊接工装")]
     [ModelId("围边焊接工装")] SurroundWelding,
+    /// <summary>面板焊接工装。</summary>
+    [Description("面板焊接工装")]
+    [ModelId("面板焊接工装")] PanelWelding,
 }
 
 /// <summary>把枚举成员映射到内嵌资源目录标识，避免宿主手写字符串。</summary>

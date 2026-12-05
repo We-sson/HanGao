@@ -35,6 +35,7 @@ internal sealed class RobotSceneContent : IDisposable
     readonly AIS_Trihedron _flangeAxes;
     readonly AIS_Trihedron _tcpAxes;
     readonly WeldSparkEffect _weldEffect;
+    readonly WeldTrailEffect _weldTrail;
     readonly Trsf _flangePose;
     readonly double _j23CouplingFactor;
 
@@ -86,6 +87,7 @@ internal sealed class RobotSceneContent : IDisposable
         _flangeAxes = CreateAxes(FlangeAxisLength);
         _tcpAxes = CreateAxes(TcpAxisLength);
         _weldEffect = new WeldSparkEffect(_context);
+        _weldTrail = new WeldTrailEffect(_context);
 
         DisplayAxes(_baseAxes);
         DisplayAxes(_flangeAxes);
@@ -160,12 +162,16 @@ internal sealed class RobotSceneContent : IDisposable
     }
 
     /// <summary>替换末端工具模型并同步到当前法兰世界位姿。</summary>
-    internal void ReplaceTool(CadModelPart part) =>
+    internal void ReplaceTool(CadModelPart part)
+    {
         ReplaceAttachment(ref _toolPart, ref _toolDisplay, part, _flangeWorld);
+    }
 
     /// <summary>替换工装模型并同步到当前工装基坐标位姿。</summary>
-    internal void ReplaceWork(CadModelPart part) =>
+    internal void ReplaceWork(CadModelPart part)
+    {
         ReplaceAttachment(ref _workPart, ref _workDisplay, part, _workPose);
+    }
 
     /// <summary>Tool 与 Work 共用的场景部件替换辅助方法，先注销旧图元再挂接新部件。</summary>
     void ReplaceAttachment(
@@ -242,16 +248,41 @@ internal sealed class RobotSceneContent : IDisposable
     /// <summary>当前末端焊接电弧与火星是否可见。</summary>
     internal bool IsWeldVisible => _weldEffect.IsVisible;
 
+    /// <summary>当前是否存在尚未到达固定消失时间的立体焊道。</summary>
+    internal bool IsWeldTrailAnimating => _weldTrail.HasActivePoints;
+
     /// <summary>控制末端焊接光束与飞溅火星三维对象的显隐状态。</summary>
     internal void SetWeldBeamVisible(bool visible)
     {
         _weldEffect.SetVisible(visible);
     }
 
-    /// <summary>按时间步推进电弧闪烁与飞溅火星轨迹。</summary>
-    internal void AdvanceWeldEffect(double deltaSeconds)
+    /// <summary>同步立体焊道显示开关与实时出光状态。</summary>
+    internal void SetWeldTrailState(bool visible, bool welding)
     {
-        _weldEffect.Advance(deltaSeconds);
+        _weldTrail.SetState(visible, welding);
+    }
+
+    /// <summary>清空当前焊接痕迹。</summary>
+    internal void ClearWeldTrail()
+    {
+        _weldTrail.Clear();
+    }
+
+    /// <summary>按时间步推进电弧闪烁、飞溅火星轨迹与焊道余温退火/计时消失，返回是否需要重绘场景。</summary>
+    internal bool AdvanceWeldEffect(double deltaSeconds)
+    {
+        var changed = false;
+        if (_weldEffect.IsVisible)
+        {
+            _weldEffect.Advance(deltaSeconds);
+            changed = true;
+        }
+        if (_weldTrail.HasActivePoints && _weldTrail.Advance(deltaSeconds))
+        {
+            changed = true;
+        }
+        return changed;
     }
 
     /// <summary>按当前视口像素比例更新坐标轴矢量的屏幕尺寸。</summary>
@@ -338,6 +369,7 @@ internal sealed class RobotSceneContent : IDisposable
         _flangeAxes.SetLocalTransformation(_flangeWorld);
         _tcpAxes.SetLocalTransformation(_tcpWorld);
         _weldEffect.UpdateTcpWorld(_tcpWorld);
+        _weldTrail.UpdateTcpWorld(_tcpWorld);
         _toolDisplay?.SetLocalTransformation(_flangeWorld);
     }
 
@@ -532,5 +564,6 @@ internal sealed class RobotSceneContent : IDisposable
         _context.Remove(_flangeAxes, false);
         _context.Remove(_tcpAxes, false);
         _weldEffect.Dispose();
+        _weldTrail.Dispose();
     }
 }

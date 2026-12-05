@@ -59,6 +59,7 @@ namespace Robot_Info_Mes.ViewModel
         [ObservableProperty]
         public partial Mes_Robot_Info_Model Mes_Robot_Info_Model_Data { get; private set; }
 
+
         /// <summary>当前设备的 OEE 数值、月度趋势及图表轮播状态。</summary>
         [ObservableProperty]
         public partial Work_Factor_Seried_Model Work_Factor_Seried { get; private set; }
@@ -142,7 +143,10 @@ namespace Robot_Info_Mes.ViewModel
         }
 
         /// <summary>停止客户端周期统计与存盘定时器。</summary>
-        public void Stop() => _periodicSaveTimer.Stop();
+        public void Stop()
+        {
+            _periodicSaveTimer.Stop();
+        }
 
         /// <summary>在更换仿真机器人型号前清空上一次缓存的关节姿态。</summary>
         public void ClearLatestAxes() => _latestRobotAxes = null;
@@ -461,7 +465,7 @@ namespace Robot_Info_Mes.ViewModel
                 Mes_Robot_Info_Model_Data.Advance_Robot_Info_Data(_Data);
             }
 
-            // 机器人 $OUT[1] 的焊接状态直接控制三维焊接光显示。
+            // 机器人 $OUT[1] 的焊接状态直接控制三维焊接光显示与激光焦点 3D 焊接痕迹。
             _simulation.SetWeldActive(_Data.Mes_Weld_State);
 
             // 没有轴组的状态报文照常推进计件，三维保持最近一次有效姿态；复用缓冲区以消除每帧临时数组分配。

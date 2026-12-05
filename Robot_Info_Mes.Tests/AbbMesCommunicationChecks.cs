@@ -413,7 +413,7 @@ internal static class AbbMesCommunicationChecks
             using var stream = client.GetStream();
 
             // 2. 拆包测试（在 2 字节总长度头中间和报文正文中间拆分写入）+ 焊接开关置位 + 启动 A 区。
-            float[] startAxes = [15f, -70f, 82f, 10f, -12f, 25f];
+            float[] startAxes = [15f, -70f, 62f, 10f, -12f, 25f];
             byte[] splitFrame = AbbMesFrameCodec.BuildMesInfoFrame(
                 mode: "Run", programName: "T_ROB1", processName: "R_Side_7",
                 workA: true, workB: false, weldState: true, joints: startAxes);
@@ -433,8 +433,8 @@ internal static class AbbMesCommunicationChecks
 
             // 3. 粘包测试（一次 Write 发出两帧）：第一帧关闭焊接并移动，第二帧仅变化六轴（不重建快照）。
             await WaitAsync(() => model.Robot_Work_A_Cycle.LiveElapsed.TotalSeconds >= 1, token);
-            float[] midAxes = [32f, -64f, 75f, -18f, 16f, 40f];
-            float[] nextAxes = [38f, -60f, 70f, -20f, 18f, 48f];
+            float[] midAxes = [32f, -64f, 55f, -18f, 16f, 40f];
+            float[] nextAxes = [38f, -60f, 50f, -20f, 18f, 48f];
             byte[] frameA = AbbMesFrameCodec.BuildMesInfoFrame(
                 mode: "Run", programName: "T_ROB1", processName: "R_Side_7",
                 workA: true, workB: false, weldState: false, joints: midAxes);
@@ -456,7 +456,7 @@ internal static class AbbMesCommunicationChecks
             // 4. 异常轴角（NaN 与缺轴）应返回 IsStatus=0、保留最近有效姿态，且不将异常前后的半周期拼成一件。
             var invalidNaN = AbbMesFrameCodec.BuildMesInfoFrame(
                 mode: "Run", programName: "T_ROB1", processName: "R_Side_7",
-                workA: true, workB: false, weldState: false, joints: [float.NaN, -60f, 70f, 0f, 0f, 0f]);
+                workA: true, workB: false, weldState: false, joints: [float.NaN, -60f, 50f, 0f, 0f, 0f]);
             await stream.WriteAsync(invalidNaN, token);
             Check(!(await AbbMesFrameCodec.ReadAckAsync(stream, token)).IsStatus, "ABB NaN 帧应返回 IsStatus=0。");
 
@@ -571,11 +571,11 @@ internal static class AbbMesCommunicationChecks
             await first.ConnectAsync(endpoint, token);
             var stream = first.GetStream();
 
-            Check(await SendAbbAsync(stream, token, joints: [35f, -60f, 76f, 0f, 0f, 20f]), "ABB 正常角度未被确认。");
+            Check(await SendAbbAsync(stream, token, joints: [35f, -60f, 50f, 0f, 0f, 20f]), "ABB 正常角度未被确认。");
             await WaitAsync(() => MatchesJ1(35), token);
-            Check(!await SendAbbAsync(stream, token, joints: [float.NaN, -60f, 76f, 0f, 0f, 20f]), "ABB NaN 轴角被错误确认。");
-            Check(!await SendAbbAsync(stream, token, joints: [float.PositiveInfinity, -60f, 76f, 0f, 0f, 20f]), "ABB +INF 轴角被错误确认。");
-            Check(!await SendAbbAsync(stream, token, joints: [float.NegativeInfinity, -60f, 76f, 0f, 0f, 20f]), "ABB -INF 轴角被错误确认。");
+            Check(!await SendAbbAsync(stream, token, joints: [float.NaN, -60f, 50f, 0f, 0f, 20f]), "ABB NaN 轴角被错误确认。");
+            Check(!await SendAbbAsync(stream, token, joints: [float.PositiveInfinity, -60f, 50f, 0f, 0f, 20f]), "ABB +INF 轴角被错误确认。");
+            Check(!await SendAbbAsync(stream, token, joints: [float.NegativeInfinity, -60f, 50f, 0f, 0f, 20f]), "ABB -INF 轴角被错误确认。");
             Check(!await SendAbbAsync(stream, token, joints: [0f]), "ABB 单轴不完整帧被错误确认。");
             Check(!await SendAbbAsync(stream, token, joints: [1f, 2f, 3f]), "ABB 三轴不完整帧被错误确认。");
             Check(Near(simulation.Joints[0], 35), "ABB 无效轴帧改写了最近一次有效角度。");
@@ -585,11 +585,11 @@ internal static class AbbMesCommunicationChecks
             Check(await SendAbbAsync(stream, token, weldState: null, joints: null), "ABB 旧版 9 字段状态包未被接受。");
             Check(Near(simulation.Joints[0], 35), "ABB 旧版 9 字段状态包丢失了最近姿态。");
 
-            Check(await SendAbbAsync(stream, token, joints: [-20f, -60f, 76f, 0f, 0f, 20f]), "ABB 异常角度后的正常帧未恢复。");
+            Check(await SendAbbAsync(stream, token, joints: [-20f, -60f, 50f, 0f, 0f, 20f]), "ABB 异常角度后的正常帧未恢复。");
             await WaitAsync(() => MatchesJ1(-20), token);
 
             // 2. 有限超限角度按模型行程限位 + 显式全零角度进入看板快照。
-            Check(await SendAbbAsync(stream, token, joints: [195f, -60f, 76f, 0f, 0f, 20f]), "ABB 有限超限角度被错误拒绝。");
+            Check(await SendAbbAsync(stream, token, joints: [195f, -60f, 50f, 0f, 0f, 20f]), "ABB 有限超限角度被错误拒绝。");
             if (joints is not null)
             {
                 await WaitAsync(() => Near(joints[0].Angle, joints[0].Maximum), token);
@@ -613,7 +613,7 @@ internal static class AbbMesCommunicationChecks
             // 3. 多来源切换与断线回收：旧连接断开不得把活跃新连接误标为离线。
             using var second = new TcpClient { NoDelay = true };
             await second.ConnectAsync(endpoint, token);
-            Check(await SendAbbAsync(second.GetStream(), token, mode: "Run", weldState: true, joints: [25f, -60f, 76f, 0f, 0f, 20f]),
+            Check(await SendAbbAsync(second.GetStream(), token, mode: "Run", weldState: true, joints: [25f, -60f, 50f, 0f, 0f, 20f]),
                 "ABB 第二来源报文未被接受。");
             await WaitAsync(() => MatchesJ1(25), token);
             first.Close();
@@ -629,24 +629,24 @@ internal static class AbbMesCommunicationChecks
             using var reconnect = new TcpClient { NoDelay = true };
             await reconnect.ConnectAsync(endpoint, token);
             var reconnectStream = reconnect.GetStream();
-            Check(await SendAbbAsync(reconnectStream, token, joints: [-35f, -60f, 76f, 0f, 0f, 20f]), "ABB 重连报文未确认。");
+            Check(await SendAbbAsync(reconnectStream, token, joints: [-35f, -60f, 50f, 0f, 0f, 20f]), "ABB 重连报文未确认。");
             await WaitAsync(() => MatchesJ1(-35), token);
             var completed = model.Robot_Work_ABCD_Number;
-            Check(await SendAbbAsync(reconnectStream, token, mode: "Run", workA: true, joints: [-35f, -60f, 76f, 0f, 0f, 20f]),
+            Check(await SendAbbAsync(reconnectStream, token, mode: "Run", workA: true, joints: [-35f, -60f, 50f, 0f, 0f, 20f]),
                 "ABB R 边首区报文未确认。");
-            Check(!await SendAbbAsync(reconnectStream, token, mode: "Run", workA: true, joints: [float.NaN, -60f, 76f, 0f, 0f, 20f]),
+            Check(!await SendAbbAsync(reconnectStream, token, mode: "Run", workA: true, joints: [float.NaN, -60f, 50f, 0f, 0f, 20f]),
                 "ABB 在途 NaN 异常帧被错误接受。");
-            Check(await SendAbbAsync(reconnectStream, token, mode: "Run", workB: true, joints: [-35f, -60f, 76f, 0f, 0f, 20f]),
+            Check(await SendAbbAsync(reconnectStream, token, mode: "Run", workB: true, joints: [-35f, -60f, 50f, 0f, 0f, 20f]),
                 "ABB 恢复后 B 区报文未确认。");
-            Check(await SendAbbAsync(reconnectStream, token, mode: "Run", joints: [-35f, -60f, 76f, 0f, 0f, 20f]),
+            Check(await SendAbbAsync(reconnectStream, token, mode: "Run", joints: [-35f, -60f, 50f, 0f, 0f, 20f]),
                 "ABB 恢复后空闲报文未确认。");
             Check(model.Robot_Work_ABCD_Number == completed, "ABB 异常帧前后的半周期被误拼接成产品。");
 
-            Check(await SendAbbAsync(reconnectStream, token, mode: "Run", workA: true, joints: [-35f, -60f, 76f, 0f, 0f, 20f]),
+            Check(await SendAbbAsync(reconnectStream, token, mode: "Run", workA: true, joints: [-35f, -60f, 50f, 0f, 0f, 20f]),
                 "ABB 正常重跑 A 区未确认。");
-            Check(await SendAbbAsync(reconnectStream, token, mode: "Run", workB: true, joints: [-35f, -60f, 76f, 0f, 0f, 20f]),
+            Check(await SendAbbAsync(reconnectStream, token, mode: "Run", workB: true, joints: [-35f, -60f, 50f, 0f, 0f, 20f]),
                 "ABB 正常重跑 B 区未确认。");
-            Check(await SendAbbAsync(reconnectStream, token, mode: "Run", joints: [-35f, -60f, 76f, 0f, 0f, 20f]),
+            Check(await SendAbbAsync(reconnectStream, token, mode: "Run", joints: [-35f, -60f, 50f, 0f, 0f, 20f]),
                 "ABB 正常重跑空闲未确认。");
             Check(model.Robot_Work_ABCD_Number == completed + 1, "ABB 异常帧后完整 A-B 周期未恢复计件。");
             reconnect.Close();
@@ -690,7 +690,7 @@ internal static class AbbMesCommunicationChecks
             using (var healthyAfterFaults = new TcpClient { NoDelay = true })
             {
                 await healthyAfterFaults.ConnectAsync(endpoint, token);
-                Check(await SendAbbAsync(healthyAfterFaults.GetStream(), token, joints: [10f, -60f, 76f, 0f, 0f, 20f]),
+                Check(await SendAbbAsync(healthyAfterFaults.GetStream(), token, joints: [10f, -60f, 50f, 0f, 0f, 20f]),
                     "ABB 异常客户端关闭后，新合法连接未恢复正常应答。");
             }
             await WaitAsync(() => model.Socket_Robot_Connect_State == Socket_Robot_Connect_State_Enum.Disconnected, token);

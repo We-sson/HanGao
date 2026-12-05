@@ -32,6 +32,10 @@ public sealed partial class ViewportControlFeature : ObservableObject
     [ObservableProperty]
     private bool _showWeldBeam = true;
 
+    /// <summary>是否在激光焦点轨迹位置保留 3D 焊接痕迹。</summary>
+    [ObservableProperty]
+    private bool _showWeldTrail = SimulationDefaults.ShowWeldTrail;
+
     /// <summary>相机环绕速度，度/秒；0 表示不旋转。</summary>
     [ObservableProperty]
     private double _orbitSpeed = 15;
@@ -103,6 +107,7 @@ public sealed partial class ViewportControlFeature : ObservableObject
         {
             _sceneService.SetCoordinateVisibility(ShowBaseCoordinates, ShowFlangeCoordinates, ShowTcpCoordinates);
             _sceneService.SetWeldBeamVisible(ShowWeldBeam);
+            _sceneService.SetWeldTrailState(ShowWeldTrail, ShowWeldBeam);
         }
     }
 

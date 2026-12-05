@@ -49,7 +49,7 @@ internal static class MesClientEdgeChecks
             await WaitAsync(() => Near(joints[0].Angle, -20), token);
 
             Check(await SendAsync(stream, Axes("195"), token), "有限超限角度没有沿用行程限制。");
-            await WaitAsync(() => Near(joints[0].Angle, 170), token);
+            await WaitAsync(() => Near(joints[0].Angle, joints[0].Maximum), token);
             Check(await SendAsync(stream, Axes("0"), token), "合法零角度被错误拒绝。");
             await WaitAsync(() => Near(joints[0].Angle, 0), token);
             var snapshot = vm.Production.CreateKanbanSnapshot();

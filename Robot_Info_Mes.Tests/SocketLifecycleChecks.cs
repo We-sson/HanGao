@@ -11,11 +11,11 @@ using static Roboto_Socket_Library.Model.Roboto_Socket_Model;
 /// <summary>验证停止监听同时关闭旧连接，以及同一监听对象重启后的容量和收包。</summary>
 internal static class SocketLifecycleChecks
 {
-    private enum ListenerMode { KukaFramed, FixedBuffer, AbbFramed, FanucFramed }
+    private enum ListenerMode { KukaFramed, FixedBuffer, AbbFramed, FanucFramed, KawasakiFramed }
 
     public static async Task RunAsync()
     {
-        foreach (var mode in new[] { ListenerMode.KukaFramed, ListenerMode.FixedBuffer, ListenerMode.AbbFramed, ListenerMode.FanucFramed })
+        foreach (var mode in new[] { ListenerMode.KukaFramed, ListenerMode.FixedBuffer, ListenerMode.AbbFramed, ListenerMode.FanucFramed, ListenerMode.KawasakiFramed })
         {
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
             var cancellation = timeout.Token;
@@ -27,6 +27,7 @@ internal static class SocketLifecycleChecks
                 {
                     ListenerMode.AbbFramed => Socket_Robot_Protocols_Enum.ABB,
                     ListenerMode.FanucFramed => Socket_Robot_Protocols_Enum.FANUC,
+                    ListenerMode.KawasakiFramed => Socket_Robot_Protocols_Enum.川崎,
                     _ => Socket_Robot_Protocols_Enum.KUKA,
                 },
                 UseFramedReceive = mode != ListenerMode.FixedBuffer,
@@ -90,7 +91,7 @@ internal static class SocketLifecycleChecks
                 server.Sever_End();
             }
         }
-        Console.WriteLine("PASS: unified framed (KUKA/ABB/FANUC) and fixed-buffer listener stop, accepted connection cleanup, restart and connection limit");
+        Console.WriteLine("PASS: unified framed (KUKA/ABB/FANUC/Kawasaki) and fixed-buffer listener stop, accepted connection cleanup, restart and connection limit");
     }
 
     private static async Task<TcpClient> ConnectAsync(int port, CancellationToken cancellation)
@@ -118,6 +119,15 @@ internal static class SocketLifecycleChecks
             await stream.WriteAsync(fanucFrame, cancellation);
             var (isStatus, _) = await AbbMesFrameCodec.ReadAckAsync(stream, cancellation);
             Check(isStatus, "FANUC 有效连接未得到成功应答。");
+            return;
+        }
+
+        if (mode == ListenerMode.KawasakiFramed)
+        {
+            byte[] kawasakiFrame = Encoding.ASCII.GetBytes("Mes_Info_Data:Kawasaki,Run,Main,Panel_Welding_1,FALSE,FALSE,FALSE,FALSE;");
+            await stream.WriteAsync(kawasakiFrame, cancellation);
+            var (isStatus, _) = await KawasakiMesFrameCodec.ReadAckAsync(stream, cancellation);
+            Check(isStatus, "川崎有效连接未得到成功应答。");
             return;
         }
 

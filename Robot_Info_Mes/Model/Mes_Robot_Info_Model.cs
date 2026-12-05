@@ -61,7 +61,9 @@ namespace Robot_Info_Mes.Model
                 return;
 
             if (_Robot_Info_Data.Robot_Process_Int != value.Robot_Process_Int)
+            {
                 CancelActiveCycles();
+            }
 
             UpdateModeTimers(value.Mes_Robot_Mode);
 

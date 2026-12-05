@@ -12,8 +12,6 @@ namespace RobotSimulator.ViewModels
         private RobotViewerOptions _loadOptions;
         private double[] _joints = [];
         private double[] _homeJoints;
-        /// <summary>机器人激光输出状态；未收到报文前保持显示，收到后由通信实时驱动，并与配置中的显示开关共同决定焊接光是否可见。</summary>
-        [ObservableProperty]
         private bool _weldActive = true;
         /// <summary>串行化最新目标与数组比较，通信线程和界面线程不会互相覆盖。</summary>
         private readonly object _jointSync = new();
@@ -43,7 +41,16 @@ namespace RobotSimulator.ViewModels
         [ObservableProperty]
         public partial RobotViewerOptions Options { get; private set; }
 
-        partial void OnWeldActiveChanged(bool value) => Options = _simulation.ToViewerOptions(value);
+        /// <summary>机器人激光输出状态；未收到报文前保持显示，收到后由通信实时驱动，并与配置中的显示开关共同决定焊接光是否可见。</summary>
+        public bool WeldActive
+        {
+            get => _weldActive;
+            set
+            {
+                if (!SetProperty(ref _weldActive, value)) return;
+                Options = _simulation.ToViewerOptions(value);
+            }
+        }
 
         /// <summary>提交当前装配搭配并通知视口按变化项增量刷新；无装配变化时返回 false。</summary>
         public bool CommitAssembly()

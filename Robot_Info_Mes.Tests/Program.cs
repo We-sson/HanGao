@@ -46,6 +46,9 @@ internal static class Program
         FanucMesCommunicationChecks.RunProtocolChecks();
         FanucMesCommunicationChecks.RunHeadlessLoopbackAsync().GetAwaiter().GetResult();
         FanucMesCommunicationChecks.RunHeadlessEdgeChecksAsync().GetAwaiter().GetResult();
+        KawasakiMesCommunicationChecks.RunProtocolChecks();
+        KawasakiMesCommunicationChecks.RunHeadlessLoopbackAsync().GetAwaiter().GetResult();
+        KawasakiMesCommunicationChecks.RunHeadlessEdgeChecksAsync().GetAwaiter().GetResult();
         SocketLifecycleChecks.RunAsync().GetAwaiter().GetResult();
         Check_MesViewport();
 
@@ -217,6 +220,8 @@ internal static class Program
         var config = (File_Int_Model)serializer.Deserialize(previousXml)!;
         Check(config.Mes_Digital_Simulation.Render_Quality == RenderQuality.High,
             "配置缺少画质时，应使用高清档。");
+        Check(config.Mes_Digital_Simulation.Show_Weld_Trail,
+            "配置缺少焊接痕迹开关时，应默认开启。");
         var firstTool = Enum.GetValues<ToolKind>()[0];
         Check(config.Mes_Digital_Simulation.Tool_Model == firstTool,
             "配置缺少 Tool 型号时，应默认第一项。");
@@ -235,6 +240,7 @@ internal static class Program
         }
 
         config.Mes_Digital_Simulation.Render_Quality = RenderQuality.Balanced;
+        config.Mes_Digital_Simulation.Show_Weld_Trail = false;
         foreach (var (tool, expectedName) in new[]
         {
             (ToolKind.RSideOldLaserHead, "R边工装旧激光头"),
@@ -253,6 +259,8 @@ internal static class Program
             var restored = (File_Int_Model)serializer.Deserialize(savedXml)!;
             Check(restored.Mes_Digital_Simulation.Render_Quality == RenderQuality.Balanced,
                 "重新读取 MES 配置时，应恢复已保存的均衡档。");
+            Check(!restored.Mes_Digital_Simulation.Show_Weld_Trail,
+                "重新读取 MES 配置时，应恢复已保存的焊接痕迹开关状态。");
             Check(restored.Mes_Digital_Simulation.Tool_Model == tool,
                 $"重新读取 MES 配置时，应恢复已保存的 Tool 型号 {tool}。");
         }
@@ -271,6 +279,7 @@ internal static class Program
             (WorkKind.DoubleSpotWelding, "双点焊工装"),
             (WorkKind.LaserCutting, "激光切割工装"),
             (WorkKind.SurroundWelding, "围边焊接工装"),
+            (WorkKind.PanelWelding, "面板焊接工装"),
         })
         {
             Check(RobotSimulator.ViewModels.EnumDescriptionConverter.GetDescription(work) == expectedName,

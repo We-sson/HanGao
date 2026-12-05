@@ -22,6 +22,7 @@ namespace RobotSimulator.Models
             Show_Flange_Axes = SimulationDefaults.ShowFlangeCoordinates;
             Show_Tcp_Axes = SimulationDefaults.ShowTcpCoordinates;
             Show_Weld_Beam = true;
+            Show_Weld_Trail = SimulationDefaults.ShowWeldTrail;
             Orbit_Speed = SimulationDefaults.OrbitSpeedDegreesPerSecond;
             Orbit_Angle = SimulationDefaults.OrbitStartAngleDegrees;
             Orbit_Elevation = SimulationDefaults.OrbitElevationDegrees;
@@ -78,6 +79,10 @@ namespace RobotSimulator.Models
         /// <summary>焊接光显示总开关；开启后跟随机器人 $OUT[1] 状态，关闭时始终不显示。</summary>
         [ObservableProperty]
         public partial bool Show_Weld_Beam { get; set; }
+
+        /// <summary>焊接痕迹显示开关；开启后在激光焦点留下余温冷却 3D 焊道，关闭时隐藏并停止记录。</summary>
+        [ObservableProperty]
+        public partial bool Show_Weld_Trail { get; set; }
 
         /// <summary>相机环绕速度，度/秒；0 表示不旋转，默认加载完成后缓慢旋转。</summary>
         [ObservableProperty]
@@ -178,6 +183,8 @@ namespace RobotSimulator.Models
             ShowFlangeCoordinates = Show_Flange_Axes,
             ShowTcpCoordinates = Show_Tcp_Axes,
             ShowWeldBeam = Show_Weld_Beam && weldActive,
+            ShowWeldTrail = Show_Weld_Trail,
+            IsWelding = weldActive,
             OrbitSpeedDegreesPerSecond = Orbit_Speed,
             OrbitStartAngleDegrees = Orbit_Angle,
             OrbitElevationDegrees = Orbit_Elevation,

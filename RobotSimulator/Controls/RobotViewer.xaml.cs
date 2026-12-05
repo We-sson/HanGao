@@ -408,6 +408,7 @@ public partial class RobotViewer : UserControl, IDisposable
             liveOptions.ShowFlangeCoordinates,
             liveOptions.ShowTcpCoordinates);
         scene.SetWeldBeamVisible(liveOptions.ShowWeldBeam);
+        scene.SetWeldTrailState(liveOptions.ShowWeldTrail, liveOptions.IsWelding);
     }
 
     /// <summary>从通信线程推送六根轴的有限角度，单位度；有任一轴异常时保留上一帧。</summary>
@@ -479,7 +480,9 @@ public partial class RobotViewer : UserControl, IDisposable
         {
             newModel.PropertyChanged += viewer.OnModelPropertyChanged;
             if (newModel is Digital_Simulation newSimulation)
+            {
                 newSimulation.AssemblyCommitRequested += viewer.OnAssemblyCommitRequested;
+            }
             viewer.ApplyBoundJoints(newModel.Joints);
             viewer.StartLoadIfReady();
         }
@@ -492,7 +495,9 @@ public partial class RobotViewer : UserControl, IDisposable
         if (model is null) return;
         model.PropertyChanged -= OnModelPropertyChanged;
         if (model is Digital_Simulation simulation)
+        {
             simulation.AssemblyCommitRequested -= OnAssemblyCommitRequested;
+        }
     }
 
     /// <summary>响应宿主提交的装配更改事件，在 UI 线程触发增量模型刷新。</summary>

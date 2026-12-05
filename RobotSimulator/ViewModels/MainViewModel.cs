@@ -345,6 +345,7 @@ public sealed partial class MainViewModel : ObservableObject
         }
 
         ExampleMotion.Stop();
+        _sceneService.ClearWeldTrail();
         _suppressJointUpdates = true;
         foreach (var joint in Joints)
         {

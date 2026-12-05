@@ -285,7 +285,31 @@ public sealed class RobotSceneService : IRobotSceneService
     public void SetWeldBeamVisible(bool visible)
     {
         _content?.SetWeldBeamVisible(visible);
-        if (!visible)
+        if (!visible && (_content is null || !_content.IsWeldTrailAnimating))
+        {
+            _lastWeldFrame = 0;
+            _weldElapsed = 0;
+        }
+        RequestRedraw();
+    }
+
+    /// <summary>同步激光焦点 3D 立体焊道开关与实时出光状态。</summary>
+    public void SetWeldTrailState(bool show, bool welding)
+    {
+        _content?.SetWeldTrailState(show, welding);
+        if (_content is null || (!_content.IsWeldVisible && !_content.IsWeldTrailAnimating))
+        {
+            _lastWeldFrame = 0;
+            _weldElapsed = 0;
+        }
+        RequestRedraw();
+    }
+
+    /// <summary>清空当前 3D 焊接痕迹。</summary>
+    public void ClearWeldTrail()
+    {
+        _content?.ClearWeldTrail();
+        if (_content is null || (!_content.IsWeldVisible && !_content.IsWeldTrailAnimating))
         {
             _lastWeldFrame = 0;
             _weldElapsed = 0;
@@ -723,10 +747,10 @@ public sealed class RobotSceneService : IRobotSceneService
         return (eye, center, screenUp.ToDir(), scale, orbitPivot);
     }
 
-    /// <summary>按固定渲染节拍推进电弧闪烁与世界空间飞溅火星动画，休眠时零重绘开销。</summary>
+    /// <summary>按固定渲染节拍推进电弧闪烁、飞溅火星及焊道余温退火动画，休眠时零重绘开销。</summary>
     void TickWeldEffect()
     {
-        if (_content is null || !_content.IsWeldVisible)
+        if (_content is null || (!_content.IsWeldVisible && !_content.IsWeldTrailAnimating))
         {
             _lastWeldFrame = 0;
             _weldElapsed = 0;
@@ -745,9 +769,9 @@ public sealed class RobotSceneService : IRobotSceneService
         _weldElapsed += Math.Clamp(delta, 0.0, 0.1);
         if (_weldElapsed < OrbitApplyInterval) return;
 
-        _content.AdvanceWeldEffect(_weldElapsed);
+        var changed = _content.AdvanceWeldEffect(_weldElapsed);
         _weldElapsed = 0;
-        _sceneDirty = true;
+        if (changed) _sceneDirty = true;
     }
 
     /// <summary>按时间步推进相机绕模型中心的自动旋转，在用户操作后延时恢复。</summary>

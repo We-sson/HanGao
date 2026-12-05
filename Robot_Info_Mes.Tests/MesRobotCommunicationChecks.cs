@@ -1,9 +1,13 @@
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
+using System.Reflection;
 using System.Text;
 using Robot_Info_Mes.MotionClient;
 using Robot_Info_Mes.ViewModel;
+using RobotSimulator.Controls;
+using RobotSimulator.Models;
+using RobotSimulator.ViewModels;
 using Roboto_Socket_Library;
 using Roboto_Socket_Library.Model;
 using static Roboto_Socket_Library.Model.Roboto_Socket_Model;
@@ -77,9 +81,61 @@ internal static class MesRobotCommunicationChecks
         }
     }
 
+    /// <summary>在指定 KUKA 机型上通过 KUKA XML 回环验证六轴跟随、焊接光、工位通道及行程限幅。</summary>
+    public static async Task RunModelFollowCheckAsync(Robot_Info_VM vm, RobotViewer viewer, RobotModelKind modelKind)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(120));
+        var token = timeout.Token;
+        var simulation = vm.Simulation.Model
+            ?? throw new InvalidOperationException("MES 采集端未初始化三维仿真。");
+        var model = vm.Production.Mes_Robot_Info_Model_Data;
+        var joints = (IReadOnlyList<JointViewModel>)typeof(RobotViewer)
+            .GetField("_joints", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(viewer)!;
+
+        var server = new Socket_Receive
+        {
+            Socket_Robot = Socket_Robot_Protocols_Enum.KUKA,
+            UseFramedReceive = true,
+            Robot_Info_Model_Data_Delegate = vm.Production.ReceiveRobotFrame,
+            Socket_ErrorInfo_delegate = vm.Production.HandleRobotError
+        };
+        server.Server_Strat(IPAddress.Loopback.ToString(), "0");
+        Check(server.ServerStarted, $"KUKA 机型 {modelKind} 回环测试监听启动失败：{server.ServerStartError}");
+        var endpoint = (IPEndPoint)server.Socket_Sever!.LocalEndPoint!;
+
+        try
+        {
+            using var client = new TcpClient { NoDelay = true };
+            await client.ConnectAsync(endpoint, token);
+            using var stream = client.GetStream();
+
+            double[] safeTarget = [28.0, -72.0, 82.0, 18.0, -14.0, 35.0];
+            await SendAsync(stream, vm, safeTarget, stationA: true, stationB: false, token, weldState: true);
+            await WaitForAsync(() => joints.Select((joint, index) => Math.Abs(joint.Angle - safeTarget[index]) < 0.1).All(ok => ok), token);
+            Check(model.Socket_Robot_Connect_State == Socket_Robot_Connect_State_Enum.Connected,
+                $"KUKA {modelKind} 首包未使 MES 显示在线。");
+            Check(simulation.WeldActive,
+                $"KUKA {modelKind} 焊接状态未同步。");
+
+            double[] clampedTarget = [220.0, -72.0, 82.0, 18.0, -14.0, 35.0];
+            await SendAsync(stream, vm, clampedTarget, stationA: false, stationB: false, token, weldState: false);
+            await WaitForAsync(() => Math.Abs(joints[0].Angle - joints[0].Maximum) < 0.1, token);
+            Check(!simulation.WeldActive, $"KUKA {modelKind} 关闭焊接后三维焊接光未关闭。");
+
+            client.Close();
+            await WaitForAsync(() => model.Socket_Robot_Connect_State == Socket_Robot_Connect_State_Enum.Disconnected, token);
+            Check(!simulation.WeldActive, $"KUKA {modelKind} 断线后三维焊接光未关闭。");
+            Console.WriteLine($"PASS: KUKA XML loopback follow, weld state and J1 limit clamp ({modelKind}, max={joints[0].Maximum:F0}°)");
+        }
+        finally
+        {
+            server.Sever_End();
+        }
+    }
+
     private static async Task SendAsync(
         NetworkStream stream, Robot_Info_VM vm, double[] joints, bool stationA, bool stationB,
-        CancellationToken cancellation, bool split = false)
+        CancellationToken cancellation, bool split = false, bool weldState = false)
     {
         var packet = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"""
             <Robot_Receive Robot_Type="KUKA" Vision_Model="Mes_Info_Data">
@@ -88,6 +144,7 @@ internal static class MesRobotCommunicationChecks
                 <Robot_Process_Int>R_Side_7</Robot_Process_Int>
                 <Mes_Work_A_State>{(stationA ? "true" : "false")}</Mes_Work_A_State>
                 <Mes_Work_B_State>{(stationB ? "true" : "false")}</Mes_Work_B_State>
+                <Mes_Weld_State>{(weldState ? "true" : "false")}</Mes_Weld_State>
                 <Robot_Axis J1="{joints[0]}" J2="{joints[1]}" J3="{joints[2]}" J4="{joints[3]}" J5="{joints[4]}" J6="{joints[5]}" />
             </Robot_Receive>
             """);

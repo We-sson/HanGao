@@ -39,6 +39,7 @@ namespace Robot_Info_Mes.ViewModel
                 new("法兰", () => Config.Show_Flange_Axes, v => Config.Show_Flange_Axes = v, Config, nameof(DigitalSimulationConfiguration.Show_Flange_Axes)),
                 new("TCP", () => Config.Show_Tcp_Axes, v => Config.Show_Tcp_Axes = v, Config, nameof(DigitalSimulationConfiguration.Show_Tcp_Axes)),
                 new("焊接光", () => Config.Show_Weld_Beam, v => Config.Show_Weld_Beam = v, Config, nameof(DigitalSimulationConfiguration.Show_Weld_Beam)),
+                new("焊接痕迹", () => Config.Show_Weld_Trail, v => Config.Show_Weld_Trail = v, Config, nameof(DigitalSimulationConfiguration.Show_Weld_Trail)),
             ];
 
             WorkOffsetSliders =
@@ -114,7 +115,7 @@ namespace Robot_Info_Mes.ViewModel
         [ObservableProperty]
         public partial bool HasNonZeroWorkOffset { get; private set; }
 
-        /// <summary>仿真开关设置行（基坐标、法兰、TCP、焊接光）。</summary>
+        /// <summary>仿真开关设置行（基坐标、法兰、TCP、焊接光、焊接痕迹）。</summary>
         public IReadOnlyList<ToggleSettingField> Toggles { get; }
 
         /// <summary>工装全局偏移设置行（X/Y/Z 毫米平移与 A/B/C 度旋转）。</summary>
@@ -167,9 +168,7 @@ namespace Robot_Info_Mes.ViewModel
         public void SetWeldActive(bool active)
         {
             if (Model is not null)
-            {
                 Model.WeldActive = active;
-            }
         }
 
         /// <summary>向三维控件推送最新完整六轴目标角度。</summary>

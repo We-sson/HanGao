@@ -234,6 +234,12 @@ internal static class Program
         vm.Viewport.ShowWeldBeam = false;
         vm.Viewport.UpdateCoordinateVisibilityCommand.Execute(null);
         Check(!service.WeldBeamVisible, "The weld beam visibility control did not reach the scene.");
+        vm.Viewport.ShowWeldTrail = false;
+        vm.Viewport.UpdateCoordinateVisibilityCommand.Execute(null);
+        Check(!service.WeldTrailVisible, "The weld trail visibility control did not reach the scene.");
+        vm.Viewport.ShowWeldTrail = true;
+        vm.Viewport.UpdateCoordinateVisibilityCommand.Execute(null);
+        Check(service.WeldTrailVisible, "Re-enabling the weld trail visibility control did not reach the scene.");
 
         var window = new System.Windows.Window
         {
@@ -251,6 +257,9 @@ internal static class Program
             var stopped = service.ApplyAllCount;
             await Task.Delay(120);
             Check(!vm.ExampleMotion.IsPlaying && service.ApplyAllCount == stopped, "Animation continued after stopping.");
+            var clearsBeforeReset = service.WeldTrailClearCount;
+            vm.ResetCommand.Execute(null);
+            Check(service.WeldTrailClearCount == clearsBeforeReset + 1, "ResetCommand did not clear the weld trail.");
             vm.ExampleMotion.PlayCommand.Execute(null);
             service.PendingToolLoad = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             var pending = service.PendingToolLoad;
@@ -330,6 +339,14 @@ internal static class Program
             "Surround welding Work display name or default zero placement mismatch.");
         using var surroundSource = ModelResources.OpenWork(surroundWork.Id, surroundWork.Configuration.ModelFile);
         Check(surroundSource.Length > 0, "Surround welding Work .cad is not embedded.");
+        var panelWork = works.Single(model => model.Id == "面板焊接工装");
+        Check(Path.GetFileName(panelWork.ConfigurationPath) == "面板焊接工装.work.json", "Panel welding Work config/model basenames differ.");
+        Check(panelWork.DisplayName == "面板焊接工装"
+            && panelWork.Configuration.Pose.X == 0 && panelWork.Configuration.Pose.Y == 0 && panelWork.Configuration.Pose.Z == 0
+            && panelWork.Configuration.Pose.A == 0 && panelWork.Configuration.Pose.B == 0 && panelWork.Configuration.Pose.C == 0,
+            "Panel welding Work display name or default zero placement mismatch.");
+        using var panelSource = ModelResources.OpenWork(panelWork.Id, panelWork.Configuration.ModelFile);
+        Check(panelSource.Length > 0, "Panel welding Work .cad is not embedded.");
         WorkConfigurationStore.Save(work.ConfigurationPath, MakeWork(work.DisplayName, 123));
         Check(WorkConfigurationStore.Discover(root).Single(model => model.Id == "双点焊工装").Configuration.Pose.X == 123, "Discovery overwrote saved Work placement.");
         var saved = File.ReadAllBytes(work.ConfigurationPath);
@@ -436,6 +453,15 @@ internal static class Program
         public void SetCoordinateVisibility(bool showBase, bool showFlange, bool showTcp) => Visibility = (showBase, showFlange, showTcp);
         public bool WeldBeamVisible { get; private set; } = true;
         public void SetWeldBeamVisible(bool show) => WeldBeamVisible = show;
+        public bool WeldTrailVisible { get; private set; } = true;
+        public bool WeldTrailWelding { get; private set; }
+        public int WeldTrailClearCount { get; private set; }
+        public void SetWeldTrailState(bool show, bool welding)
+        {
+            WeldTrailVisible = show;
+            WeldTrailWelding = welding;
+        }
+        public void ClearWeldTrail() => WeldTrailClearCount++;
         public void SetToolTcp(PoseConfiguration pose)
         {
             ObjectDisposedException.ThrowIf(Disposed, this);

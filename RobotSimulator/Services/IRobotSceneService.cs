@@ -35,6 +35,10 @@ public interface IRobotSceneService : IDisposable
     void SetCoordinateVisibility(bool showBase, bool showFlange, bool showTcp);
     /// <summary>独立控制 TCP 焊接光的显示，不改变 Tool 或坐标轴。</summary>
     void SetWeldBeamVisible(bool show);
+    /// <summary>控制激光焦点 3D 立体焊道的显示开关与出光记录态。</summary>
+    void SetWeldTrailState(bool show, bool welding);
+    /// <summary>清空当前 3D 焊接痕迹。</summary>
+    void ClearWeldTrail();
     /// <summary>更新相对于法兰的 TCP 坐标轴；不重新解析或移动 Tool 几何。</summary>
     void SetToolTcp(PoseConfiguration pose);
     /// <summary>整体调整工装相对于机器人基坐标的安装位置。</summary>

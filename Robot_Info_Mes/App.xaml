@@ -19,9 +19,7 @@
             </ResourceDictionary.MergedDictionaries>
 
             <!--  单一 Locator 把依赖注入中的 Robot_Info_VM 暴露给窗口 DataContext。  -->
-            <vm:ViewModelLocator
-                x:Key="ViewModelLocator"
-                d:IsDataSource="True" />
+            <vm:ViewModelLocator x:Key="ViewModelLocator" d:IsDataSource="True" />
         </ResourceDictionary>
     </Application.Resources>
 </Application>
