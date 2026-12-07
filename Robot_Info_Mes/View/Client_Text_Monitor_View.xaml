@@ -59,7 +59,7 @@
                     AcceptsTab="True"
                     Background="Transparent"
                     BorderThickness="0"
-                    FontFamily="Consolas"
+                    FontFamily="Consolas, Microsoft YaHei UI"
                     FontSize="14"
                     Foreground="#C6D2DF"
                     HorizontalScrollBarVisibility="Disabled"

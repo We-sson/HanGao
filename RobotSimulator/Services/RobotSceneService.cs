@@ -40,6 +40,7 @@ public sealed class RobotSceneService : IRobotSceneService
     RobotSceneContent? _content;
     IReadOnlyList<JointViewModel>? _joints;
     V3d_View? _configuredView;
+    V3d_View? _pbrEnvView;
     RenderQuality _quality = RenderQuality.High;
     bool _eventsBound;
     bool _disposed;
@@ -156,6 +157,7 @@ public sealed class RobotSceneService : IRobotSceneService
     void ResetViewportTracking()
     {
         _configuredView = null;
+        _pbrEnvView = null;
         _pendingZoomAll = true;
         _cameraTracked = false;
         _userAdjusting = false;
@@ -174,7 +176,7 @@ public sealed class RobotSceneService : IRobotSceneService
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         var context = AisContext ?? throw new InvalidOperationException("Macad 交互上下文尚未就绪。");
-        Attach(RobotSceneContent.Create(context, parts, configuration));
+        Attach(RobotSceneContent.Create(context, parts, configuration, UsesRealisticMechanical(_quality)));
     }
 
     /// <summary>在后台加载工具 CAD 模型并替换当前末端工具与 TCP 偏移。</summary>
@@ -387,10 +389,11 @@ public sealed class RobotSceneService : IRobotSceneService
         NotifyAdjustingStateIfChanged();
     }
 
-    /// <summary>切换多重采样、灯光着色及超采样画质并重绘视口。</summary>
+    /// <summary>切换多重采样、灯光着色、物理材质及超采样画质并重绘视口。</summary>
     public void SetRenderQuality(RenderQuality quality)
     {
         _quality = quality;
+        _content?.SetRealisticAppearance(UsesRealisticMechanical(quality));
         var view = ReadyView;
         if (view is null) return;
         ApplyQuality(view, quality);
@@ -531,15 +534,11 @@ public sealed class RobotSceneService : IRobotSceneService
         NotifyAdjustingStateIfChanged();
     }
 
-    /// <summary>初始化视图渐变背景、画质档位及正交相机。</summary>
+    /// <summary>初始化视图画质档位、对应渐变背景及正交相机。</summary>
     void ApplyViewSettings(V3d_View view)
     {
         view.SetImmediateUpdate(false);
         ApplyQuality(view, _quality);
-        view.SetBgGradientColors(
-            CadColors.Srgb(151, 165, 186),
-            CadColors.Srgb(213, 225, 243),
-            Aspect_GradientFillMethod.Vertical);
 
         var camera = view.Camera();
         camera.SetProjectionType(Graphic3d_Camera.Projection.Orthographic);
@@ -976,18 +975,61 @@ public sealed class RobotSceneService : IRobotSceneService
     }
 
     /// <summary>
-    /// 画质档同时决定多重采样数、渲染分辨率倍率与灯光着色方案：
-    /// 性能/均衡沿用 OCCT 默认双灯以降低低配显卡开销；高清与极致启用三点跟随棚拍灯光与逐像素 Phong 着色，
-    /// 极致档再叠加 1.5 倍超采样。
+    /// 画质档同时决定多重采样数、渲染分辨率倍率、材质着色与灯光方案：
+    /// 性能/均衡沿用 OCCT 默认双灯以降低低配显卡开销；高清与极致启用三点跟随棚拍灯光与逐像素 Phong 着色；
+    /// 写实机械启用 PBR 物理材质、3D 喷砂磨砂微颗粒着色器、程序化工业棚拍 IBL、4096 锁定视锥柔化方向阴影与 Filmic 色调映射。
     /// </summary>
-    static void ApplyQuality(V3d_View view, RenderQuality quality)
+    void ApplyQuality(V3d_View view, RenderQuality quality)
     {
         var parameters = view.ChangeRenderingParams();
         parameters.NbMsaaSamples = MsaaSamples(quality);
         parameters.RenderResolutionScale = quality == RenderQuality.Ultra ? 1.5f : 1.0f;
-        view.SetShadingModel(UsesStudioLighting(quality)
-            ? Graphic3d_TypeOfShadingModel.Phong
-            : Graphic3d_TypeOfShadingModel.Gouraud);
+
+        if (UsesRealisticMechanical(quality))
+        {
+            parameters.ToneMappingMethod = Graphic3d_ToneMappingMethod.Filmic;
+            parameters.Exposure = RealisticRenderStyle.Exposure;
+            parameters.WhitePoint = RealisticRenderStyle.WhitePoint;
+            parameters.IsShadowEnabled = true;
+            parameters.ShadowMapResolution = RealisticRenderStyle.ShadowMapResolution;
+            parameters.ShadowMapBias = RealisticRenderStyle.ShadowMapBias;
+            parameters.PbrEnvPow2Size = RealisticRenderStyle.PbrEnvPow2Size;
+            parameters.PbrEnvBakingDiffNbSamples = RealisticRenderStyle.PbrEnvBakingDiffNbSamples;
+            parameters.PbrEnvBakingSpecNbSamples = RealisticRenderStyle.PbrEnvBakingSpecNbSamples;
+
+            view.SetShadingModel(Graphic3d_TypeOfShadingModel.Pbr);
+            if (!ReferenceEquals(_pbrEnvView, view) || !view.IsImageBasedLighting())
+            {
+                view.SetBackgroundCubeMap(RealisticRenderStyle.CreateStudioCubeMap(), true, false);
+                _pbrEnvView = view;
+            }
+        }
+        else
+        {
+            parameters.ToneMappingMethod = Graphic3d_ToneMappingMethod.Disabled;
+            parameters.Exposure = 0.0f;
+            parameters.WhitePoint = 1.0f;
+            parameters.IsShadowEnabled = false;
+
+            if (ReferenceEquals(_pbrEnvView, view) || view.IsImageBasedLighting())
+            {
+                view.ClearPBREnvironment(false);
+                view.SetImageBasedLighting(false, false);
+            }
+            if (ReferenceEquals(_pbrEnvView, view)) _pbrEnvView = null;
+
+            view.SetShadingModel(UsesStudioLighting(quality)
+                ? Graphic3d_TypeOfShadingModel.Phong
+                : Graphic3d_TypeOfShadingModel.Gouraud);
+        }
+
+        // 所有画质档位共用同一套浅蓝灰垂直渐变背景；写实档紧随 SetBackgroundCubeMap 后切回渐变且不插入 Redraw，兼顾 IBL 烘焙与零闪屏。
+        view.SetBgGradientColors(
+            RealisticRenderStyle.CreateCadBackgroundTop(),
+            RealisticRenderStyle.CreateCadBackgroundBottom(),
+            Aspect_GradientFillMethod.Vertical,
+            false);
+
         ApplyLighting(view.Viewer(), view, quality);
     }
 
@@ -995,15 +1037,26 @@ public sealed class RobotSceneService : IRobotSceneService
     internal static bool UsesStudioLighting(RenderQuality quality)
         => quality is RenderQuality.High or RenderQuality.Ultra;
 
+    /// <summary>判断指定渲染画质档位是否启用写实机械 PBR 材质、棚拍 IBL 与实时阴影。</summary>
+    internal static bool UsesRealisticMechanical(RenderQuality quality)
+        => quality == RenderQuality.Realistic;
+
     /// <summary>按画质档位切换视口灯光并同步到全部视图，避免重复切换或重建视口时残留旧光源。</summary>
     static void ApplyLighting(V3d_Viewer viewer, V3d_View? view, RenderQuality quality)
     {
         var views = CollectViews(viewer, view);
         ClearLights(viewer, views);
 
-        if (UsesStudioLighting(quality))
+        Graphic3d_CLight[]? customLights = quality switch
         {
-            foreach (var light in CreateStudioLights())
+            _ when UsesRealisticMechanical(quality) => RealisticRenderStyle.CreateLights(),
+            _ when UsesStudioLighting(quality) => CreateStudioLights(),
+            _ => null,
+        };
+
+        if (customLights is not null)
+        {
+            foreach (var light in customLights)
             {
                 viewer.AddLight(light);
                 viewer.SetLightOn(light);
@@ -1131,6 +1184,7 @@ public sealed class RobotSceneService : IRobotSceneService
         RenderQuality.Balanced => 4,
         RenderQuality.High => 8,
         RenderQuality.Ultra => 8,
+        RenderQuality.Realistic => 8,
         _ => 4,
     };
 
@@ -1152,6 +1206,7 @@ public sealed class RobotSceneService : IRobotSceneService
         _content = null;
         _joints = null;
         _configuredView = null;
+        _pbrEnvView = null;
         AdjustingStateChanged = null;
     }
 }

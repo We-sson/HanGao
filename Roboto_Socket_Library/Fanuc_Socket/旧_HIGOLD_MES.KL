@@ -15,8 +15,7 @@ PROGRAM HIGOLD_MES
 %ENVIRONMENT bynam
 %ENVIRONMENT fdev
 %ENVIRONMENT flbt
-%ENVIRONMENT REGOPE --寄存器访问
-%INCLUDE klevccdf
+%ENVIRONMENT REGOPE --寄存器访�?%INCLUDE klevccdf
 %INCLUDE klevkeys
 %INCLUDE klevkmsk
 CONST
@@ -39,26 +38,20 @@ str_val:STRING[10]
 real_flag:BOOLEAN
 
 rcvbuf:STRING[100]		--接收数组
-n_bytes :INTEGER --缓存区的字节数
-
+n_bytes :INTEGER --缓存区的字节�?
 -------------------------------------------------
 mes_Type:STRING[30]				-- 通讯类型  固定 Mes_Info_Data 
-mes_RobotType:STRING[30]		-- 机器人类型 FANUC
-mes_Mode:STRING[30] 			-- 机器人模式 T1/T2/AUTO
-mes_ProgramState:STRING[30] 	-- 机器人状态 ProgramRun/ProgramPause/Standby
-mes_Fault:STRING[30]			-- 机器人错误 
-mes_ProgramName:STRING[30]		-- 机器人程序名称 
-mes_ProcessType:STRING[30]		-- 机器人工艺类型 LaserCutting_1
-mes_Station_A_State:STRING[30]	-- A工位运行状态
-mes_Station_B_State:STRING[30]	-- B工位运行状态
-mes_Station_C_State:STRING[30]	-- C工位运行状态
-mes_Station_D_State:STRING[30]	-- D工位运行状态
--------------------------------------------------
+mes_RobotType:STRING[30]		-- 机器人类�?FANUC
+mes_Mode:STRING[30] 			-- 机器人模�?T1/T2/AUTO
+mes_ProgramState:STRING[30] 	-- 机器人状�?ProgramRun/ProgramPause/Standby
+mes_Fault:STRING[30]			-- 机器人错�?
+mes_ProgramName:STRING[30]		-- 机器人程序名�?
+mes_ProcessType:STRING[30]		-- 机器人工艺类�?LaserCutting_1
+mes_Station_A_State:STRING[30]	-- A工位运行状�?mes_Station_B_State:STRING[30]	-- B工位运行状�?mes_Station_C_State:STRING[30]	-- C工位运行状�?mes_Station_D_State:STRING[30]	-- D工位运行状�?-------------------------------------------------
 writeData:STRING[200]
 
 
---清空所有接收
-ROUTINE READBUFF(NONE:INTEGER)
+--清空所有接�?ROUTINE READBUFF(NONE:INTEGER)
 BEGIN
 
 END READBUFF
@@ -103,19 +96,14 @@ CLR_IO_STAT(myfile)
 OPEN FILE myfile('RW',tag_name)
 ENDIF
 
---参数初始化
-mes_Type = 'Mes_Info_Data'			-- 通讯类型 Mes_Info_Data
-mes_RobotType = 'FANUC'				-- 机器人类型 FANUC
-mes_Mode = ''						-- 机器人模式 T1/T2/AUTO
-mes_ProgramState = ''				-- 机器人状态 ProgramRun/ProgramPause/Standby
-mes_Fault = ''						-- 机器人错误 
-mes_ProgramName = ''				-- 机器人程序名称 
-mes_ProcessType = 'LaserCutting_1'	-- 机器人工艺类型 LaserCutting_1
-mes_Station_A_State = ''			-- A工位运行状态
-mes_Station_B_State	 = ''			-- B工位运行状态
-mes_Station_C_State	 = ''			-- C工位运行状态
-mes_Station_D_State	 = ''			-- D工位运行状态
-writeData = ''
+--参数初始�?mes_Type = 'Mes_Info_Data'			-- 通讯类型 Mes_Info_Data
+mes_RobotType = 'FANUC'				-- 机器人类�?FANUC
+mes_Mode = ''						-- 机器人模�?T1/T2/AUTO
+mes_ProgramState = ''				-- 机器人状�?ProgramRun/ProgramPause/Standby
+mes_Fault = ''						-- 机器人错�?
+mes_ProgramName = ''				-- 机器人程序名�?
+mes_ProcessType = 'LaserCutting_1'	-- 机器人工艺类�?LaserCutting_1
+mes_Station_A_State = ''			-- A工位运行状�?mes_Station_B_State	 = ''			-- B工位运行状�?mes_Station_C_State	 = ''			-- C工位运行状�?mes_Station_D_State	 = ''			-- D工位运行状�?writeData = ''
 
 --使能程序名称输出
 SET_VAR(entry,'*SYSTEM*','$ALM_IF.$ENABLE',TRUE ,entry)
@@ -123,10 +111,8 @@ DELAY 1000
 LOOP::
 FLG[1024] = ON
 
---机器人状态获取
-
---程序运行状态
---运行
+--机器人状态获�?
+--程序运行状�?--运行
 --ProgramRun=ON AND AUTO=ON
 IF ((UOUT[3] = ON) AND (DOUT[301] = ON)) THEN
 	mes_ProgramState = 'Run'
@@ -147,8 +133,7 @@ ENDIF
 
 GET_VAR(entry,'*SYSTEM*','$ALM_IF.$CURR_PROG',mes_ProgramName ,entry)
 
---工位运行状态
---工位1
+--工位运行状�?--工位1
 IF FLG[102]=ON THEN
 mes_Station_A_State = 'TRUE'
 ELSE
@@ -175,10 +160,8 @@ mes_Station_D_State = 'TRUE'
 ELSE
 mes_Station_D_State = 'FALSE'
 ENDIF
---清空发送变量
-writeData = ''
---字符串连接
-writeData = writeData + mes_Type + CHR(58)
+--清空发送变�?writeData = ''
+--字符串连�?writeData = writeData + mes_Type + CHR(58)
 writeData = writeData + mes_RobotType + CHR(44)
 writeData = writeData + mes_ProgramState + CHR(44)
 writeData = writeData + mes_ProgramName+ CHR(44)
@@ -189,8 +172,7 @@ writeData = writeData + mes_Station_C_State+ CHR(44)
 writeData = writeData + mes_Station_D_State
 writeData = writeData + CHR(59)
 
---发送数据
-WRITE myfile(writeData)
+--发送数�?WRITE myfile(writeData)
 
 DELAY 30
 status = IO_STATUS(myfile)
@@ -201,8 +183,7 @@ IF status = 0 THEN
 	IF (UNINIT(n_bytes)=FALSE) THEN
 		IF (n_bytes > 0)AND (status = 0) THEN
 			WRITE(n_bytes,CR)
-			READ myfile(rcvbuf::n_bytes) --读取所有字符
-		ENDIF
+			READ myfile(rcvbuf::n_bytes) --读取所有字�?		ENDIF
 	ENDIF
 	CLOSE FILE myfile
 	CLR_IO_STAT(myfile)

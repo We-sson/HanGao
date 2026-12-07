@@ -24,6 +24,7 @@ internal static class Program
     [STAThread]
     private static int Main()
     {
+        Check_DefaultLanguage_UsesZhCn();
         Check_AddDataAt_WritesZero();
         Check_DayReset_SameDayOfMonth();
         Check_ResetDaily_KeepsRunningState();
@@ -68,6 +69,17 @@ internal static class Program
             _failures++;
             Console.Error.WriteLine(exception);
         }
+    }
+
+    /// <summary>WPF 控件默认语言应为 zh-cn，且重复初始化入口幂等安全。</summary>
+    private static void Check_DefaultLanguage_UsesZhCn()
+    {
+        Robot_Info_Mes.App.ConfigureDefaultLanguage();
+        Robot_Info_Mes.App.ConfigureDefaultLanguage();
+
+        var languageTag = new System.Windows.Controls.TextBlock().Language.IetfLanguageTag;
+        Check(string.Equals(languageTag, "zh-cn", StringComparison.OrdinalIgnoreCase),
+            $"WPF 默认语言应为 zh-cn，实际为 {languageTag}。");
     }
 
     private static void Check_AddDataAt_WritesZero()
@@ -263,6 +275,19 @@ internal static class Program
                 "重新读取 MES 配置时，应恢复已保存的焊接痕迹开关状态。");
             Check(restored.Mes_Digital_Simulation.Tool_Model == tool,
                 $"重新读取 MES 配置时，应恢复已保存的 Tool 型号 {tool}。");
+        }
+
+        Check(RobotSimulator.ViewModels.EnumDescriptionConverter.GetDescription(RenderQuality.Realistic)
+              == "写实机械（PBR 材质/阴影）",
+            "RenderQuality.Realistic 中文描述不符合预期。");
+        config.Mes_Digital_Simulation.Render_Quality = RenderQuality.Realistic;
+        using (var realisticSaved = new StringWriter())
+        {
+            serializer.Serialize(realisticSaved, config);
+            using var realisticXml = new StringReader(realisticSaved.ToString());
+            var restoredRealistic = (File_Int_Model)serializer.Deserialize(realisticXml)!;
+            Check(restoredRealistic.Mes_Digital_Simulation.Render_Quality == RenderQuality.Realistic,
+                "重新读取 MES 配置时，应恢复已保存的写实机械档。");
         }
 
         Check(config.Mes_Digital_Simulation.Work_Offset_X == 0

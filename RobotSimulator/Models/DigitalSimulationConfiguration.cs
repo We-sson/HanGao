@@ -57,7 +57,7 @@ namespace RobotSimulator.Models
         [ObservableProperty]
         public partial WorkKind Work_Model { get; set; }
 
-        /// <summary>MES 画质默认为高清档；极致档只在独立窗口使用，这里统一落到高清档。</summary>
+        /// <summary>MES 画质默认为高清档，支持切换至写实机械（PBR 材质/阴影）档；极致档只在独立窗口使用。</summary>
         public RenderQuality Render_Quality
         {
             get => field;

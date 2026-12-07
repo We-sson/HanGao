@@ -304,7 +304,7 @@
                             Style="{StaticResource StatusBarCaptionStyle}"
                             Text="网络 Ping" />
                         <TextBlock
-                            FontFamily="Consolas"
+                            FontFamily="Consolas, Microsoft YaHei UI"
                             FontSize="15"
                             FontWeight="SemiBold"
                             Text="{Binding Communication.KanbanClient.Ping_Latency_Text}">

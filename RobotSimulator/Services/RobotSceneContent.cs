@@ -27,6 +27,7 @@ internal sealed class RobotSceneContent : IDisposable
     readonly AIS_InteractiveContext _context;
     readonly CadModelPart?[] _parts = new CadModelPart?[JointCount + 1];
     readonly AIS_ColoredShape?[] _partDisplays = new AIS_ColoredShape?[JointCount + 1];
+    readonly IReadOnlyList<PartColorGroup>?[] _partColorGroups = new IReadOnlyList<PartColorGroup>?[JointCount + 1];
     readonly Trsf[] _partWorlds = new Trsf[JointCount + 1];
     readonly double[] _appliedJointAngles = new double[JointCount];
     bool _hasAppliedJointAngles;
@@ -36,13 +37,18 @@ internal sealed class RobotSceneContent : IDisposable
     readonly AIS_Trihedron _tcpAxes;
     readonly WeldSparkEffect _weldEffect;
     readonly WeldTrailEffect _weldTrail;
+    readonly Graphic3d_Structure _shadowBoundsAnchor;
     readonly Trsf _flangePose;
     readonly double _j23CouplingFactor;
+    readonly double _robotBaseReachRadius;
+    readonly double _robotBaseReachHeight;
 
     CadModelPart? _toolPart;
     CadModelPart? _workPart;
     AIS_ColoredShape? _toolDisplay;
     AIS_ColoredShape? _workDisplay;
+    IReadOnlyList<PartColorGroup>? _toolColorGroups;
+    IReadOnlyList<PartColorGroup>? _workColorGroups;
 
     IReadOnlyList<JointViewModel>? _joints;
     Trsf _tcpPose = Trsf.Identity;
@@ -50,6 +56,7 @@ internal sealed class RobotSceneContent : IDisposable
     Trsf _flangeWorld = Trsf.Identity;
     Trsf _tcpWorld = Trsf.Identity;
 
+    bool _realisticAppearance;
     bool _baseAxesVisible = true;
     bool _flangeAxesVisible = true;
     bool _tcpAxesVisible = true;
@@ -57,10 +64,18 @@ internal sealed class RobotSceneContent : IDisposable
     double _appliedAxisScale = double.NaN;
     bool _disposed;
 
+    /// <summary>单个颜色槽位对应的面复合体及原始 sRGB 颜色字节。</summary>
+    internal readonly record struct PartColorGroup(TopoDS_Compound Compound, byte R, byte G, byte B);
+
     /// <summary>创建并展示机器人七个连杆、三组参考坐标轴与焊接光对象。</summary>
-    RobotSceneContent(AIS_InteractiveContext context, IReadOnlyList<CadModelPart> parts, RobotConfiguration configuration)
+    RobotSceneContent(
+        AIS_InteractiveContext context,
+        IReadOnlyList<CadModelPart> parts,
+        RobotConfiguration configuration,
+        bool realisticAppearance = false)
     {
         _context = context;
+        _realisticAppearance = realisticAppearance;
         _j23CouplingFactor = configuration.J23CouplingFactor;
         var origin = configuration.FlangeOrigin;
         var orientation = configuration.FlangeOrientation;
@@ -79,7 +94,7 @@ internal sealed class RobotSceneContent : IDisposable
         for (var i = 0; i < _parts.Length; i++)
         {
             if (_parts[i] is null) continue;
-            _partDisplays[i] = CreatePartDisplay(_parts[i]!);
+            (_partDisplays[i], _partColorGroups[i]) = CreatePartDisplay(_parts[i]!, isRobotBody: true, _realisticAppearance);
             _context.Display(_partDisplays[i]!, 1, -1, false);
         }
 
@@ -88,12 +103,15 @@ internal sealed class RobotSceneContent : IDisposable
         _tcpAxes = CreateAxes(TcpAxisLength);
         _weldEffect = new WeldSparkEffect(_context);
         _weldTrail = new WeldTrailEffect(_context);
+        _shadowBoundsAnchor = new Graphic3d_Structure(_context.CurrentViewer().StructureManager());
+        (_robotBaseReachRadius, _robotBaseReachHeight) = ComputeRobotReachProfile(configuration, _parts);
 
         DisplayAxes(_baseAxes);
         DisplayAxes(_flangeAxes);
         DisplayAxes(_tcpAxes);
 
         ApplyTransforms();
+        UpdateShadowBoundsAnchor();
     }
 
     /// <summary>后台线程：读取 Base + J1～J6 的 .cad 显示缓存。</summary>
@@ -147,11 +165,14 @@ internal sealed class RobotSceneContent : IDisposable
 
     /// <summary>UI 线程：把已解析的部件包成 AIS 显示对象。</summary>
     internal static RobotSceneContent Create(
-        AIS_InteractiveContext context, IReadOnlyList<CadModelPart> parts, RobotConfiguration configuration)
+        AIS_InteractiveContext context,
+        IReadOnlyList<CadModelPart> parts,
+        RobotConfiguration configuration,
+        bool realisticAppearance = false)
     {
         if (parts.Count != JointCount + 1)
             throw new ArgumentException("机器人模型需要 Base + J1～J6 共 7 个部件。", nameof(parts));
-        return new RobotSceneContent(context, parts, configuration);
+        return new RobotSceneContent(context, parts, configuration, realisticAppearance);
     }
 
     /// <summary>更新关节状态集合并按变化连杆执行增量矩阵变换。</summary>
@@ -164,25 +185,28 @@ internal sealed class RobotSceneContent : IDisposable
     /// <summary>替换末端工具模型并同步到当前法兰世界位姿。</summary>
     internal void ReplaceTool(CadModelPart part)
     {
-        ReplaceAttachment(ref _toolPart, ref _toolDisplay, part, _flangeWorld);
+        ReplaceAttachment(ref _toolPart, ref _toolDisplay, ref _toolColorGroups, part, _flangeWorld);
+        UpdateShadowBoundsAnchor();
     }
 
     /// <summary>替换工装模型并同步到当前工装基坐标位姿。</summary>
     internal void ReplaceWork(CadModelPart part)
     {
-        ReplaceAttachment(ref _workPart, ref _workDisplay, part, _workPose);
+        ReplaceAttachment(ref _workPart, ref _workDisplay, ref _workColorGroups, part, _workPose);
+        UpdateShadowBoundsAnchor();
     }
 
     /// <summary>Tool 与 Work 共用的场景部件替换辅助方法，先注销旧图元再挂接新部件。</summary>
     void ReplaceAttachment(
         ref CadModelPart? partSlot,
         ref AIS_ColoredShape? displaySlot,
+        ref IReadOnlyList<PartColorGroup>? colorGroupSlot,
         CadModelPart part,
         Trsf initialTransform)
     {
         if (displaySlot is not null) _context.Remove(displaySlot, false);
         partSlot = part;
-        displaySlot = CreatePartDisplay(part);
+        (displaySlot, colorGroupSlot) = CreatePartDisplay(part, isRobotBody: false, _realisticAppearance);
         _context.Display(displaySlot, 1, -1, false);
         displaySlot.SetLocalTransformation(initialTransform);
     }
@@ -212,15 +236,46 @@ internal sealed class RobotSceneContent : IDisposable
     {
         if (_toolPart is not null && _toolDisplay is null)
         {
-            _toolDisplay = CreatePartDisplay(_toolPart);
+            (_toolDisplay, _toolColorGroups) = CreatePartDisplay(_toolPart, isRobotBody: false, _realisticAppearance);
             _context.Display(_toolDisplay, 1, -1, false);
         }
         if (_workPart is not null && _workDisplay is null)
         {
-            _workDisplay = CreatePartDisplay(_workPart);
+            (_workDisplay, _workColorGroups) = CreatePartDisplay(_workPart, isRobotBody: false, _realisticAppearance);
             _context.Display(_workDisplay, 1, -1, false);
         }
         ApplyTransforms();
+        UpdateShadowBoundsAnchor();
+    }
+
+    /// <summary>在写实机械（PBR 无边线）与经典 CAD（缎面带边线）外观之间原地切换，不重载几何模型。</summary>
+    internal void SetRealisticAppearance(bool realistic)
+    {
+        if (_disposed || _realisticAppearance == realistic) return;
+        _realisticAppearance = realistic;
+
+        for (var i = 0; i < _partDisplays.Length; i++)
+        {
+            if (_partDisplays[i] is { } display && _partColorGroups[i] is { } groups)
+            {
+                ApplyPartAppearance(display, groups, isRobotBody: true, realistic);
+                _context.Redisplay(display, false);
+            }
+        }
+
+        if (_toolDisplay is not null && _toolColorGroups is not null)
+        {
+            ApplyPartAppearance(_toolDisplay, _toolColorGroups, isRobotBody: false, realistic);
+            _context.Redisplay(_toolDisplay, false);
+        }
+
+        if (_workDisplay is not null && _workColorGroups is not null)
+        {
+            ApplyPartAppearance(_workDisplay, _workColorGroups, isRobotBody: false, realistic);
+            _context.Redisplay(_workDisplay, false);
+        }
+
+        UpdateShadowBoundsAnchor();
     }
 
     /// <summary>设置工具中心点（TCP）相对法兰的局部偏移并更新坐标变换。</summary>
@@ -228,6 +283,7 @@ internal sealed class RobotSceneContent : IDisposable
     {
         _tcpPose = PoseTransform(pose);
         ApplyTransforms();
+        UpdateShadowBoundsAnchor();
     }
 
     /// <summary>设置工装相对机器人基座系的整体位姿并更新坐标变换。</summary>
@@ -235,6 +291,7 @@ internal sealed class RobotSceneContent : IDisposable
     {
         _workPose = PoseTransform(pose);
         ApplyTransforms();
+        UpdateShadowBoundsAnchor();
     }
 
     /// <summary>分别控制基座、法兰与 TCP 三组参考坐标轴的显示状态。</summary>
@@ -464,41 +521,182 @@ internal sealed class RobotSceneContent : IDisposable
         return material;
     }
 
-    /// <summary>为单个 CAD 部件构造着色显示对象并按面分组恢复原始配色与边界线。</summary>
-    static AIS_ColoredShape CreatePartDisplay(CadModelPart part)
+    /// <summary>为单个 CAD 部件构造着色显示对象并缓存按颜色槽位聚合的面复合体。</summary>
+    static (AIS_ColoredShape Display, IReadOnlyList<PartColorGroup> Groups) CreatePartDisplay(
+        CadModelPart part,
+        bool isRobotBody,
+        bool realisticAppearance)
     {
         var faces = new TopTools_IndexedMapOfShape();
         TopExp.MapShapes(part.Package.Shape, TopAbs_ShapeEnum.FACE, faces);
 
-        var boundary = new Prs3d_LineAspect(CadColors.Srgb(41, 45, 51), Aspect_TypeOfLine.SOLID, 1.0);
         var display = new AIS_ColoredShape(part.Package.Shape);
-        display.SetMaterial(CreatePartMaterial());
         display.SetColor(CadColors.Srgb(255, 255, 255));
-        display.Attributes().SetFaceBoundaryAspect(boundary);
-        display.Attributes().SetFaceBoundaryDraw(true);
 
         var builder = new BRep_Builder();
-        var groups = new Dictionary<int, TopoDS_Compound>();
+        var slotCompounds = new Dictionary<int, TopoDS_Compound>();
         var faceCount = Math.Min(faces.Size(), part.Package.FaceCount);
         for (var face = 1; face <= faceCount; face++)
         {
             var slot = part.Package.ColorSlot(face);
-            if (!groups.TryGetValue(slot, out var compound))
+            if (!slotCompounds.TryGetValue(slot, out var compound))
             {
                 compound = new TopoDS_Compound();
                 builder.MakeCompound(compound);
-                groups[slot] = compound;
+                slotCompounds[slot] = compound;
             }
             builder.Add(compound, faces.FindKey(face));
         }
 
-        foreach (var group in groups)
+        var groups = new List<PartColorGroup>(slotCompounds.Count);
+        foreach (var pair in slotCompounds)
         {
-            var color = part.Package.PaletteColor(group.Key);
-            display.SetCustomColor(group.Value, color);
-            display.CustomAspects(group.Value).SetFaceBoundaryAspect(boundary);
+            var (r, g, b) = part.Package.PaletteSrgb(pair.Key);
+            groups.Add(new PartColorGroup(pair.Value, r, g, b));
         }
-        return display;
+
+        ApplyPartAppearance(display, groups, isRobotBody, realisticAppearance);
+        return (display, groups);
+    }
+
+    /// <summary>按当前外观模式为部件应用经典 CAD 材质边线或写实 PBR 材质。</summary>
+    static void ApplyPartAppearance(
+        AIS_ColoredShape display,
+        IReadOnlyList<PartColorGroup> groups,
+        bool isRobotBody,
+        bool realisticAppearance)
+    {
+        // 先清空旧子面自定义 Drawer，避免写实模式创建的独立 ShadingAspect 在切回 CAD 档后残留覆盖材质。
+        display.ClearCustomAspects();
+
+        if (!realisticAppearance)
+        {
+            var boundary = new Prs3d_LineAspect(CadColors.Srgb(41, 45, 51), Aspect_TypeOfLine.SOLID, 1.0);
+            display.SetMaterial(CreatePartMaterial());
+            display.Attributes().SetFaceBoundaryAspect(boundary);
+            display.Attributes().SetFaceBoundaryDraw(true);
+
+            for (var i = 0; i < groups.Count; i++)
+            {
+                var group = groups[i];
+                display.SetCustomColor(group.Compound, CadColors.Srgb(group.R, group.G, group.B));
+                var drawer = display.CustomAspects(group.Compound);
+                drawer.SetFaceBoundaryAspect(boundary);
+                drawer.SetFaceBoundaryDraw(true);
+            }
+            return;
+        }
+
+        display.SetMaterial(RealisticRenderStyle.CreateBasePbrMaterial());
+        display.Attributes().SetFaceBoundaryDraw(false);
+        var frostedShader = RealisticRenderStyle.GetFrostedPbrShaderProgram();
+        var useFrostedShader = frostedShader.IsDone();
+
+        for (var i = 0; i < groups.Count; i++)
+        {
+            var group = groups[i];
+            var (material, color) = RealisticRenderStyle.CreatePartGroupMaterial(
+                group.R,
+                group.G,
+                group.B,
+                isRobotBody);
+            display.SetCustomColor(group.Compound, color);
+            var drawer = display.CustomAspects(group.Compound);
+            drawer.SetFaceBoundaryDraw(false);
+            drawer.SetupOwnShadingAspect();
+            drawer.SetOwnMaterial();
+            drawer.ShadingAspect().SetMaterial(material);
+            drawer.ShadingAspect().SetColor(color);
+            // 仅把自定义磨砂着色器挂到子面 CustomAspects，保证 ClearCustomAspects() 原地剥离并避免 SetShaderProgram(null) 空引用异常。
+            if (useFrostedShader)
+                drawer.ShadingAspect().Aspect().SetShaderProgram(frostedShader);
+        }
+    }
+
+    /// <summary>
+    /// 估算机器人在全行程水平摆动与抬升姿态下的静态圆柱包容半径与高度，用于锁定写实阴影视锥。
+    /// </summary>
+    static (double ReachRadius, double ReachHeight) ComputeRobotReachProfile(
+        RobotConfiguration configuration,
+        CadModelPart?[] parts)
+    {
+        var maxPartRadius = 0.0;
+        var maxPartZ = 0.0;
+        for (var i = 0; i < parts.Length; i++)
+        {
+            var part = parts[i];
+            if (part is null || part.Bounds.IsVoid() || part.Bounds.IsOpen()) continue;
+            var min = part.Bounds.CornerMin();
+            var max = part.Bounds.CornerMax();
+            var cornerRadius = Math.Max(
+                double.Hypot(Math.Max(Math.Abs(min.X), Math.Abs(max.X)), Math.Max(Math.Abs(min.Y), Math.Abs(max.Y))),
+                1.0);
+            if (cornerRadius > maxPartRadius) maxPartRadius = cornerRadius;
+            if (max.Z > maxPartZ) maxPartZ = max.Z;
+        }
+
+        var flange = configuration.FlangeOrigin;
+        var flangeRadius = double.Hypot(flange.X, flange.Y);
+        var reachRadius = Math.Max(maxPartRadius * 1.45, Math.Max(flangeRadius * 1.65, 1100.0));
+        var reachHeight = Math.Max(maxPartZ * 1.38, Math.Max(flange.Z * 1.40, 1600.0));
+        return (reachRadius, reachHeight);
+    }
+
+    /// <summary>计算融合机器人工作包络、工具跨度与当前工装包络的静态世界空间阴影锚点包围盒。</summary>
+    (double MinX, double MinY, double MinZ, double MaxX, double MaxY, double MaxZ) ComputeShadowEnvelope()
+    {
+        var toolSpan = 0.0;
+        if (_toolPart is not null && !_toolPart.Bounds.IsVoid() && !_toolPart.Bounds.IsOpen())
+        {
+            var tMin = _toolPart.Bounds.CornerMin();
+            var tMax = _toolPart.Bounds.CornerMax();
+            toolSpan = tMin.Distance(tMax);
+        }
+
+        var reachR = _robotBaseReachRadius + toolSpan;
+        var minX = -reachR;
+        var minY = -reachR;
+        var minZ = 0.0;
+        var maxX = reachR;
+        var maxY = reachR;
+        var maxZ = _robotBaseReachHeight + toolSpan;
+
+        var bounds = GetModelBounds();
+        if (!bounds.IsVoid() && !bounds.IsOpen())
+        {
+            var bMin = bounds.CornerMin();
+            var bMax = bounds.CornerMax();
+            minX = Math.Min(minX, bMin.X);
+            minY = Math.Min(minY, bMin.Y);
+            minZ = Math.Min(minZ, bMin.Z);
+            maxX = Math.Max(maxX, bMax.X);
+            maxY = Math.Max(maxY, bMax.Y);
+            maxZ = Math.Max(maxZ, bMax.Z);
+        }
+
+        return (minX, minY, minZ, maxX, maxY, maxZ);
+    }
+
+    /// <summary>
+    /// 在写实机械档挂载仅含包围盒的空图形结构锁定方向阴影正交视锥，避免六轴运动或火星飞溅引起静物阴影抖动。
+    /// </summary>
+    void UpdateShadowBoundsAnchor()
+    {
+        if (_disposed) return;
+
+        _shadowBoundsAnchor.Clear();
+        if (!_realisticAppearance)
+        {
+            if (_shadowBoundsAnchor.IsDisplayed())
+                _shadowBoundsAnchor.Erase();
+            return;
+        }
+
+        var (minX, minY, minZ, maxX, maxY, maxZ) = ComputeShadowEnvelope();
+        var group = _shadowBoundsAnchor.NewGroup();
+        group.SetMinMaxValues(minX, minY, minZ, maxX, maxY, maxZ);
+        if (!_shadowBoundsAnchor.IsDisplayed())
+            _shadowBoundsAnchor.Display();
     }
 
     /// <summary>构造红/绿/蓝正交 XYZ 参考坐标轴图元。</summary>
@@ -563,6 +761,9 @@ internal sealed class RobotSceneContent : IDisposable
         _context.Remove(_baseAxes, false);
         _context.Remove(_flangeAxes, false);
         _context.Remove(_tcpAxes, false);
+        if (_shadowBoundsAnchor.IsDisplayed())
+            _shadowBoundsAnchor.Erase();
+        _shadowBoundsAnchor.Remove();
         _weldEffect.Dispose();
         _weldTrail.Dispose();
     }

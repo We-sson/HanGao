@@ -39,9 +39,9 @@
     <SolidColorBrush x:Key="OEE_节拍外时间_颜色" Color="#FF3E4756" />
     <SolidColorBrush x:Key="OEE_节拍外时间_浅颜色" Color="#143E4756" />
 
-    <!--  数字和中文统一使用微软正黑体，保证大屏数字与说明文字清晰。  -->
-    <FontFamily x:Key="全局_文字_数字字体">Microsoft JhengHei UI</FontFamily>
-    <FontFamily x:Key="全局_文字_中文字体">Microsoft JhengHei UI</FontFamily>
+    <!--  数字和中文优先使用微软正黑体，并显式回退到微软雅黑，避免精简系统缺失繁体字体或回退到日文表。  -->
+    <FontFamily x:Key="全局_文字_数字字体">Microsoft JhengHei UI, Microsoft YaHei UI</FontFamily>
+    <FontFamily x:Key="全局_文字_中文字体">Microsoft JhengHei UI, Microsoft YaHei UI</FontFamily>
 
     <!--  卡片和弹层共用的轻阴影，统一视觉层级并避免各页面重复参数。  -->
     <DropShadowEffect

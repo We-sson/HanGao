@@ -22,6 +22,7 @@ internal sealed class WeldSparkEffect : IDisposable
     static readonly Trsf FocusLocalOffset = CreateTranslation(0, 0, WeldFocusZ);
 
     readonly AIS_InteractiveContext _context;
+    readonly int _effectZLayer;
     readonly Random _random = new(20261202);
     readonly AIS_Shape _beamCore;
     readonly AIS_Shape _beamSheath;
@@ -56,6 +57,7 @@ internal sealed class WeldSparkEffect : IDisposable
     public WeldSparkEffect(AIS_InteractiveContext context)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
+        _effectZLayer = RealisticRenderStyle.EnsureWeldEffectZLayer(_context.CurrentViewer());
 
         _beamCore = CreateGlowingShape(
             new BRepPrimAPI_MakeCone(1.1, 0.5, WeldFocusZ).Shape(),
@@ -111,7 +113,9 @@ internal sealed class WeldSparkEffect : IDisposable
 
         foreach (var obj in _allObjects)
         {
+            obj.SetInfiniteState(true);
             _context.Display(obj, 1, -1, false);
+            _context.SetZLayer(obj, _effectZLayer);
             _context.Erase(obj, false);
         }
 
@@ -131,7 +135,11 @@ internal sealed class WeldSparkEffect : IDisposable
         {
             ResetSparks();
             foreach (var obj in _allObjects)
+            {
+                obj.SetInfiniteState(true);
                 _context.Display(obj, 1, -1, false);
+                _context.SetZLayer(obj, _effectZLayer);
+            }
         }
         else
         {
@@ -320,6 +328,7 @@ internal sealed class WeldSparkEffect : IDisposable
         var aspect = drawer.ShadingAspect().Aspect();
         aspect.SetShadingModel(Graphic3d_TypeOfShadingModel.Unlit);
         aspect.SetInteriorColor(color);
+        display.SetInfiniteState(true);
         return display;
     }
 

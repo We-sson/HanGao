@@ -43,6 +43,11 @@ internal static class MesViewportChecks
             });
         }
 
+        Check(((FontFamily)app.Resources["全局_文字_中文字体"]).Source.Contains("Microsoft YaHei UI", StringComparison.OrdinalIgnoreCase),
+            "全局_文字_中文字体 未包含 Microsoft YaHei UI 回退。");
+        Check(((FontFamily)app.Resources["全局_文字_数字字体"]).Source.Contains("Microsoft YaHei UI", StringComparison.OrdinalIgnoreCase),
+            "全局_文字_数字字体 未包含 Microsoft YaHei UI 回退。");
+
         var config = new File_Int_Model();
         config.Mes_Digital_Simulation.Robot_Model = RobotModelKind.KR_10_R1440_2;
         config.Mes_Digital_Simulation.Work_Model = WorkKind.DoubleSpotWelding;
@@ -119,6 +124,12 @@ internal static class MesViewportChecks
             await WaitAsync(() => !viewer.IsVisible, () => "切回当月数据后三维视口仍显示。");
             // 三个监视弹层共用一个控件，逐个打开确认状态条、正文绑定和 DataContext 继承。
             await CheckMonitorPopupsAsync(window, vm);
+            var consolasBlocks = Descendants(window).OfType<TextBlock>()
+                .Where(text => text.FontFamily.Source.Contains("Consolas", StringComparison.OrdinalIgnoreCase))
+                .ToArray();
+            Check(consolasBlocks.Length > 0, "Client_Window 中未找到使用 Consolas 字体的 TextBlock。");
+            Check(consolasBlocks.All(text => text.FontFamily.Source.Contains("Microsoft YaHei UI", StringComparison.OrdinalIgnoreCase)),
+                "Client_Window 中使用 Consolas 的 TextBlock 未包含 Microsoft YaHei UI 回退。");
             tab.SelectedIndex = 1;
             await WaitAsync(() => viewer.IsVisible && InteractiveContext.Current?.ViewportController?.V3dView?.Window()?.IsMapped() == true,
                 () => "重新打开三维标签后模型窗口未恢复。");
@@ -494,6 +505,10 @@ internal static class MesViewportChecks
                     $"二级菜单分组 {sectionNames[section]} 滑块行为 {sectionSliders} 条，期望 {expectedSlidersPerSection[section]} 条。");
                 if (section == 2)
                 {
+                    var qualityCombo = Descendants(panels[2]).OfType<ComboBox>().Single();
+                    var qualityItems = qualityCombo.ItemsSource.Cast<RenderQuality>().ToArray();
+                    Check(qualityItems.SequenceEqual([RenderQuality.Performance, RenderQuality.Balanced, RenderQuality.High, RenderQuality.Realistic]),
+                        $"MES 画面显示画质下拉选项与预期不符：{string.Join(", ", qualityItems)}。");
                     int displayToggles = Descendants(panels[2]).OfType<Toggle_Field_Row>().Count();
                     Check(displayToggles == 5, $"画面显示分组开关行为 {displayToggles} 条，期望 5 条。");
                 }
@@ -564,6 +579,10 @@ internal static class MesViewportChecks
             monitor.UpdateLayout();
             var text = Descendants(monitor).OfType<TextBox>().Single();
             Check(ReferenceEquals(monitor.DataContext, expectedPanel), $"监视弹层 {name} 未绑定到预期监控面板模型。");
+            Check(text.FontFamily.Source.Contains("Microsoft YaHei UI", StringComparison.OrdinalIgnoreCase),
+                $"监视弹层 {name} 的字体未包含 Microsoft YaHei UI 回退：{text.FontFamily.Source}。");
+            Check(string.Equals(text.Language.IetfLanguageTag, "zh-cn", StringComparison.OrdinalIgnoreCase),
+                $"监视弹层 {name} 的语言应为 zh-cn，实际为 {text.Language.IetfLanguageTag}。");
             Check(text.GetBindingExpression(TextBox.TextProperty)?.ParentBinding.Path?.Path == nameof(TextMonitorPanel.ContentText),
                 $"监视弹层 {name} 的正文绑定路径不是 {nameof(TextMonitorPanel.ContentText)}。");
             Check(text.Text == (expectedPanel.ContentText ?? string.Empty), $"监视弹层 {name} 的正文没有传入只读文本框。");

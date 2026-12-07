@@ -345,6 +345,7 @@
                                                 <x:Static Member="Sim:RenderQuality.Performance" />
                                                 <x:Static Member="Sim:RenderQuality.Balanced" />
                                                 <x:Static Member="Sim:RenderQuality.High" />
+                                                <x:Static Member="Sim:RenderQuality.Realistic" />
                                             </x:Array>
                                         </ComboBox.ItemsSource>
                                     </ComboBox>

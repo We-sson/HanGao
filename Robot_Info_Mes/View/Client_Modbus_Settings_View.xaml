@@ -348,7 +348,7 @@
                                     <TextBlock
                                         HorizontalAlignment="Stretch"
                                         VerticalAlignment="Center"
-                                        FontFamily="Consolas"
+                                        FontFamily="Consolas, Microsoft YaHei UI"
                                         TextAlignment="Center"
                                         Text="{Binding FormatText}" />
                                 </DataTemplate>

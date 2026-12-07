@@ -5,6 +5,9 @@ using Roboto_Socket_Library.Model;
 using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
 using System.IO;
+using System.Runtime.ExceptionServices;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Text;
 using System.Xml;
 using System.Xml.Serialization;
@@ -106,6 +109,8 @@ namespace Robot_Info_Mes.Model
     public class File_Xml_Model
     {
         private static readonly ConcurrentDictionary<string, object> FileWriteLocks = new(StringComparer.OrdinalIgnoreCase);
+        private static readonly SecurityIdentifier BuiltinUsersSid = new(WellKnownSidType.BuiltinUsersSid, null);
+        private static readonly ConcurrentDictionary<string, byte> EnsuredSharedDirectories = new(StringComparer.OrdinalIgnoreCase);
 
         /// <summary>
         /// 创建持久化服务实例；所有操作均为静态方法，构造函数仅为兼容既有用法保留。
@@ -258,6 +263,12 @@ namespace Robot_Info_Mes.Model
             _ => throw new Exception("读取文件地址类型错误！"),
         };
 
+        /// <summary>返回公共应用数据目录下本软件的配置与数据根目录。</summary>
+        internal static string GetAppDataRootPath() => Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
+            "HanGao",
+            "Robot_Info_Mes");
+
         /// <summary>
         /// 根据模型类型获取 XML 文件夹或完整文件路径。
         /// </summary>
@@ -268,15 +279,13 @@ namespace Robot_Info_Mes.Model
         public static string GetXml_Path<T1>(Get_Xml_File_Enum Get_Xml_File)
         {
             // CommonApplicationData 对应 Windows ProgramData，多用户运行时共享同一份现场配置和报表。
-            string rootPath = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
-                "HanGao",
-                "Robot_Info_Mes");
+            string rootPath = GetAppDataRootPath();
             (string folderName, string fileName) = GetXmlRelativeLocation<T1>();
             string folderPath = Path.Combine(rootPath, folderName);
             string filePath = Path.Combine(folderPath, fileName);
 
-            Directory.CreateDirectory(folderPath);
+            EnsureSharedDirectory(rootPath);
+            EnsureSharedDirectory(folderPath);
 
             return Get_Xml_File switch
             {
@@ -329,7 +338,7 @@ namespace Robot_Info_Mes.Model
         }
 
         /// <summary>
-        /// 将序列化 XML 字节写入指定路径：先校验目标文件是否可写（若为只读/隐藏/系统则清除并验证可写），再原子替换。
+        /// 将序列化 XML 字节写入指定路径：确保共享目录与新文件具备 Users 修改权限，清除阻塞属性后原子替换目标文件。
         /// </summary>
         internal static void Write_Xml_Bytes_To_Path(string filePath, byte[] bytes)
         {
@@ -343,10 +352,10 @@ namespace Robot_Info_Mes.Model
                 {
                     if (!string.IsNullOrEmpty(folderPath))
                     {
-                        Directory.CreateDirectory(folderPath);
+                        EnsureSharedDirectory(folderPath);
                     }
 
-                    EnsureFileWritable(fullPath);
+                    ClearBlockingFileAttributes(fullPath);
 
                     string tempPath = $"{fullPath}.{Guid.NewGuid():N}.tmp";
                     try
@@ -362,7 +371,10 @@ namespace Robot_Info_Mes.Model
                             fs.Write(bytes, 0, bytes.Length);
                         }
 
-                        File.Move(tempPath, fullPath, overwrite: true);
+                        // 在原子替换前确保新文件对本机 Users 可修改，防止管理员保存一次后锁死普通用户。
+                        TryGrantFileUsersModifyAccess(tempPath);
+
+                        ReplaceTargetFile(tempPath, fullPath, bytes);
                     }
                     finally
                     {
@@ -372,6 +384,10 @@ namespace Robot_Info_Mes.Model
                         }
                     }
                 }
+                catch (UnauthorizedAccessException e)
+                {
+                    throw new Exception(BuildAccessDeniedMessage(fullPath, e), e);
+                }
                 catch (Exception e)
                 {
                     throw new Exception("保存文件失败！,原因：" + e.Message, e);
@@ -380,7 +396,7 @@ namespace Robot_Info_Mes.Model
         }
 
         /// <summary>清除目标文件的只读、隐藏或系统属性，避免原子替换前写入被拒绝。</summary>
-        private static void EnsureFileWritable(string filePath)
+        private static void ClearBlockingFileAttributes(string filePath)
         {
             if (!File.Exists(filePath))
             {
@@ -394,9 +410,154 @@ namespace Robot_Info_Mes.Model
                 FileAttributes updated = attributes & ~blocking;
                 File.SetAttributes(filePath, updated == 0 ? FileAttributes.Normal : updated);
             }
+        }
 
-            // 显式校验目标文件当前是否处于可写状态。
-            using var _ = new FileStream(filePath, FileMode.Open, FileAccess.Write, FileShare.Read);
+        /// <summary>优先通过临时文件原子替换目标；若仅有写权限而无删除权限，则回退为原位覆盖写入。</summary>
+        private static void ReplaceTargetFile(string tempPath, string fullPath, byte[] bytes)
+        {
+            try
+            {
+                File.Move(tempPath, fullPath, overwrite: true);
+            }
+            catch (UnauthorizedAccessException moveException) when (File.Exists(fullPath))
+            {
+                try
+                {
+                    using (var fs = new FileStream(
+                        fullPath,
+                        FileMode.Open,
+                        FileAccess.Write,
+                        FileShare.Read,
+                        bufferSize: 4096,
+                        options: FileOptions.WriteThrough))
+                    {
+                        fs.Write(bytes, 0, bytes.Length);
+                        fs.SetLength(bytes.Length);
+                    }
+
+                    TryGrantFileUsersModifyAccess(fullPath);
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    ExceptionDispatchInfo.Capture(moveException).Throw();
+                }
+            }
+        }
+
+        /// <summary>构造带排查指引的访问被拒提示，便于现场定位 ProgramData 目录或文件所有者权限问题。</summary>
+        private static string BuildAccessDeniedMessage(string fullPath, UnauthorizedAccessException exception)
+        {
+            string rootPath = GetAppDataRootPath();
+            string targetDir = fullPath.StartsWith(rootPath, StringComparison.OrdinalIgnoreCase)
+                ? rootPath
+                : (Path.GetDirectoryName(fullPath) ?? fullPath);
+            return $"保存文件失败！,原因：{exception.Message}（可能由管理员或其他 Windows 账号创建导致无写入权限，请以管理员身份运行一次软件，或执行 icacls \"{targetDir}\" /grant \"*S-1-5-32-545:(OI)(CI)M\" /T 修复目录权限）";
+        }
+
+        /// <summary>确保目录存在，并尽量为本机 Users 组授予可继承的修改权限以支持多用户与非提权共享读写。</summary>
+        internal static void EnsureSharedDirectory(string directoryPath)
+        {
+            string fullDir = Path.GetFullPath(directoryPath);
+            bool existed = Directory.Exists(fullDir);
+            Directory.CreateDirectory(fullDir);
+
+            if (!existed || EnsuredSharedDirectories.TryAdd(fullDir, 0))
+            {
+                TryGrantDirectoryUsersModifyAccess(fullDir);
+                EnsuredSharedDirectories.TryAdd(fullDir, 0);
+            }
+        }
+
+        private static void TryGrantDirectoryUsersModifyAccess(string directoryPath)
+        {
+            var dirInfo = new DirectoryInfo(directoryPath);
+            TryGrantUsersModifyAccess(
+                dirInfo.GetAccessControl,
+                dirInfo.SetAccessControl,
+                InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit);
+        }
+
+        private static void TryGrantFileUsersModifyAccess(string filePath)
+        {
+            var fileInfo = new FileInfo(filePath);
+            TryGrantUsersModifyAccess(
+                fileInfo.GetAccessControl,
+                fileInfo.SetAccessControl,
+                InheritanceFlags.None);
+        }
+
+        private static void TryGrantUsersModifyAccess<TSecurity>(
+            Func<TSecurity> getSecurity,
+            Action<TSecurity> setSecurity,
+            InheritanceFlags inheritance)
+            where TSecurity : FileSystemSecurity
+        {
+            if (!OperatingSystem.IsWindows())
+            {
+                return;
+            }
+
+            bool requireInheritance = inheritance != InheritanceFlags.None;
+            try
+            {
+                TSecurity security = getSecurity();
+                if (HasUsersModifyAccess(security, requireInheritance))
+                {
+                    return;
+                }
+
+                security.AddAccessRule(new FileSystemAccessRule(
+                    BuiltinUsersSid,
+                    FileSystemRights.Modify,
+                    inheritance,
+                    PropagationFlags.None,
+                    AccessControlType.Allow));
+                setSecurity(security);
+            }
+            catch (UnauthorizedAccessException)
+            {
+            }
+            catch (PlatformNotSupportedException)
+            {
+            }
+        }
+
+        private static bool HasUsersModifyAccess(FileSystemSecurity security, bool requireInheritance)
+        {
+            AuthorizationRuleCollection rules = security.GetAccessRules(
+                includeExplicit: true,
+                includeInherited: true,
+                typeof(SecurityIdentifier));
+
+            foreach (AuthorizationRule rawRule in rules)
+            {
+                if (rawRule is not FileSystemAccessRule rule
+                    || rule.AccessControlType != AccessControlType.Allow
+                    || !BuiltinUsersSid.Equals(rule.IdentityReference))
+                {
+                    continue;
+                }
+
+                if ((rule.FileSystemRights & FileSystemRights.Modify) != FileSystemRights.Modify)
+                {
+                    continue;
+                }
+
+                if (!requireInheritance)
+                {
+                    return true;
+                }
+
+                const InheritanceFlags fullInheritance =
+                    InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit;
+                if ((rule.InheritanceFlags & fullInheritance) == fullInheritance
+                    && (rule.PropagationFlags & (PropagationFlags.InheritOnly | PropagationFlags.NoPropagateInherit)) == 0)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         /// <summary>

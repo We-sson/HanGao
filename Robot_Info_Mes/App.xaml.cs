@@ -4,6 +4,7 @@ using LiveChartsCore.SkiaSharpView;
 using Robot_Info_Mes.Model;
 using SkiaSharp;
 using System.Windows;
+using System.Windows.Markup;
 using Application = System.Windows.Application;
 
 namespace Robot_Info_Mes
@@ -13,6 +14,26 @@ namespace Robot_Info_Mes
     /// </summary>
     public sealed partial class App : Application
     {
+        private static int _defaultLanguageConfigured;
+
+        static App() => ConfigureDefaultLanguage();
+
+        /// <summary>
+        /// 将 WPF 控件默认语言设为简体中文，确保全局字体回退命中简体中文字体而非默认日文表；
+        /// 重复调用幂等安全，供应用启动与测试进程共用。
+        /// </summary>
+        internal static void ConfigureDefaultLanguage()
+        {
+            if (Interlocked.Exchange(ref _defaultLanguageConfigured, 1) != 0)
+            {
+                return;
+            }
+
+            FrameworkElement.LanguageProperty.OverrideMetadata(
+                typeof(FrameworkElement),
+                new FrameworkPropertyMetadata(XmlLanguage.GetLanguage("zh-CN")));
+        }
+
         /// <summary>
         /// 在任何页面创建图表前完成 LiveCharts 全局配置，并装载 App.xaml 中的共享资源。
         /// </summary>

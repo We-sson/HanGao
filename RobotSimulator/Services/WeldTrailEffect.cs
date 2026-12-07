@@ -38,6 +38,7 @@ internal sealed class WeldTrailEffect : IDisposable
     static readonly (double Cos, double Sin)[] RingAngles = CreateRingAngles();
 
     readonly Graphic3d_Structure _structure;
+    readonly int _effectZLayer;
     readonly Graphic3d_AspectFillArea3d _aspect;
     readonly List<TrailStroke> _strokes = [];
 
@@ -70,7 +71,11 @@ internal sealed class WeldTrailEffect : IDisposable
     public WeldTrailEffect(AIS_InteractiveContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        _structure = new Graphic3d_Structure(context.CurrentViewer().StructureManager());
+        var viewer = context.CurrentViewer();
+        _effectZLayer = RealisticRenderStyle.EnsureWeldEffectZLayer(viewer);
+        _structure = new Graphic3d_Structure(viewer.StructureManager());
+        _structure.SetInfiniteState(true);
+        _structure.SetZLayer(_effectZLayer);
         _aspect = CreateBeadAspect();
     }
 
@@ -437,6 +442,8 @@ internal sealed class WeldTrailEffect : IDisposable
         }
 
         _structure.Clear();
+        _structure.SetInfiniteState(true);
+        _structure.SetZLayer(_effectZLayer);
         var group = _structure.NewGroup();
         group.SetGroupPrimitivesAspect(_aspect);
         group.AddPrimitiveArray(triangles);

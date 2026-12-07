@@ -115,7 +115,7 @@ public sealed class RobotViewerOptions
     }
 }
 
-/// <summary>三维视口的多重采样抗锯齿、灯光着色及分辨率档位。</summary>
+/// <summary>三维视口的多重采样抗锯齿、灯光着色、物理材质与分辨率档位。</summary>
 public enum RenderQuality
 {
     /// <summary>两倍多重采样与默认双灯，兼顾低配显卡。</summary>
@@ -133,6 +133,10 @@ public enum RenderQuality
     /// <summary>八倍多重采样叠加三点棚拍灯光与 1.5 倍超采样；显卡不支持时由驱动自动降级。</summary>
     [Description("极致（8× MSAA + 灯光/超采样）")]
     Ultra,
+
+    /// <summary>八倍多重采样叠加 PBR 物理材质、工业棚拍环境反射、实时方向阴影与 Filmic 色调映射，呈现写实机械质感。</summary>
+    [Description("写实机械（PBR 材质/阴影）")]
+    Realistic,
 }
 
 /// <summary>内置机器人型号；枚举名用于代码选择，资源标识由特性固定，所属品牌由内嵌机器人配置文件定义。</summary>

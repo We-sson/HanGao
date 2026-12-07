@@ -61,17 +61,17 @@ VAR
     myfile            : FILE              --Socket 通讯文件句柄
 
     -------------------------------------------------
-    mes_mode          : STRING[16]        --机器人模式 Run / Error / T1
-    mes_prog          : STRING[32]        --清洗后的当前运行程序名称
-    mes_st_a          : STRING[8]         --A工位运行状态 TRUE / FALSE
-    mes_st_b          : STRING[8]         --B工位运行状态 TRUE / FALSE
-    mes_st_c          : STRING[8]         --C工位运行状态 TRUE / FALSE
-    mes_st_d          : STRING[8]         --D工位运行状态 TRUE / FALSE
-    mes_weld          : STRING[8]         --焊接/激光开关状态 TRUE / FALSE
+    mes_ProgramState  : STRING[30]        --机器人模式 Run / Error / T1（沿用旧版同名同长，避免 .VR 冲突）
+    mes_ProgramName   : STRING[30]        --清洗后的当前运行程序名称（沿用旧版同名同长）
+    mes_Station_A_State : STRING[30]      --A工位运行状态 TRUE / FALSE（沿用旧版同名同长）
+    mes_Station_B_State : STRING[30]      --B工位运行状态 TRUE / FALSE（沿用旧版同名同长）
+    mes_Station_C_State : STRING[30]      --C工位运行状态 TRUE / FALSE（沿用旧版同名同长）
+    mes_Station_D_State : STRING[30]      --D工位运行状态 TRUE / FALSE（沿用旧版同名同长）
+    mes_Weld_State    : STRING[30]        --焊接/激光开关状态 TRUE / FALSE
     raw_prog          : STRING[64]        --系统变量读取到的原始程序名
     jnt_str           : STRING[96]        --J1~J6 六轴关节角度拼接字符串（带前导逗号）
     -------------------------------------------------
-    write_data        : STRING[200]       --待发送的整帧 ASCII 报文缓冲区
+    writeData         : STRING[200]       --待发送的整帧 ASCII 报文缓冲区（沿用旧版同名同长）
 
 -- 文本清洗：过滤未初始化值、空格、控制字符及协议分隔符（',' ':' ';'），防止破坏帧结构
 ROUTINE CLEAN_TEXT(raw_s : STRING; fallback : STRING; max_len : INTEGER) : STRING
@@ -289,47 +289,47 @@ LOOP::
 
     -- 机器人状态获取（对齐旧版现场逻辑：FAULT 仅在与 AUTO 同时为 ON 时上报 Error，防止 T1 松开使能误报警）
     IF (UOUT[UOUT_FAULT_NO] = ON) AND (DOUT[DOUT_AUTO_NO] = ON) THEN
-        mes_mode = 'Error'
+        mes_ProgramState = 'Error'
     ELSE
         IF (UOUT[UOUT_PROGRUN_NO] = ON) AND (DOUT[DOUT_AUTO_NO] = ON) THEN
-            mes_mode = 'Run'
+            mes_ProgramState = 'Run'
         ELSE
-            mes_mode = 'T1'               --含待机及 T1 手动试运行，避免出现空模式字段
+            mes_ProgramState = 'T1'       --含待机及 T1 手动试运行，避免出现空模式字段
         ENDIF
     ENDIF
 
     -- 读取当前主程序名（若尚未就绪则回退为 UNKNOWN）
     GET_VAR(curr_prog_entry, '*SYSTEM*', '$ALM_IF.$CURR_PROG', raw_prog, status)
     IF status <> 0 THEN
-        mes_prog = 'UNKNOWN'
+        mes_ProgramName = 'UNKNOWN'
     ELSE
-        mes_prog = CLEAN_TEXT(raw_prog, 'UNKNOWN', 30)
+        mes_ProgramName = CLEAN_TEXT(raw_prog, 'UNKNOWN', 30)
     ENDIF
 
     -- 工位运行状态（A/B/C/D 四工位）与焊接/激光开关
     -- 工位1
-    mes_st_a = BOOL_TO_STR(FLG[FLG_STATION_A] = ON)
+    mes_Station_A_State = BOOL_TO_STR(FLG[FLG_STATION_A] = ON)
     -- 工位2
-    mes_st_b = BOOL_TO_STR(FLG[FLG_STATION_B] = ON)
+    mes_Station_B_State = BOOL_TO_STR(FLG[FLG_STATION_B] = ON)
     -- 工位3
-    mes_st_c = BOOL_TO_STR(FLG[FLG_STATION_C] = ON)
+    mes_Station_C_State = BOOL_TO_STR(FLG[FLG_STATION_C] = ON)
     -- 工位4
-    mes_st_d = BOOL_TO_STR(FLG[FLG_STATION_D] = ON)
+    mes_Station_D_State = BOOL_TO_STR(FLG[FLG_STATION_D] = ON)
     -- 焊接/激光开关
-    mes_weld = BOOL_TO_STR(READ_WELD_STATE)
+    mes_Weld_State = BOOL_TO_STR(READ_WELD_STATE)
 
     -- 清空并拼接发送报文：前 9 字段 +（成功读取时附加 J1~J6 六轴）+ ';' 结束符
-    write_data = MES_VISION_MODEL + ':' + MES_ROBOT_TYPE + ',' + mes_mode + ','
-    write_data = write_data + mes_prog + ',' + MES_PROCESS_NAME + ','
-    write_data = write_data + mes_st_a + ',' + mes_st_b + ','
-    write_data = write_data + mes_st_c + ',' + mes_st_d + ',' + mes_weld
+    writeData = MES_VISION_MODEL + ':' + MES_ROBOT_TYPE + ',' + mes_ProgramState + ','
+    writeData = writeData + mes_ProgramName + ',' + MES_PROCESS_NAME + ','
+    writeData = writeData + mes_Station_A_State + ',' + mes_Station_B_State + ','
+    writeData = writeData + mes_Station_C_State + ',' + mes_Station_D_State + ',' + mes_Weld_State
     IF READ_JOINTS(jnt_str) THEN
-        write_data = write_data + jnt_str
+        writeData = writeData + jnt_str
     ENDIF
-    write_data = write_data + CHR(59)
+    writeData = writeData + CHR(59)
 
     -- 发送数据并检查写入状态
-    WRITE myfile(write_data)
+    WRITE myfile(writeData)
     status = IO_STATUS(myfile)
     IF status <> 0 THEN
         WRITE('C2:WriteError ', status, CR)

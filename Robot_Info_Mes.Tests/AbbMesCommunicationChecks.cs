@@ -4,6 +4,8 @@ using System.IO;
 using System.Net;
 using System.Net.Sockets;
 using System.Reflection;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Text;
 using Macad.Occt;
 using Robot_Info_Mes.Model;
@@ -293,6 +295,46 @@ internal static class AbbMesCommunicationChecks
         Directory.CreateDirectory(tempDir);
         try
         {
+            static bool HasUsersModifyRule(FileSystemSecurity security, bool requireInheritance)
+            {
+                var usersSid = new SecurityIdentifier(WellKnownSidType.BuiltinUsersSid, null);
+                foreach (AuthorizationRule rawRule in security.GetAccessRules(true, true, typeof(SecurityIdentifier)))
+                {
+                    if (rawRule is not FileSystemAccessRule rule
+                        || rule.AccessControlType != AccessControlType.Allow
+                        || !usersSid.Equals(rule.IdentityReference)
+                        || (rule.FileSystemRights & FileSystemRights.Modify) != FileSystemRights.Modify)
+                    {
+                        continue;
+                    }
+
+                    if (!requireInheritance)
+                        return true;
+
+                    const InheritanceFlags inheritAll = InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit;
+                    if ((rule.InheritanceFlags & inheritAll) == inheritAll
+                        && (rule.PropagationFlags & (PropagationFlags.InheritOnly | PropagationFlags.NoPropagateInherit)) == 0)
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            static void LockOnlyReadAndExecute(FileSystemSecurity security, SecurityIdentifier owner)
+            {
+                security.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
+                foreach (FileSystemAccessRule rule in security.GetAccessRules(true, false, typeof(SecurityIdentifier)))
+                    security.RemoveAccessRule(rule);
+                security.AddAccessRule(new FileSystemAccessRule(owner, FileSystemRights.ReadAndExecute, AccessControlType.Allow));
+            }
+
+            static void RestoreFullControl(FileSystemSecurity security, SecurityIdentifier owner)
+            {
+                security.SetAccessRuleProtection(isProtected: false, preserveInheritance: false);
+                security.AddAccessRule(new FileSystemAccessRule(owner, FileSystemRights.FullControl, AccessControlType.Allow));
+            }
+
             string targetPath = Path.Combine(tempDir, "Configs", "Configs_Data.Xml");
 
             var cfg1 = new File_Int_Model();
@@ -303,6 +345,12 @@ internal static class AbbMesCommunicationChecks
             File_Xml_Model.Write_Xml_Bytes_To_Path(targetPath, bytes1);
             Check(File.Exists(targetPath) && File.ReadAllBytes(targetPath).SequenceEqual(bytes1),
                 "首次写入 XML 配置字节不一致。");
+
+            string configDir = Path.GetDirectoryName(targetPath)!;
+            Check(HasUsersModifyRule(new DirectoryInfo(configDir).GetAccessControl(), requireInheritance: true),
+                "配置目录未授予 BuiltinUsers 可继承修改权限。");
+            Check(HasUsersModifyRule(new FileInfo(targetPath).GetAccessControl(), requireInheritance: false),
+                "保存的 XML 文件未授予 BuiltinUsers 修改权限。");
 
             // 仅设置 ReadOnly（不含 Archive 位）时，保存前应解除只读并正常写入。
             File.SetAttributes(targetPath, FileAttributes.ReadOnly);
@@ -338,14 +386,92 @@ internal static class AbbMesCommunicationChecks
                 .ToArray();
             Task.WaitAll(tasks);
 
-            string configDir = Path.GetDirectoryName(targetPath)!;
             Check(!Directory.EnumerateFiles(configDir, "*.tmp").Any(), "XML 安全保存后遗留了临时文件。");
             string finalText = File.ReadAllText(targetPath, Encoding.UTF8);
             Check(finalText.Contains("<File_Int_Model>", StringComparison.Ordinal)
                 && finalText.Contains("</File_Int_Model>", StringComparison.Ordinal),
                 "并发保存后的 XML 内容损坏。");
 
-            Console.WriteLine("PASS: XML persistence (fixed ProgramData path, ReadOnly clear & writable check, 16-thread writes, zero tmp leftovers)");
+            // 场景 A：旧目标文件仅有只读权限（模拟其他账号创建），但父目录允许替换时，应直接原子替换并自愈 Users 权限。
+            SecurityIdentifier currentUser = WindowsIdentity.GetCurrent().User!;
+            string restrictedDir = Path.Combine(tempDir, "RestrictedFileCase");
+            string restrictedTarget = Path.Combine(restrictedDir, "Configs_Data.Xml");
+            File_Xml_Model.Write_Xml_Bytes_To_Path(restrictedTarget, bytes1);
+            var restrictedFileInfo = new FileInfo(restrictedTarget);
+            FileSecurity restrictedSecurity = restrictedFileInfo.GetAccessControl();
+            LockOnlyReadAndExecute(restrictedSecurity, currentUser);
+            restrictedFileInfo.SetAccessControl(restrictedSecurity);
+            try
+            {
+                File_Xml_Model.Write_Xml_Bytes_To_Path(restrictedTarget, bytes2);
+                Check(File.ReadAllBytes(restrictedTarget).SequenceEqual(bytes2),
+                    "父目录可写但旧文件缺少写权限时应通过原子替换完成保存。");
+                Check(HasUsersModifyRule(new FileInfo(restrictedTarget).GetAccessControl(), requireInheritance: false),
+                    "原子替换后新文件未恢复 BuiltinUsers 修改权限。");
+            }
+            finally
+            {
+                if (File.Exists(restrictedTarget))
+                {
+                    var cleanupInfo = new FileInfo(restrictedTarget);
+                    FileSecurity cleanupSecurity = cleanupInfo.GetAccessControl();
+                    RestoreFullControl(cleanupSecurity, currentUser);
+                    cleanupInfo.SetAccessControl(cleanupSecurity);
+                }
+            }
+
+            // 场景 B：目录和文件都拒绝写入时，应抛出含 icacls 目录修复提示的异常，且不残留临时文件。
+            string lockedDir = Path.Combine(tempDir, "LockedDirCase");
+            string lockedTarget = Path.Combine(lockedDir, "Configs_Data.Xml");
+            File_Xml_Model.Write_Xml_Bytes_To_Path(lockedTarget, bytes1);
+            var lockedDirInfo = new DirectoryInfo(lockedDir);
+            var lockedFileInfo = new FileInfo(lockedTarget);
+            try
+            {
+                FileSecurity lockedFileSecurity = lockedFileInfo.GetAccessControl();
+                LockOnlyReadAndExecute(lockedFileSecurity, currentUser);
+                lockedFileInfo.SetAccessControl(lockedFileSecurity);
+
+                DirectorySecurity lockedDirSecurity = lockedDirInfo.GetAccessControl();
+                LockOnlyReadAndExecute(lockedDirSecurity, currentUser);
+                lockedDirInfo.SetAccessControl(lockedDirSecurity);
+
+                Exception? accessError = null;
+                try
+                {
+                    File_Xml_Model.Write_Xml_Bytes_To_Path(lockedTarget, bytes2);
+                }
+                catch (Exception ex)
+                {
+                    accessError = ex;
+                }
+
+                Check(accessError is not null && accessError.InnerException is UnauthorizedAccessException,
+                    "目录与文件均禁止写入时应保留 UnauthorizedAccessException 内部异常。");
+                Check(accessError!.Message.StartsWith("保存文件失败！,原因：", StringComparison.Ordinal)
+                    && accessError.Message.Contains("icacls", StringComparison.Ordinal)
+                    && accessError.Message.Contains(lockedDir, StringComparison.OrdinalIgnoreCase),
+                    $"权限不足错误未输出 icacls 目录排查指引：{accessError.Message}");
+                Check(!Directory.EnumerateFiles(lockedDir, "*.tmp").Any(),
+                    "访问被拒路径上不应残留临时文件。");
+            }
+            finally
+            {
+                if (Directory.Exists(lockedDir))
+                {
+                    DirectorySecurity dirRestore = lockedDirInfo.GetAccessControl();
+                    RestoreFullControl(dirRestore, currentUser);
+                    lockedDirInfo.SetAccessControl(dirRestore);
+                }
+                if (File.Exists(lockedTarget))
+                {
+                    FileSecurity fileRestore = lockedFileInfo.GetAccessControl();
+                    RestoreFullControl(fileRestore, currentUser);
+                    lockedFileInfo.SetAccessControl(fileRestore);
+                }
+            }
+
+            Console.WriteLine("PASS: XML persistence (fixed ProgramData path, Users Modify ACL, ReadOnly clear, restricted-file replace, 16-thread writes, access-denied guidance)");
         }
         finally
         {
