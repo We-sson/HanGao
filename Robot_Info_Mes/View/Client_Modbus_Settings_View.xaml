@@ -8,6 +8,7 @@
     xmlns:View="clr-namespace:Robot_Info_Mes.View"
     d:DataContext="{d:DesignInstance Type=Modbus:RobotModbusFeature,
                                      IsDesignTimeCreatable=False}"
+    Height="720"
     mc:Ignorable="d">
 
     <UserControl.Resources>
@@ -88,8 +89,8 @@
         </Style>
     </UserControl.Resources>
 
-    <!--  Modbus 弹层：940x720 固定尺寸，标题右侧带服务端状态，页脚为点位维护操作栏；直接绑定 RobotModbusFeature。  -->
-    <Grid Width="940" Height="720">
+    <!--  Modbus 弹层：默认 940x720 尺寸且受宿主 MaxHeight 约束自动收缩点位表区域，标题右侧带服务端状态，页脚为点位维护操作栏；直接绑定 RobotModbusFeature。  -->
+    <Grid Width="940">
         <Grid.RowDefinitions>
             <RowDefinition Height="60" />
             <RowDefinition Height="*" />

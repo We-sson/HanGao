@@ -67,7 +67,12 @@ namespace Robot_Info_Mes.ViewModel
             var robotSocket = new Socket_Robot_Info_Parameters_Model();
             Monitor = new MonitorFeature(robotSocket, () => File_Int_Parameters.Mes_Run_Parameters.Socket_Robot_Model);
             ProductionFeature? production = null;
-            Simulation = new SimulationFeature(File_Int_Parameters, Monitor, () => production?.ClearLatestAxes());
+            Topbar = new ClientTopbarFeature();
+            Simulation = new SimulationFeature(
+                File_Int_Parameters,
+                Monitor,
+                () => production?.ClearLatestAxes(),
+                offline ? static _ => { } : null);
             production = new ProductionFeature(File_Int_Parameters, Simulation, Monitor);
             Production = production;
             Communication = new CommunicationFeature(File_Int_Parameters, robotSocket, Production, Monitor, SaveGlobalSettings);
@@ -112,6 +117,9 @@ namespace Robot_Info_Mes.ViewModel
 
         /// <summary>窗口 Closing 事件命令；取消关闭并在清理完成后重新关闭。</summary>
         public IRelayCommand<CancelEventArgs> WindowClosingCommand { get; }
+
+        /// <summary>采集端顶部菜单、状态细节与设置/监视弹层交互状态协调器。</summary>
+        public ClientTopbarFeature Topbar { get; }
 
         /// <summary>客户端生产节拍、OEE 曲线、产量统计与设备状态功能。</summary>
         public ProductionFeature Production { get; }

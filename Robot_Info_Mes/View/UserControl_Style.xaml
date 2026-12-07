@@ -7,6 +7,7 @@
     <!--  全局共享的值转换器，供主窗口与各 UserControl 直接引用。  -->
     <simCtrl:EnumDescriptionConverter x:Key="EnumDescriptionConverter" />
     <mesView:IndexEqualsConverter x:Key="IndexEqualsConverter" />
+    <mesView:PopupMaxHeightConverter x:Key="PopupMaxHeightConverter" />
     <!--
         跨页面通用控件模板。PART_* 名称是 WPF 控件契约，不能随意改名；
         TemplateBinding 负责把调用方颜色、边框、对齐和内容传入自定义外观。

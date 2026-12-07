@@ -39,6 +39,7 @@ internal static class Program
         Check_TrendChart_SeriesSectionsAndAxesStayAligned();
         Check_Snapshot_RetainsRobotCycleList();
         Check_ModbusServerHost_PublishesLiveDelegateValues();
+        Check_PopupMaxHeightConverter();
         RobotAxisValidationChecks.Run();
         AbbMesCommunicationChecks.RunProtocolChecks();
         AbbMesCommunicationChecks.RunXmlPersistenceChecks();
@@ -562,6 +563,28 @@ internal static class Program
         finally
         {
             host.DisposeAsync().AsTask().GetAwaiter().GetResult();
+        }
+    }
+
+    /// <summary>弹层最大高度转换器应保留底部留白、钳制最小高度，并在无效输入时退回无限制。</summary>
+    private static void Check_PopupMaxHeightConverter()
+    {
+        var converter = new Robot_Info_Mes.View.PopupMaxHeightConverter();
+        var culture = System.Globalization.CultureInfo.InvariantCulture;
+
+        double normal = (double)converter.Convert(758.0, typeof(double), null!, culture);
+        Check(Math.Abs(normal - 746.0) < 1e-6,
+            $"工作区高度 758 时弹层 MaxHeight 应为 746，实际为 {normal}。");
+
+        double clamped = (double)converter.Convert(200.0, typeof(double), null!, culture);
+        Check(Math.Abs(clamped - 320.0) < 1e-6,
+            $"工作区高度 200 时弹层 MaxHeight 应钳制到 320，实际为 {clamped}。");
+
+        foreach (object? invalid in new object?[] { 0.0, double.NaN, null })
+        {
+            double fallback = (double)converter.Convert(invalid!, typeof(double), null!, culture);
+            Check(double.IsPositiveInfinity(fallback),
+                $"无效工作区高度 {invalid ?? "null"} 应返回 PositiveInfinity，实际为 {fallback}。");
         }
     }
 

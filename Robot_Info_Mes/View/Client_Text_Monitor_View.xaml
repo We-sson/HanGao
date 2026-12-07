@@ -8,12 +8,12 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     d:DataContext="{d:DesignInstance Type=ViewModel:TextMonitorPanel,
                                      IsDesignTimeCreatable=False}"
+    Height="450"
     mc:Ignorable="d">
 
     <!--  通用只读文本监视弹层卡片，统一承载通信接收报文、通信发送报文与运行日志；直接绑定 TextMonitorPanel。  -->
     <Border
         Width="1000"
-        Height="450"
         Background="{DynamicResource 全局_背景_蓝颜色}"
         BorderBrush="#C5CED9"
         BorderThickness="3"

@@ -2,15 +2,17 @@
     x:Class="Robot_Info_Mes.Client_Window"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:HanGaoModbus="clr-namespace:HanGao.RobotInfo.Modbus;assembly=HanGao.RobotInfo.Modbus"
     xmlns:Robot="clr-namespace:Roboto_Socket_Library.Model;assembly=Roboto_Socket_Library"
     xmlns:View="clr-namespace:Robot_Info_Mes.View"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:i="http://schemas.microsoft.com/xaml/behaviors"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:viewer="clr-namespace:RobotSimulator.Controls;assembly=RobotSimulator"
+    xmlns:vm="clr-namespace:Robot_Info_Mes.ViewModel"
     Title="{Binding Window_Version, StringFormat={}设备运行状态读取上位机 V{0}}"
-    MinWidth="1440"
-    MinHeight="1000"
+    MinWidth="960"
+    MinHeight="640"
     d:Height="1000"
     d:Width="1920"
     DataContext="{Binding Robot_Info_VM, Source={StaticResource ViewModelLocator}}"
@@ -23,7 +25,7 @@
         </i:EventTrigger>
     </i:Interaction.Triggers>
     <Window.Resources>
-        <!--  工作区切换器已移至顶部命令栏居中，此处隐藏 TabPanel 头部，保留 TabControl 结构与页面按需卸载语义。  -->
+        <!--  视图切换胶囊，置于单行顶栏居中。  -->
         <Style x:Key="Client_Workspace_SwitchItem" TargetType="{x:Type RadioButton}">
             <Setter Property="Height" Value="28" />
             <Setter Property="MinWidth" Value="92" />
@@ -91,13 +93,9 @@
                 </Setter.Value>
             </Setter>
         </Style>
-        <Style x:Key="StatusBarDividerStyle" TargetType="Border">
-            <Setter Property="Margin" Value="0,2" />
-            <Setter Property="Background" Value="#DDE3E9" />
-        </Style>
         <Style x:Key="StatusBarCaptionStyle" TargetType="TextBlock">
             <Setter Property="FontFamily" Value="{DynamicResource 全局_文字_中文字体}" />
-            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontSize" Value="12" />
             <Setter Property="Foreground" Value="#8793A2" />
         </Style>
         <Style x:Key="CommandBarPopupStyle" TargetType="Popup">
@@ -105,110 +103,427 @@
             <Setter Property="Placement" Value="Bottom" />
             <Setter Property="PopupAnimation" Value="Fade" />
             <Setter Property="StaysOpen" Value="False" />
+            <Setter Property="VerticalOffset" Value="4" />
+        </Style>
+        <!--  顶栏下拉菜单项通用按钮样式，统一左对齐与悬停高亮。  -->
+        <Style x:Key="TopbarMenuItemButtonStyle" TargetType="Button">
+            <Setter Property="Height" Value="34" />
+            <Setter Property="Padding" Value="10,0" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FontFamily" Value="{DynamicResource 全局_文字_中文字体}" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Foreground" Value="{DynamicResource 全局_背景_蓝颜色}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border
+                            x:Name="ItemBorder"
+                            Padding="{TemplateBinding Padding}"
+                            Background="{TemplateBinding Background}"
+                            CornerRadius="6">
+                            <ContentPresenter
+                                HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ItemBorder" Property="Background" Value="#DCE6F1" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="ItemBorder" Property="Background" Value="#C8D7E8" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <!--  顶栏右侧 S1 精简通讯状态胶囊按钮。  -->
+        <Style x:Key="StatusCapsuleToggleStyle" TargetType="ToggleButton">
+            <Setter Property="Height" Value="34" />
+            <Setter Property="Padding" Value="10,0" />
+            <Setter Property="Background" Value="White" />
+            <Setter Property="BorderBrush" Value="#CFD7E0" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Effect" Value="{DynamicResource 全局背景阴影}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border
+                            x:Name="CapsuleBorder"
+                            Padding="{TemplateBinding Padding}"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="8">
+                            <StackPanel Orientation="Horizontal">
+                                <ContentPresenter VerticalAlignment="Center" />
+                                <Border
+                                    x:Name="Arrow"
+                                    Width="6"
+                                    Height="6"
+                                    Margin="8,-2,0,0"
+                                    VerticalAlignment="Center"
+                                    BorderBrush="#8793A2"
+                                    BorderThickness="0,0,1.5,1.5"
+                                    RenderTransformOrigin="0.5,0.5">
+                                    <Border.RenderTransform>
+                                        <RotateTransform Angle="45" />
+                                    </Border.RenderTransform>
+                                </Border>
+                            </StackPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="CapsuleBorder" Property="BorderBrush" Value="{DynamicResource 全局_按钮_蓝颜色}" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="CapsuleBorder" Property="Background" Value="#F6F8FA" />
+                                <Setter TargetName="CapsuleBorder" Property="BorderBrush" Value="{DynamicResource 全局_背景_蓝颜色}" />
+                                <Setter TargetName="Arrow" Property="Margin" Value="8,3,0,0" />
+                                <Setter TargetName="Arrow" Property="RenderTransform">
+                                    <Setter.Value>
+                                        <RotateTransform Angle="225" />
+                                    </Setter.Value>
+                                </Setter>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="StatusDetailCardStyle" TargetType="Border">
+            <Setter Property="Background" Value="White" />
+            <Setter Property="BorderBrush" Value="#D5DCE4" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="10,8" />
         </Style>
     </Window.Resources>
+
     <Grid Background="{DynamicResource 全局_背景_白颜色}">
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition />
-        </Grid.ColumnDefinitions>
-
         <Grid.RowDefinitions>
-            <RowDefinition Height="60" />
-            <RowDefinition Height=" auto" />
-            <!--  主业务区占用剩余高度，底部三维模型继续向下占满。  -->
+            <!--  单行极简顶栏（48px 常驻）  -->
+            <RowDefinition Height="48" />
+            <!--  主工作区占满全部剩余空间；三维仿真页以视口铺满。  -->
             <RowDefinition Height="*" />
-
         </Grid.RowDefinitions>
 
-        <!--  顶栏：应用标识、页面标题和 Client→Server 实时连接状态。  -->
+        <!--  顶部单行极简栏：左（品牌+收拢菜单）、中（页面切换胶囊）、右（S1 精简通讯状态胶囊）  -->
+        <Border
+            Grid.Row="0"
+            Background="{DynamicResource 全局_按钮_白颜色}"
+            BorderBrush="#CFD7E0"
+            BorderThickness="0,0,0,1">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
 
+                <!--  左区：应用图标 + 参数配置下拉 + 运行监视下拉，以及各对应的弹出层  -->
+                <StackPanel
+                    x:Name="Set_UI"
+                    Grid.Column="0"
+                    Margin="14,0,0,0"
+                    VerticalAlignment="Center"
+                    Orientation="Horizontal">
+                    <TextBlock
+                        VerticalAlignment="Center"
+                        FontFamily="{DynamicResource 全局_图标库}"
+                        FontSize="24"
+                        Foreground="{DynamicResource 全局_按钮_蓝颜色}"
+                        Text="&#xe641;" />
 
-        <Grid Grid.Row=" 0" Grid.Column=" 0">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition />
-                <ColumnDefinition />
-                <ColumnDefinition Width="auto" />
-            </Grid.ColumnDefinitions>
+                    <Border
+                        Width="1"
+                        Height="20"
+                        Margin="12,0,10,0"
+                        VerticalAlignment="Center"
+                        Background="#CBD5E1" />
 
-            <TextBlock
-                Grid.Row="0"
-                Grid.Column="0"
-                Margin="20,0,20,0"
-                HorizontalAlignment="Left"
-                VerticalAlignment="Center"
-                FontFamily="{DynamicResource 全局_图标库}"
-                FontSize="32"
-                Foreground="{DynamicResource 全局_按钮_蓝颜色}"
-                Text="&#xe641;" />
+                    <!--  参数配置下拉菜单  -->
+                    <ToggleButton
+                        x:Name="SettingsMenuButton"
+                        Width="96"
+                        Height="34"
+                        Content="参数配置"
+                        IsChecked="{Binding Topbar.IsSettingsMenuOpen, Mode=TwoWay}"
+                        Style="{StaticResource PopupCompareButtonStyle}" />
+                    <Popup
+                        x:Name="SettingsMenuPopup"
+                        DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}"
+                        IsOpen="{Binding Topbar.IsSettingsMenuOpen, Mode=TwoWay}"
+                        PlacementTarget="{Binding ElementName=SettingsMenuButton}"
+                        Style="{StaticResource CommandBarPopupStyle}">
+                        <Border
+                            Width="206"
+                            Padding="6"
+                            Background="{DynamicResource 全局_按钮_白颜色}"
+                            BorderBrush="{DynamicResource 全局_背景_蓝颜色}"
+                            BorderThickness="2"
+                            CornerRadius="8"
+                            Effect="{DynamicResource 全局背景阴影}">
+                            <StackPanel Orientation="Vertical">
+                                <Button
+                                    x:Name="CommunicationSettingsButton"
+                                    Command="{Binding Topbar.OpenPopupCommand}"
+                                    CommandParameter="{x:Static vm:ClientTopbarPopup.CommunicationSettings}"
+                                    Style="{StaticResource TopbarMenuItemButtonStyle}">
+                                    <Grid>
+                                        <TextBlock HorizontalAlignment="Left" Text="通信设置" />
+                                        <TextBlock
+                                            HorizontalAlignment="Right"
+                                            FontSize="12"
+                                            Foreground="#65758A"
+                                            Text="协议·IP" />
+                                    </Grid>
+                                </Button>
+                                <Button
+                                    x:Name="ModbusSettingsButton"
+                                    Command="{Binding Topbar.OpenPopupCommand}"
+                                    CommandParameter="{x:Static vm:ClientTopbarPopup.ModbusSettings}"
+                                    Style="{StaticResource TopbarMenuItemButtonStyle}">
+                                    <Grid>
+                                        <TextBlock HorizontalAlignment="Left" Text="Modbus服务端" />
+                                        <TextBlock
+                                            HorizontalAlignment="Right"
+                                            FontSize="12"
+                                            Foreground="#65758A"
+                                            Text="点位·端口" />
+                                    </Grid>
+                                </Button>
+                                <Button
+                                    x:Name="ProcessSettingsButton"
+                                    Command="{Binding Topbar.OpenPopupCommand}"
+                                    CommandParameter="{x:Static vm:ClientTopbarPopup.ProcessSettings}"
+                                    Style="{StaticResource TopbarMenuItemButtonStyle}">
+                                    <Grid>
+                                        <TextBlock HorizontalAlignment="Left" Text="工艺设置" />
+                                        <TextBlock
+                                            HorizontalAlignment="Right"
+                                            FontSize="12"
+                                            Foreground="#65758A"
+                                            Text="节拍·OEE" />
+                                    </Grid>
+                                </Button>
+                                <Border
+                                    Height="1"
+                                    Margin="6,4"
+                                    Background="#D5DCE4" />
+                                <Button
+                                    x:Name="SimulationSettingsButton"
+                                    Command="{Binding Topbar.OpenPopupCommand}"
+                                    CommandParameter="{x:Static vm:ClientTopbarPopup.SimulationSettings}"
+                                    FontWeight="SemiBold"
+                                    Style="{StaticResource TopbarMenuItemButtonStyle}">
+                                    <Grid>
+                                        <TextBlock HorizontalAlignment="Left" Text="仿真设置" />
+                                        <TextBlock
+                                            HorizontalAlignment="Right"
+                                            FontSize="12"
+                                            FontWeight="Normal"
+                                            Foreground="{DynamicResource 全局_按钮_蓝颜色}"
+                                            Text="模型·画面" />
+                                    </Grid>
+                                </Button>
+                            </StackPanel>
+                        </Border>
+                    </Popup>
 
-            <TextBlock
-                Grid.Row="0"
-                Grid.Column="1"
-                Margin="0,0,0,0"
-                HorizontalAlignment="Center"
-                VerticalAlignment="Center"
-                FontFamily="{DynamicResource 全局_文字_中文字体}"
-                FontSize="32"
-                Foreground="{DynamicResource 全局_按钮_蓝颜色}"
-                Text="设备OEE状态读取页面" />
+                    <!--  四个设置弹层完整复用既有视图，挂靠在参数配置菜单按钮下方。  -->
+                    <Popup
+                        x:Name="CommunicationSettingsPopup"
+                        DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}"
+                        IsOpen="{Binding Topbar.IsCommunicationSettingsOpen, Mode=TwoWay}"
+                        PlacementTarget="{Binding ElementName=SettingsMenuButton}"
+                        Style="{StaticResource CommandBarPopupStyle}">
+                        <View:Client_Communication_Settings_View
+                            MaxHeight="{Binding ActualHeight, ElementName=WorkspaceTabControl, Converter={StaticResource PopupMaxHeightConverter}}"
+                            DataContext="{Binding Communication}" />
+                    </Popup>
+                    <Popup
+                        x:Name="ModbusSettingsPopup"
+                        DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}"
+                        IsOpen="{Binding Topbar.IsModbusSettingsOpen, Mode=TwoWay}"
+                        PlacementTarget="{Binding ElementName=SettingsMenuButton}"
+                        Style="{StaticResource CommandBarPopupStyle}">
+                        <View:Client_Modbus_Settings_View
+                            MaxHeight="{Binding ActualHeight, ElementName=WorkspaceTabControl, Converter={StaticResource PopupMaxHeightConverter}}"
+                            DataContext="{Binding Modbus}" />
+                    </Popup>
+                    <Popup
+                        x:Name="ProcessSettingsPopup"
+                        DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}"
+                        IsOpen="{Binding Topbar.IsProcessSettingsOpen, Mode=TwoWay}"
+                        PlacementTarget="{Binding ElementName=SettingsMenuButton}"
+                        Style="{StaticResource CommandBarPopupStyle}">
+                        <View:Client_Process_Settings_View
+                            MaxHeight="{Binding ActualHeight, ElementName=WorkspaceTabControl, Converter={StaticResource PopupMaxHeightConverter}}"
+                            DataContext="{Binding Process}" />
+                    </Popup>
+                    <Popup
+                        x:Name="SimulationSettingsPopup"
+                        DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}"
+                        IsOpen="{Binding Topbar.IsSimulationSettingsOpen, Mode=TwoWay}"
+                        PlacementTarget="{Binding ElementName=SettingsMenuButton}"
+                        Style="{StaticResource CommandBarPopupStyle}">
+                        <View:Client_Simulation_Settings_View
+                            MaxHeight="{Binding ActualHeight, ElementName=WorkspaceTabControl, Converter={StaticResource PopupMaxHeightConverter}}"
+                            DataContext="{Binding Simulation}" />
+                    </Popup>
 
-            <!--  Client 与 Server 看板之间的实际通信状态。  -->
-            <Border
-                Grid.Row="0"
-                Grid.Column="2"
-                Height=" 50"
-                Margin="0,0,5,0"
-                HorizontalAlignment="Right"
-                VerticalAlignment="Center"
-                Panel.ZIndex="2"
-                Background="White"
-                BorderBrush="#D5DCE4"
-                BorderThickness="1"
-                CornerRadius="9"
-                Effect="{DynamicResource 全局背景阴影}">
+                    <!--  运行监视下拉菜单  -->
+                    <ToggleButton
+                        x:Name="MonitorMenuButton"
+                        Width="96"
+                        Height="34"
+                        Margin="4,0,0,0"
+                        Content="运行监视"
+                        IsChecked="{Binding Topbar.IsMonitorMenuOpen, Mode=TwoWay}"
+                        Style="{StaticResource PopupCompareButtonStyle}" />
+                    <Popup
+                        x:Name="MonitorMenuPopup"
+                        DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}"
+                        IsOpen="{Binding Topbar.IsMonitorMenuOpen, Mode=TwoWay}"
+                        PlacementTarget="{Binding ElementName=MonitorMenuButton}"
+                        Style="{StaticResource CommandBarPopupStyle}">
+                        <Border
+                            Width="172"
+                            Padding="6"
+                            Background="{DynamicResource 全局_按钮_白颜色}"
+                            BorderBrush="{DynamicResource 全局_背景_蓝颜色}"
+                            BorderThickness="2"
+                            CornerRadius="8"
+                            Effect="{DynamicResource 全局背景阴影}">
+                            <StackPanel Orientation="Vertical">
+                                <Button
+                                    x:Name="ReceiveMonitorButton"
+                                    Command="{Binding Topbar.OpenPopupCommand}"
+                                    CommandParameter="{x:Static vm:ClientTopbarPopup.ReceiveMonitor}"
+                                    Style="{StaticResource TopbarMenuItemButtonStyle}">
+                                    <Grid>
+                                        <TextBlock HorizontalAlignment="Left" Text="通信接收" />
+                                        <Ellipse
+                                            Width="8"
+                                            Height="8"
+                                            HorizontalAlignment="Right"
+                                            VerticalAlignment="Center"
+                                            Fill="#2C8659" />
+                                    </Grid>
+                                </Button>
+                                <Button
+                                    x:Name="SendMonitorButton"
+                                    Command="{Binding Topbar.OpenPopupCommand}"
+                                    CommandParameter="{x:Static vm:ClientTopbarPopup.SendMonitor}"
+                                    Style="{StaticResource TopbarMenuItemButtonStyle}">
+                                    <Grid>
+                                        <TextBlock HorizontalAlignment="Left" Text="通信发送" />
+                                        <Ellipse
+                                            Width="8"
+                                            Height="8"
+                                            HorizontalAlignment="Right"
+                                            VerticalAlignment="Center"
+                                            Fill="#3979A8" />
+                                    </Grid>
+                                </Button>
+                                <Button
+                                    x:Name="LogMonitorButton"
+                                    Command="{Binding Topbar.OpenPopupCommand}"
+                                    CommandParameter="{x:Static vm:ClientTopbarPopup.LogMonitor}"
+                                    Style="{StaticResource TopbarMenuItemButtonStyle}">
+                                    <Grid>
+                                        <TextBlock HorizontalAlignment="Left" Text="运行日志" />
+                                        <TextBlock
+                                            HorizontalAlignment="Right"
+                                            FontSize="12"
+                                            Foreground="#65758A"
+                                            Text="500条" />
+                                    </Grid>
+                                </Button>
+                            </StackPanel>
+                        </Border>
+                    </Popup>
 
-                <Grid Margin="10,0,0,0">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="105" />
-                        <ColumnDefinition Width="1" />
-                        <ColumnDefinition Width="auto" />
-                        <ColumnDefinition Width="1" />
-                        <ColumnDefinition Width="auto" />
-                        <ColumnDefinition Width="1" />
-                        <ColumnDefinition Width="auto" />
-                        <ColumnDefinition Width="1" />
-                        <ColumnDefinition Width="auto" />
-                        <ColumnDefinition Width="1" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
+                    <!--  三个只读监视弹层复用 Client_Text_Monitor_View。  -->
+                    <Popup
+                        x:Name="ReceiveMonitorPopup"
+                        DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}"
+                        IsOpen="{Binding Topbar.IsReceiveMonitorOpen, Mode=TwoWay}"
+                        PlacementTarget="{Binding ElementName=MonitorMenuButton}"
+                        Style="{StaticResource CommandBarPopupStyle}">
+                        <View:Client_Text_Monitor_View
+                            MaxHeight="{Binding ActualHeight, ElementName=WorkspaceTabControl, Converter={StaticResource PopupMaxHeightConverter}}"
+                            DataContext="{Binding Monitor.Receive}" />
+                    </Popup>
+                    <Popup
+                        x:Name="SendMonitorPopup"
+                        DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}"
+                        IsOpen="{Binding Topbar.IsSendMonitorOpen, Mode=TwoWay}"
+                        PlacementTarget="{Binding ElementName=MonitorMenuButton}"
+                        Style="{StaticResource CommandBarPopupStyle}">
+                        <View:Client_Text_Monitor_View
+                            MaxHeight="{Binding ActualHeight, ElementName=WorkspaceTabControl, Converter={StaticResource PopupMaxHeightConverter}}"
+                            DataContext="{Binding Monitor.Send}" />
+                    </Popup>
+                    <Popup
+                        x:Name="LogMonitorPopup"
+                        DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}"
+                        IsOpen="{Binding Topbar.IsLogMonitorOpen, Mode=TwoWay}"
+                        PlacementTarget="{Binding ElementName=MonitorMenuButton}"
+                        Style="{StaticResource CommandBarPopupStyle}">
+                        <View:Client_Text_Monitor_View
+                            MaxHeight="{Binding ActualHeight, ElementName=WorkspaceTabControl, Converter={StaticResource PopupMaxHeightConverter}}"
+                            DataContext="{Binding Monitor.Log}" />
+                    </Popup>
+                </StackPanel>
 
-                    <StackPanel VerticalAlignment="Center" Orientation="Horizontal">
-                        <Grid
-                            Width="18"
-                            Height="18"
-                            Margin="0,0,10,0">
-                            <Ellipse>
-                                <Ellipse.Style>
-                                    <Style TargetType="Ellipse">
-                                        <Setter Property="Fill" Value="#E1E7ED" />
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding Communication.KanbanClient.Socket_Client_Type_State}" Value="{x:Static Robot:Socket_Robot_Type_Enum.Connecting}">
-                                                <Setter Property="Fill" Value="#DCEAF7" />
-                                            </DataTrigger>
-                                            <DataTrigger Binding="{Binding Communication.KanbanClient.Socket_Client_Type_State}" Value="{x:Static Robot:Socket_Robot_Type_Enum.Ready}">
-                                                <Setter Property="Fill" Value="#D9F0E3" />
-                                            </DataTrigger>
-                                            <DataTrigger Binding="{Binding Communication.KanbanClient.Socket_Client_Type_State}" Value="{x:Static Robot:Socket_Robot_Type_Enum.Working}">
-                                                <Setter Property="Fill" Value="#F7E8C4" />
-                                            </DataTrigger>
-                                            <DataTrigger Binding="{Binding Communication.KanbanClient.Socket_Client_Type_State}" Value="{x:Static Robot:Socket_Robot_Type_Enum.Error}">
-                                                <Setter Property="Fill" Value="#F6D9D4" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Ellipse.Style>
-                            </Ellipse>
-                            <Ellipse Width="10" Height="10">
+                <!--  中区：视图切换胶囊（当月数据 | 三维仿真）  -->
+                <Border
+                    Grid.Column="1"
+                    Padding="3"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Background="#CCFFFFFF"
+                    BorderBrush="#CBD5E1"
+                    BorderThickness="2"
+                    CornerRadius="10">
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton
+                            Content="当月数据"
+                            IsChecked="{Binding IsSelected, ElementName=MonthlyTrendTab, Mode=TwoWay}"
+                            Style="{StaticResource Client_Workspace_SwitchItem}" />
+                        <RadioButton
+                            Content="三维仿真"
+                            IsChecked="{Binding IsSelected, ElementName=SimulationTab, Mode=TwoWay}"
+                            Style="{StaticResource Client_Workspace_SwitchItem}" />
+                    </StackPanel>
+                </Border>
+
+                <!--  右区：S1 精简通讯状态胶囊 + 点击展开完整 6 项明细弹层  -->
+                <StackPanel
+                    Grid.Column="2"
+                    Margin="0,0,12,0"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Center"
+                    Orientation="Horizontal">
+                    <ToggleButton
+                        x:Name="StatusCapsuleButton"
+                        IsChecked="{Binding Topbar.IsStatusDetailOpen, Mode=TwoWay}"
+                        Style="{StaticResource StatusCapsuleToggleStyle}"
+                        ToolTip="点击查看看板、Ping、Modbus 与 SCADA 完整通讯明细">
+                        <StackPanel Orientation="Horizontal">
+                            <!--  看板连接 + Ping  -->
+                            <Ellipse
+                                Width="8"
+                                Height="8"
+                                Margin="0,0,6,0"
+                                VerticalAlignment="Center">
                                 <Ellipse.Style>
                                     <Style TargetType="Ellipse">
                                         <Setter Property="Fill" Value="#8793A2" />
@@ -229,393 +544,446 @@
                                     </Style>
                                 </Ellipse.Style>
                             </Ellipse>
-                        </Grid>
-
-                        <StackPanel Margin="0,0,5,0" VerticalAlignment="Center">
                             <TextBlock
-                                Style="{StaticResource StatusBarCaptionStyle}"
-                                Text="看板连接状态" />
-                            <TextBlock
+                                VerticalAlignment="Center"
                                 FontFamily="{DynamicResource 全局_文字_中文字体}"
-                                FontSize="15"
-                                FontWeight="SemiBold"
-                                ToolTip="{Binding Communication.KanbanClient.Last_Communication_Error}">
+                                FontSize="12"
+                                FontWeight="SemiBold">
                                 <TextBlock.Style>
                                     <Style TargetType="TextBlock">
                                         <Setter Property="Foreground" Value="#65758A" />
-                                        <Setter Property="Text" Value="等待连接" />
+                                        <Setter Property="Text" Value="看板待连" />
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding Communication.KanbanClient.Socket_Client_Type_State}" Value="{x:Static Robot:Socket_Robot_Type_Enum.Connecting}">
                                                 <Setter Property="Foreground" Value="#3979A8" />
-                                                <Setter Property="Text" Value="连接中" />
+                                                <Setter Property="Text" Value="看板连中" />
                                             </DataTrigger>
                                             <DataTrigger Binding="{Binding Communication.KanbanClient.Socket_Client_Type_State}" Value="{x:Static Robot:Socket_Robot_Type_Enum.Ready}">
                                                 <Setter Property="Foreground" Value="#286E4A" />
-                                                <Setter Property="Text" Value="已连接" />
+                                                <Setter Property="Text" Value="看板" />
                                             </DataTrigger>
                                             <DataTrigger Binding="{Binding Communication.KanbanClient.Socket_Client_Type_State}" Value="{x:Static Robot:Socket_Robot_Type_Enum.Working}">
                                                 <Setter Property="Foreground" Value="#946814" />
-                                                <Setter Property="Text" Value="发送数据中" />
+                                                <Setter Property="Text" Value="看板传输" />
                                             </DataTrigger>
                                             <DataTrigger Binding="{Binding Communication.KanbanClient.Socket_Client_Type_State}" Value="{x:Static Robot:Socket_Robot_Type_Enum.Error}">
                                                 <Setter Property="Foreground" Value="#A14335" />
-                                                <Setter Property="Text" Value="重连中" />
+                                                <Setter Property="Text" Value="看板重连" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <TextBlock
+                                Margin="5,0,0,0"
+                                VerticalAlignment="Center"
+                                FontFamily="Consolas, Microsoft YaHei UI"
+                                FontSize="12"
+                                FontWeight="SemiBold"
+                                Text="{Binding Communication.KanbanClient.Ping_Latency_Text}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Foreground" Value="#65758A" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Communication.KanbanClient.Ping_Is_Reachable}" Value="True">
+                                                <Setter Property="Foreground" Value="#286E4A" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Communication.KanbanClient.Ping_Is_Reachable}" Value="False">
+                                                <Setter Property="Foreground" Value="#A14335" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+
+                            <Border
+                                Width="1"
+                                Height="14"
+                                Margin="9,0"
+                                VerticalAlignment="Center"
+                                Background="#DDE3E9" />
+
+                            <!--  Modbus / SCADA 状态  -->
+                            <Ellipse
+                                Width="8"
+                                Height="8"
+                                Margin="0,0,6,0"
+                                VerticalAlignment="Center">
+                                <Ellipse.Style>
+                                    <Style TargetType="Ellipse">
+                                        <Setter Property="Fill" Value="#8793A2" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Modbus.ModbusServerIsRunning}" Value="False">
+                                                <Setter Property="Fill" Value="#BD5141" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Modbus.ModbusServerIsRunning}" Value="True">
+                                                <Setter Property="Fill" Value="#3979A8" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Modbus.ModbusScadaIsConnected}" Value="True">
+                                                <Setter Property="Fill" Value="#2C8659" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Ellipse.Style>
+                            </Ellipse>
+                            <TextBlock
+                                VerticalAlignment="Center"
+                                FontFamily="{DynamicResource 全局_文字_中文字体}"
+                                FontSize="12"
+                                FontWeight="SemiBold">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Foreground" Value="#65758A" />
+                                        <Setter Property="Text" Value="Modbus 未启" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Modbus.ModbusServerIsRunning}" Value="False">
+                                                <Setter Property="Foreground" Value="#A14335" />
+                                                <Setter Property="Text" Value="{Binding Modbus.ModbusServerStateText, StringFormat={}Modbus {0}}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Modbus.ModbusServerIsRunning}" Value="True">
+                                                <Setter Property="Foreground" Value="#3979A8" />
+                                                <Setter Property="Text" Value="SCADA 待连" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Modbus.ModbusScadaIsConnected}" Value="True">
+                                                <Setter Property="Foreground" Value="#286E4A" />
+                                                <Setter Property="Text" Value="SCADA 已连" />
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
                                 </TextBlock.Style>
                             </TextBlock>
                         </StackPanel>
-                    </StackPanel>
+                    </ToggleButton>
 
-                    <Border Grid.Column="1" Style="{StaticResource StatusBarDividerStyle}" />
+                    <!--  完整 6 项通讯明细卡片 Popover（零信息丢失）  -->
+                    <Popup
+                        x:Name="StatusDetailPopup"
+                        DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}"
+                        HorizontalOffset="-165"
+                        IsOpen="{Binding Topbar.IsStatusDetailOpen, Mode=TwoWay}"
+                        PlacementTarget="{Binding ElementName=StatusCapsuleButton}"
+                        Style="{StaticResource CommandBarPopupStyle}">
+                        <Border
+                            Width="380"
+                            Background="{DynamicResource 全局_背景_白颜色}"
+                            BorderBrush="{DynamicResource 全局_背景_蓝颜色}"
+                            BorderThickness="3"
+                            CornerRadius="12"
+                            Effect="{DynamicResource 全局背景阴影}">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
 
-                    <StackPanel
-                        Grid.Column="2"
-                        Margin="5,0,5,0"
-                        VerticalAlignment="Center">
+                                <Border
+                                    Grid.Row="0"
+                                    Padding="14,10"
+                                    Background="{DynamicResource 全局_背景_蓝颜色}"
+                                    CornerRadius="8,8,0,0">
+                                    <Grid>
+                                        <TextBlock
+                                            HorizontalAlignment="Left"
+                                            VerticalAlignment="Center"
+                                            FontFamily="{DynamicResource 全局_文字_中文字体}"
+                                            FontSize="14"
+                                            FontWeight="SemiBold"
+                                            Foreground="{DynamicResource 全局_按钮_白颜色}"
+                                            Text="通讯与链路实时状态" />
+                                        <TextBlock
+                                            HorizontalAlignment="Right"
+                                            VerticalAlignment="Center"
+                                            FontFamily="{DynamicResource 全局_文字_中文字体}"
+                                            FontSize="12"
+                                            Foreground="#C6D2DF"
+                                            Text="完整 6 项明细" />
+                                    </Grid>
+                                </Border>
 
-                        <TextBlock
-                            FontSize="13"
-                            FontWeight="SemiBold"
-                            Style="{StaticResource StatusBarCaptionStyle}"
-                            Text="OEE 看板服务器信息" />
-                        <TextBlock
-                            FontFamily="{DynamicResource 全局_文字_数字字体}"
-                            FontSize="14"
-                            Foreground="#8A96A5">
-                            <TextBlock.Text>
-                                <MultiBinding StringFormat="{}{0}:{1}">
-                                    <Binding Path="Communication.RunParameters.Sever_Mes_Info_IP" />
-                                    <Binding Path="Communication.RunParameters.Sever_Mes_Info_Port" />
-                                </MultiBinding>
-                            </TextBlock.Text>
-                        </TextBlock>
-                    </StackPanel>
+                                <Grid Grid.Row="1" Margin="10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition />
+                                        <ColumnDefinition Width="8" />
+                                        <ColumnDefinition />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="8" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="8" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="8" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
 
-                    <Border Grid.Column="3" Style="{StaticResource StatusBarDividerStyle}" />
+                                    <!--  1. 看板连接状态  -->
+                                    <Border
+                                        Grid.Row="0"
+                                        Grid.Column="0"
+                                        Style="{StaticResource StatusDetailCardStyle}"
+                                        ToolTip="{Binding Communication.KanbanClient.Last_Communication_Error}">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource StatusBarCaptionStyle}" Text="看板连接状态" />
+                                            <StackPanel Margin="0,4,0,0" Orientation="Horizontal">
+                                                <Ellipse
+                                                    Width="9"
+                                                    Height="9"
+                                                    Margin="0,0,6,0"
+                                                    VerticalAlignment="Center">
+                                                    <Ellipse.Style>
+                                                        <Style TargetType="Ellipse">
+                                                            <Setter Property="Fill" Value="#8793A2" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding Communication.KanbanClient.Socket_Client_Type_State}" Value="{x:Static Robot:Socket_Robot_Type_Enum.Connecting}">
+                                                                    <Setter Property="Fill" Value="#3979A8" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding Communication.KanbanClient.Socket_Client_Type_State}" Value="{x:Static Robot:Socket_Robot_Type_Enum.Ready}">
+                                                                    <Setter Property="Fill" Value="#2C8659" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding Communication.KanbanClient.Socket_Client_Type_State}" Value="{x:Static Robot:Socket_Robot_Type_Enum.Working}">
+                                                                    <Setter Property="Fill" Value="#D49A2E" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding Communication.KanbanClient.Socket_Client_Type_State}" Value="{x:Static Robot:Socket_Robot_Type_Enum.Error}">
+                                                                    <Setter Property="Fill" Value="#BD5141" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Ellipse.Style>
+                                                </Ellipse>
+                                                <TextBlock
+                                                    FontFamily="{DynamicResource 全局_文字_中文字体}"
+                                                    FontSize="14"
+                                                    FontWeight="SemiBold">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Foreground" Value="#65758A" />
+                                                            <Setter Property="Text" Value="等待连接" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding Communication.KanbanClient.Socket_Client_Type_State}" Value="{x:Static Robot:Socket_Robot_Type_Enum.Connecting}">
+                                                                    <Setter Property="Foreground" Value="#3979A8" />
+                                                                    <Setter Property="Text" Value="连接中" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding Communication.KanbanClient.Socket_Client_Type_State}" Value="{x:Static Robot:Socket_Robot_Type_Enum.Ready}">
+                                                                    <Setter Property="Foreground" Value="#286E4A" />
+                                                                    <Setter Property="Text" Value="已连接" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding Communication.KanbanClient.Socket_Client_Type_State}" Value="{x:Static Robot:Socket_Robot_Type_Enum.Working}">
+                                                                    <Setter Property="Foreground" Value="#946814" />
+                                                                    <Setter Property="Text" Value="发送数据中" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding Communication.KanbanClient.Socket_Client_Type_State}" Value="{x:Static Robot:Socket_Robot_Type_Enum.Error}">
+                                                                    <Setter Property="Foreground" Value="#A14335" />
+                                                                    <Setter Property="Text" Value="重连中" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Border>
 
-                    <StackPanel
-                        Grid.Column="4"
-                        Margin="5,0,5,0"
-                        VerticalAlignment="Center"
-                        ToolTip="Ping 仅表示主机网络可达，不代表看板端口和业务回执正常。">
-                        <TextBlock
-                            Style="{StaticResource StatusBarCaptionStyle}"
-                            Text="网络 Ping" />
-                        <TextBlock
-                            FontFamily="Consolas, Microsoft YaHei UI"
-                            FontSize="15"
-                            FontWeight="SemiBold"
-                            Text="{Binding Communication.KanbanClient.Ping_Latency_Text}">
-                            <TextBlock.Style>
-                                <Style TargetType="TextBlock">
-                                    <Setter Property="Foreground" Value="#65758A" />
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding Communication.KanbanClient.Ping_Is_Reachable}" Value="True">
-                                            <Setter Property="Foreground" Value="#286E4A" />
-                                        </DataTrigger>
-                                        <DataTrigger Binding="{Binding Communication.KanbanClient.Ping_Is_Reachable}" Value="False">
-                                            <Setter Property="Foreground" Value="#A14335" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </TextBlock.Style>
-                        </TextBlock>
-                    </StackPanel>
+                                    <!--  2. 网络 Ping  -->
+                                    <Border
+                                        Grid.Row="0"
+                                        Grid.Column="2"
+                                        Style="{StaticResource StatusDetailCardStyle}"
+                                        ToolTip="Ping 仅表示主机网络可达，不代表看板端口和业务回执正常。">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource StatusBarCaptionStyle}" Text="网络 Ping" />
+                                            <TextBlock
+                                                Margin="0,4,0,0"
+                                                FontFamily="Consolas, Microsoft YaHei UI"
+                                                FontSize="14"
+                                                FontWeight="SemiBold"
+                                                Text="{Binding Communication.KanbanClient.Ping_Latency_Text}">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Foreground" Value="#65758A" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Communication.KanbanClient.Ping_Is_Reachable}" Value="True">
+                                                                <Setter Property="Foreground" Value="#286E4A" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding Communication.KanbanClient.Ping_Is_Reachable}" Value="False">
+                                                                <Setter Property="Foreground" Value="#A14335" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </StackPanel>
+                                    </Border>
 
-                    <Border Grid.Column="5" Style="{StaticResource StatusBarDividerStyle}" />
+                                    <!--  3. OEE 看板服务器信息  -->
+                                    <Border
+                                        Grid.Row="2"
+                                        Grid.Column="0"
+                                        Grid.ColumnSpan="3"
+                                        Style="{StaticResource StatusDetailCardStyle}">
+                                        <Grid>
+                                            <TextBlock
+                                                HorizontalAlignment="Left"
+                                                VerticalAlignment="Center"
+                                                Style="{StaticResource StatusBarCaptionStyle}"
+                                                Text="OEE 看板服务器信息" />
+                                            <TextBlock
+                                                HorizontalAlignment="Right"
+                                                VerticalAlignment="Center"
+                                                FontFamily="Consolas, Microsoft YaHei UI"
+                                                FontSize="13"
+                                                FontWeight="SemiBold"
+                                                Foreground="#3B4D63">
+                                                <TextBlock.Text>
+                                                    <MultiBinding StringFormat="{}{0}:{1}">
+                                                        <Binding Path="Communication.RunParameters.Sever_Mes_Info_IP" />
+                                                        <Binding Path="Communication.RunParameters.Sever_Mes_Info_Port" />
+                                                    </MultiBinding>
+                                                </TextBlock.Text>
+                                            </TextBlock>
+                                        </Grid>
+                                    </Border>
 
-                    <!--  本机 Modbus TCP 服务端监听状态。  -->
-                    <StackPanel
-                        Grid.Column="6"
-                        Margin="5,0,5,0"
-                        VerticalAlignment="Center"
-                        ToolTip="{Binding Modbus.ModbusLastErrorText}">
-                        <TextBlock
-                            Style="{StaticResource StatusBarCaptionStyle}"
-                            Text="Modbus服务端" />
-                        <TextBlock
-                            FontFamily="{DynamicResource 全局_文字_中文字体}"
-                            FontSize="14"
-                            FontWeight="SemiBold"
-                            Text="{Binding Modbus.ModbusServerStateText}">
-                            <TextBlock.Style>
-                                <Style TargetType="TextBlock">
-                                    <Setter Property="Foreground" Value="#A14335" />
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding Modbus.ModbusServerIsRunning}" Value="True">
-                                            <Setter Property="Foreground" Value="#286E4A" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </TextBlock.Style>
-                        </TextBlock>
-                    </StackPanel>
+                                    <!--  4. Modbus 服务端  -->
+                                    <Border
+                                        Grid.Row="4"
+                                        Grid.Column="0"
+                                        Style="{StaticResource StatusDetailCardStyle}"
+                                        ToolTip="{Binding Modbus.ModbusLastErrorText}">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource StatusBarCaptionStyle}" Text="Modbus服务端" />
+                                            <TextBlock
+                                                Margin="0,4,0,0"
+                                                FontFamily="{DynamicResource 全局_文字_中文字体}"
+                                                FontSize="14"
+                                                FontWeight="SemiBold"
+                                                Text="{Binding Modbus.ModbusServerStateText, FallbackValue=未启动}">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Foreground" Value="#65758A" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Modbus.ModbusServerIsRunning}" Value="False">
+                                                                <Setter Property="Foreground" Value="#A14335" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding Modbus.ModbusServerIsRunning}" Value="True">
+                                                                <Setter Property="Foreground" Value="#286E4A" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </StackPanel>
+                                    </Border>
 
-                    <Border Grid.Column="7" Style="{StaticResource StatusBarDividerStyle}" />
+                                    <!--  5. SCADA 客户端  -->
+                                    <Border
+                                        Grid.Row="4"
+                                        Grid.Column="2"
+                                        Style="{StaticResource StatusDetailCardStyle}"
+                                        ToolTip="{Binding Modbus.ModbusScadaDetailText}">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource StatusBarCaptionStyle}" Text="SCADA 客户端" />
+                                            <TextBlock
+                                                Margin="0,4,0,0"
+                                                FontFamily="{DynamicResource 全局_文字_中文字体}"
+                                                FontSize="14"
+                                                FontWeight="SemiBold"
+                                                Text="{Binding Modbus.ModbusScadaStateText, FallbackValue=等待连接}">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Foreground" Value="#65758A" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Modbus.ModbusScadaIsConnected}" Value="True">
+                                                                <Setter Property="Foreground" Value="#286E4A" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </StackPanel>
+                                    </Border>
 
-                    <!--  Modbus TCP 服务端监听地址独立显示，避免与运行状态挤在同一列。  -->
-                    <StackPanel
-                        Grid.Column="8"
-                        Margin="5,0,5,0"
-                        VerticalAlignment="Center"
-                        ToolTip="{Binding Modbus.ModbusListeningAddressesToolTip}">
-                        <TextBlock
-                            Style="{StaticResource StatusBarCaptionStyle}"
-                            Text="本机监听地址" />
-                        <TextBlock
-                            FontFamily="{DynamicResource 全局_文字_数字字体}"
-                            FontSize="14"
-                            Foreground="#8A96A5"
-                            Text="{Binding Modbus.ModbusEndpointText}"
-                            TextTrimming="CharacterEllipsis" />
-                    </StackPanel>
-
-                    <Border Grid.Column="9" Style="{StaticResource StatusBarDividerStyle}" />
-
-                    <!--  SCADA 客户端连接及最近一次读取状态。  -->
-                    <StackPanel
-                        Grid.Column="10"
-                        Margin="5,0,5,0"
-                        VerticalAlignment="Center"
-                        ToolTip="{Binding Modbus.ModbusScadaDetailText}">
-                        <TextBlock
-                            Style="{StaticResource StatusBarCaptionStyle}"
-                            Text="SCADA 客户端" />
-                        <TextBlock
-                            FontFamily="{DynamicResource 全局_文字_中文字体}"
-                            FontSize="14"
-                            FontWeight="SemiBold"
-                            Text="{Binding Modbus.ModbusScadaStateText}">
-                            <TextBlock.Style>
-                                <Style TargetType="TextBlock">
-                                    <Setter Property="Foreground" Value="#65758A" />
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding Modbus.ModbusScadaIsConnected}" Value="True">
-                                            <Setter Property="Foreground" Value="#286E4A" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </TextBlock.Style>
-                        </TextBlock>
-                    </StackPanel>
-                </Grid>
-            </Border>
-
-        </Grid>
-        <!--  命令栏：左侧编辑通信/工艺参数，右侧查看收发报文与运行日志。  -->
-        <Grid
-            x:Name="Set_UI"
-            Grid.Row="1"
-            Background="Transparent">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-
-            <!--  配置类 Popup 继承按钮所在窗口的 DataContext，修改值直接进入 File_Int_Parameters。  -->
-            <StackPanel
-                Grid.Column=" 0"
-                Margin="8,0"
-                Orientation="Horizontal">
-                <TextBlock
-                    VerticalAlignment="Center"
-                    FontFamily="{DynamicResource 全局_文字_中文字体}"
-                    FontSize="14"
-                    FontWeight="SemiBold"
-                    Foreground="#65758A"
-                    Text="参数配置" />
-
-                <Border
-                    Width="2"
-                    Height="20"
-                    Margin="10,0"
-                    VerticalAlignment="Center"
-                    Background="{DynamicResource 全局_按钮_灰蓝颜色}" />
-
-                <ToggleButton
-                    x:Name="CommunicationSettingsButton"
-                    d:IsChecked="True"
-                    Content="通信设置"
-                    Style="{StaticResource PopupCompareButtonStyle}" />
-                <Popup
-                    DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}"
-                    IsOpen="{Binding IsChecked, ElementName=CommunicationSettingsButton, Mode=TwoWay}"
-                    PlacementTarget="{Binding ElementName=CommunicationSettingsButton}"
-                    Style="{StaticResource CommandBarPopupStyle}">
-                    <View:Client_Communication_Settings_View DataContext="{Binding Communication}" />
-                </Popup>
-
-                <ToggleButton
-                    x:Name="ModbusSettingsButton"
-                    Content="Modbus服务端"
-                    Style="{StaticResource PopupCompareButtonStyle}" />
-                <Popup
-                    DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}"
-                    IsOpen="{Binding IsChecked, ElementName=ModbusSettingsButton, Mode=TwoWay}"
-                    PlacementTarget="{Binding ElementName=ModbusSettingsButton}"
-                    Style="{StaticResource CommandBarPopupStyle}">
-                    <View:Client_Modbus_Settings_View DataContext="{Binding Modbus}" />
-                </Popup>
-
-                <ToggleButton
-                    x:Name="ProcessSettingsButton"
-                    Content="工艺设置"
-                    Style="{StaticResource PopupCompareButtonStyle}" />
-                <Popup
-                    DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}"
-                    IsOpen="{Binding IsChecked, ElementName=ProcessSettingsButton, Mode=TwoWay}"
-                    PlacementTarget="{Binding ElementName=ProcessSettingsButton}"
-                    Style="{StaticResource CommandBarPopupStyle}">
-                    <View:Client_Process_Settings_View DataContext="{Binding Process}" />
-                </Popup>
-
-                <ToggleButton
-                    x:Name="SimulationSettingsButton"
-                    Content="仿真设置"
-                    Style="{StaticResource PopupCompareButtonStyle}" />
-                <Popup
-                    DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}"
-                    IsOpen="{Binding IsChecked, ElementName=SimulationSettingsButton, Mode=TwoWay}"
-                    PlacementTarget="{Binding ElementName=SimulationSettingsButton}"
-                    Style="{StaticResource CommandBarPopupStyle}">
-                    <View:Client_Simulation_Settings_View DataContext="{Binding Simulation}" />
-                </Popup>
-            </StackPanel>
-
-            <!--  视图切换胶囊置于命令栏正中，避免顶栏指标卡与主工作区之间出现孤立的标签条。  -->
-            <Border
-                Grid.Column="1"
-                Margin="12,0"
-                Padding="3"
-                HorizontalAlignment="Center"
-                VerticalAlignment="Center"
-                Background="Transparent"
-                BorderBrush="#CBD5E1"
-                BorderThickness="2"
-                CornerRadius="10">
-                <StackPanel Orientation="Horizontal">
-                    <RadioButton
-                        Content="当月数据"
-                        IsChecked="{Binding IsSelected, ElementName=MonthlyTrendTab, Mode=TwoWay}"
-                        Style="{StaticResource Client_Workspace_SwitchItem}" />
-                    <RadioButton
-                        Content="三维仿真"
-                        IsChecked="{Binding IsSelected, ElementName=SimulationTab, Mode=TwoWay}"
-                        Style="{StaticResource Client_Workspace_SwitchItem}" />
+                                    <!--  6. 本机监听地址  -->
+                                    <Border
+                                        Grid.Row="6"
+                                        Grid.Column="0"
+                                        Grid.ColumnSpan="3"
+                                        Style="{StaticResource StatusDetailCardStyle}"
+                                        ToolTip="{Binding Modbus.ModbusListeningAddressesToolTip}">
+                                        <Grid>
+                                            <TextBlock
+                                                HorizontalAlignment="Left"
+                                                VerticalAlignment="Center"
+                                                Style="{StaticResource StatusBarCaptionStyle}"
+                                                Text="本机监听地址" />
+                                            <TextBlock
+                                                HorizontalAlignment="Right"
+                                                VerticalAlignment="Center"
+                                                FontFamily="Consolas, Microsoft YaHei UI"
+                                                FontSize="13"
+                                                FontWeight="SemiBold"
+                                                Foreground="#3B4D63"
+                                                Text="{Binding Modbus.ModbusEndpointText, FallbackValue=—}"
+                                                TextTrimming="CharacterEllipsis" />
+                                        </Grid>
+                                    </Border>
+                                </Grid>
+                            </Grid>
+                        </Border>
+                    </Popup>
                 </StackPanel>
-            </Border>
+            </Grid>
+        </Border>
 
-            <!--  诊断类 Popup 使用只读监视视图，不干扰主 OEE 面板的布局。  -->
-            <StackPanel
-                Grid.Column="2"
-                Margin="8,0"
-                HorizontalAlignment="Right"
-                Orientation="Horizontal">
-                <TextBlock
-                    VerticalAlignment="Center"
-                    FontFamily="{DynamicResource 全局_文字_中文字体}"
-                    FontSize="14"
-                    FontWeight="SemiBold"
-                    Foreground="#65758A"
-                    Text="运行监视" />
+        <!--  主工作区：在“当月数据（含完整 OEE_Top_Summary 与月度趋势）”和“三维仿真（视口铺满 + 左上/右上浮卡）”之间切换。  -->
+        <TabControl
+            x:Name="WorkspaceTabControl"
+            Grid.Row="1"
+            Margin="8,6,8,8"
+            Style="{StaticResource Client_Workspace_TabControl}">
+            <TabItem x:Name="MonthlyTrendTab" Header="当月数据">
+                <ScrollViewer
+                    x:Name="MonthlyTrendScrollViewer"
+                    HorizontalScrollBarVisibility="Auto"
+                    Style="{StaticResource Vision_Data_List_ScrollViewerStyle}"
+                    VerticalScrollBarVisibility="Auto">
+                    <Grid MinWidth="1400" MinHeight="560">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="250" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <View:OEE_Top_Summary Grid.Row="0" DataContext="{Binding Production}" />
+                        <View:OEE_Monthly_Trend Grid.Row="1" DataContext="{Binding Production}" />
+                    </Grid>
+                </ScrollViewer>
+            </TabItem>
 
+            <TabItem
+                x:Name="SimulationTab"
+                Header="三维仿真"
+                IsSelected="True">
+                <!--  三维模型：固定机器人/Tool/工装的组合，只接收 J1～J6；设备卡、产量节拍卡和关节状态由视口内浮层承载。  -->
                 <Border
-                    Width="2"
-                    Height="20"
-                    Margin="10,0"
-                    VerticalAlignment="Center"
-                    Background="{DynamicResource 全局_按钮_灰蓝颜色}" />
-
-                <ToggleButton
-                    x:Name="ReceiveMonitorButton"
-                    Content="通信接收"
-                    Style="{StaticResource PopupCompareButtonStyle}" />
-                <Popup
-                    DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}"
-                    IsOpen="{Binding IsChecked, ElementName=ReceiveMonitorButton, Mode=TwoWay}"
-                    PlacementTarget="{Binding ElementName=ReceiveMonitorButton}"
-                    Style="{StaticResource CommandBarPopupStyle}">
-                    <View:Client_Text_Monitor_View DataContext="{Binding Monitor.Receive}" />
-                </Popup>
-
-                <ToggleButton
-                    x:Name="SendMonitorButton"
-                    Content="通信发送"
-                    Style="{StaticResource PopupCompareButtonStyle}" />
-                <Popup
-                    DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}"
-                    IsOpen="{Binding IsChecked, ElementName=SendMonitorButton, Mode=TwoWay}"
-                    PlacementTarget="{Binding ElementName=SendMonitorButton}"
-                    Style="{StaticResource CommandBarPopupStyle}">
-                    <View:Client_Text_Monitor_View DataContext="{Binding Monitor.Send}" />
-                </Popup>
-
-                <ToggleButton
-                    x:Name="LogMonitorButton"
-                    Width="58"
-                    Content="日志"
-                    Style="{StaticResource PopupCompareButtonStyle}" />
-                <Popup
-                    DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}"
-                    IsOpen="{Binding IsChecked, ElementName=LogMonitorButton, Mode=TwoWay}"
-                    PlacementTarget="{Binding ElementName=LogMonitorButton}"
-                    Style="{StaticResource CommandBarPopupStyle}">
-                    <View:Client_Text_Monitor_View DataContext="{Binding Monitor.Log}" />
-                </Popup>
-            </StackPanel>
-        </Grid>
-
-        <!--  顶部概览常驻；下方工作区在“当月数据”和“三维仿真”之间切换。  -->
-        <Grid Grid.Row="2">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="*" />
-            </Grid.RowDefinitions>
-
-            <!--  顶部 UI：设备信息、实时生产数据、效率指标与状态累计时间。  -->
-            <View:OEE_Top_Summary
-                Grid.Row="0"
-                Height="250"
-                DataContext="{Binding Production}" />
-
-            <!--  工作区：同一块空间按需切换，三维切走时不渲染。  -->
-            <TabControl
-                x:Name="WorkspaceTabControl"
-                Grid.Row="1"
-                Margin="8,8,8,8"
-                Style="{StaticResource Client_Workspace_TabControl}">
-                <TabItem x:Name="MonthlyTrendTab" Header="当月数据">
-                    <View:OEE_Monthly_Trend DataContext="{Binding Production}" />
-                </TabItem>
-
-                <TabItem
-                    x:Name="SimulationTab"
-                    Header="三维仿真"
-                    IsSelected="True">
-                    <!--  三维模型：固定机器人/Tool/工装的组合，只接收 J1～J6；状态信息由视口内浮层承载。  -->
-                    <Border
-                        Background="Transparent"
-                        BorderBrush="{DynamicResource 全局_按钮_蓝颜色}"
-                        BorderThickness="3"
-                        CornerRadius="10"
-                        Effect="{DynamicResource 全局背景阴影}"
+                    Background="Transparent"
+                    BorderBrush="{DynamicResource 全局_按钮_蓝颜色}"
+                    BorderThickness="3"
+                    CornerRadius="10"
+                    Effect="{DynamicResource 全局背景阴影}"
+                    SnapsToDevicePixels="True"
+                    UseLayoutRounding="True">
+                    <!--  关节跟随参数由 Configs_Data.Xml 的 Mes_Digital_Simulation 提供。  -->
+                    <viewer:RobotViewer
+                        x:Name="SimulationViewer"
+                        Margin="0"
+                        Model="{Binding Simulation.Model}"
+                        OverlayDataContext="{Binding Production}"
                         SnapsToDevicePixels="True"
                         UseLayoutRounding="True">
-                        <!--  关节跟随参数由 Configs_Data.Xml 的 Mes_Digital_Simulation 提供。  -->
-                        <viewer:RobotViewer
-                            x:Name="SimulationViewer"
-                            Margin="0"
-                            Model="{Binding Simulation.Model}"
-                            SnapsToDevicePixels="True"
-                            UseLayoutRounding="True" />
-                    </Border>
-                </TabItem>
-            </TabControl>
-        </Grid>
-
-
+                        <viewer:RobotViewer.OverlayContent>
+                            <View:Client_Simulation_Hud />
+                        </viewer:RobotViewer.OverlayContent>
+                    </viewer:RobotViewer>
+                </Border>
+            </TabItem>
+        </TabControl>
     </Grid>
 </Window>

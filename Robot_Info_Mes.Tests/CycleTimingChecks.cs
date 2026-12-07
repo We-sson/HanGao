@@ -20,12 +20,135 @@ internal static class CycleTimingChecks
         paired.Robot_Info_Data = Packet(Robot_Process_Int_Enum.R_Side_7);
         CheckRecorded(paired, paired.Robot_Work_A_Cycle.Timer.Elapsed + paired.Robot_Work_B_Cycle.Timer.Elapsed, "R 边双工位");
 
+        CheckPairedBidirectionalAndIdleGap();
         CheckPairedOrder();
         CheckDisconnect();
         CheckShortIdleAndWork();
         CheckLoadFactors();
         CheckModeTimers();
-        Console.WriteLine("PASS: exact cycle timing, strict A-B/C-D order, interruption cancellation and finite OEE values.");
+        Console.WriteLine("PASS: exact cycle timing, bidirectional A<->B/C<->D with idle gap, interruption cancellation and finite OEE values.");
+    }
+
+    static void CheckPairedBidirectionalAndIdleGap()
+    {
+        const Robot_Process_Int_Enum process = Robot_Process_Int_Enum.R_Side_9;
+
+        // 1. 现场典型 KUKA R 边流程：A 面完成回位进入双区空闲，再到 B 面完成。
+        var aGapB = CreateModel();
+        aGapB.Robot_Info_Data = Packet(process, a: true);
+        Thread.Sleep(25);
+        aGapB.Robot_Info_Data = Packet(process);
+        TimeSpan aElapsed = aGapB.Robot_Work_A_Cycle.Timer.Elapsed;
+        Check(aElapsed > TimeSpan.Zero
+              && !aGapB.Robot_Work_A_Cycle.Timer.IsRunning
+              && aGapB.Robot_Work_AB_Cycle.Timer_UI == aElapsed
+              && aGapB.Robot_Work_ABCD_Number == 0,
+            "R 边 A 面结束后进入空闲间隙时应保留 A 面已用时且暂不计件。");
+        Thread.Sleep(20);
+        aGapB.Robot_Info_Data = Packet(process, b: true);
+        Thread.Sleep(25);
+        aGapB.Robot_Info_Data = Packet(process);
+        CheckRecorded(aGapB, aElapsed + aGapB.Robot_Work_B_Cycle.Timer.Elapsed, "R 边 A→空闲→B");
+        Check(aGapB.Work_Number_Pallets == 1, "R 边 A→空闲→B 完成后栈板计数应 +1。");
+
+        // 第二件的 A→空闲→B 间隙不应把第一件的节拍外空闲时间冲刷或提前截止。
+        Thread.Sleep(25);
+        aGapB.Robot_Info_Data = Packet(process, a: true);
+        double firstOutside = aGapB.Robot_Robot_Time_Outside_List.ElementAtOrDefault(1) ?? 0;
+        Check(firstOutside > 0, "第一件 R 边完成后进入第二件 A 面应记录两件之间的节拍外时间。");
+        Thread.Sleep(20);
+        aGapB.Robot_Info_Data = Packet(process);
+        Check(!aGapB.Robot_Time_Outside.Timer.IsRunning
+              && (aGapB.Robot_Robot_Time_Outside_List.ElementAtOrDefault(1) ?? 0) == firstOutside,
+            "第二件 A↔B 之间的单件内部空闲不应启动或覆盖节拍外时间。");
+        aGapB.Robot_Info_Data = Packet(process, b: true);
+        Thread.Sleep(20);
+        aGapB.Robot_Info_Data = Packet(process);
+        Check(aGapB.Robot_Work_ABCD_Number == 2 && aGapB.Work_Number_Pallets == 2, "第二件 A→空闲→B 完成后总产量与栈板计数应分别为 2。");
+
+        // 2. 反向 B → A（无间隙）及 B → 空闲 → A（带间隙）。
+        var bDirectA = CreateModel();
+        bDirectA.Robot_Info_Data = Packet(process, b: true);
+        Thread.Sleep(20);
+        bDirectA.Robot_Info_Data = Packet(process, a: true);
+        Thread.Sleep(20);
+        bDirectA.Robot_Info_Data = Packet(process);
+        CheckRecorded(bDirectA, bDirectA.Robot_Work_A_Cycle.Timer.Elapsed + bDirectA.Robot_Work_B_Cycle.Timer.Elapsed, "R 边 B→A");
+
+        var bGapA = CreateModel();
+        bGapA.Robot_Info_Data = Packet(process, b: true);
+        Thread.Sleep(25);
+        bGapA.Robot_Info_Data = Packet(process);
+        TimeSpan bElapsed = bGapA.Robot_Work_B_Cycle.Timer.Elapsed;
+        Check(bElapsed > TimeSpan.Zero
+              && !bGapA.Robot_Work_B_Cycle.Timer.IsRunning
+              && bGapA.Robot_Work_AB_Cycle.Timer_UI == bElapsed
+              && bGapA.Robot_Work_ABCD_Number == 0,
+            "R 边 B 面结束后进入空闲间隙时应保留 B 面已用时且暂不计件。");
+        Thread.Sleep(20);
+        bGapA.Robot_Info_Data = Packet(process, a: true);
+        Thread.Sleep(25);
+        bGapA.Robot_Info_Data = Packet(process);
+        CheckRecorded(bGapA, bGapA.Robot_Work_A_Cycle.Timer.Elapsed + bElapsed, "R 边 B→空闲→A");
+
+        // 3. CD 通道支持 C→空闲→D 与 D→空闲→C，且 AB 与 CD 交错时互不干扰。
+        var cdModel = CreateModel();
+        cdModel.Robot_Info_Data = Packet(process, c: true);
+        Thread.Sleep(20);
+        cdModel.Robot_Info_Data = Packet(process);
+        TimeSpan cElapsed = cdModel.Robot_Work_C_Cycle.Timer.Elapsed;
+        cdModel.Robot_Info_Data = Packet(process, d: true);
+        Thread.Sleep(20);
+        cdModel.Robot_Info_Data = Packet(process);
+        TimeSpan cdTotal = cElapsed + cdModel.Robot_Work_D_Cycle.Timer.Elapsed;
+        Check(cdModel.Robot_Work_ABCD_Number == 1
+              && cdModel.Robot_Work_CD_Cycle.Timer_UI == cdTotal
+              && cdModel.Robot_Work_ABCD_Cycle_List.ElementAtOrDefault(1) == cdTotal.TotalSeconds,
+            "CD 通道 C→空闲→D 未正确累计并记录节拍。");
+
+        cdModel.Robot_Info_Data = Packet(process, d: true);
+        Thread.Sleep(20);
+        cdModel.Robot_Info_Data = Packet(process);
+        TimeSpan dElapsed = cdModel.Robot_Work_D_Cycle.Timer.Elapsed;
+        cdModel.Robot_Info_Data = Packet(process, c: true);
+        Thread.Sleep(20);
+        cdModel.Robot_Info_Data = Packet(process);
+        TimeSpan dcTotal = cdModel.Robot_Work_C_Cycle.Timer.Elapsed + dElapsed;
+        Check(cdModel.Robot_Work_ABCD_Number == 2
+              && cdModel.Robot_Work_CD_Cycle.Timer_UI == dcTotal,
+            "CD 通道 D→空闲→C 未正确累计并记录节拍。");
+
+        var interleaved = CreateModel();
+        interleaved.Robot_Info_Data = Packet(process, a: true);
+        Thread.Sleep(15);
+        interleaved.Robot_Info_Data = Packet(process);
+        interleaved.Robot_Info_Data = Packet(process, c: true);
+        Thread.Sleep(15);
+        interleaved.Robot_Info_Data = Packet(process);
+        interleaved.Robot_Info_Data = Packet(process, b: true);
+        Thread.Sleep(15);
+        interleaved.Robot_Info_Data = Packet(process);
+        interleaved.Robot_Info_Data = Packet(process, d: true);
+        Thread.Sleep(15);
+        interleaved.Robot_Info_Data = Packet(process);
+        Check(interleaved.Robot_Work_ABCD_Number == 2 && interleaved.Robot_Work_ABCD_Cycle_List.Count == 3,
+            "AB 与 CD 交错穿插完成两件时应保留两件计数与两条独立节拍。");
+
+        // 4. 同侧重做后仍能与另一侧正常成对计 1 件（A→空闲→A→空闲→B→空闲）。
+        var redoA = CreateModel();
+        redoA.Robot_Info_Data = Packet(process, a: true);
+        Thread.Sleep(35);
+        redoA.Robot_Info_Data = Packet(process);
+        redoA.Robot_Info_Data = Packet(process, a: true);
+        Thread.Sleep(15);
+        redoA.Robot_Info_Data = Packet(process);
+        TimeSpan secondA = redoA.Robot_Work_A_Cycle.Timer.Elapsed;
+        Check(redoA.Robot_Work_ABCD_Number == 0 && redoA.Robot_Work_AB_Cycle.Timer_UI == secondA,
+            "单侧连续重做在未经过另一侧时不应计件且应保留最新单侧计时。");
+        redoA.Robot_Info_Data = Packet(process, b: true);
+        Thread.Sleep(15);
+        redoA.Robot_Info_Data = Packet(process);
+        CheckRecorded(redoA, secondA + redoA.Robot_Work_B_Cycle.Timer.Elapsed, "A重做后接B");
     }
 
     static void CheckPairedOrder()
@@ -37,13 +160,32 @@ internal static class CycleTimingChecks
             repeated.Robot_Info_Data = packet;
         Check(repeated.Robot_Work_ABCD_Number == 1, "重复有效电平不应重复计件。");
 
+        // 验证半件等待（仅单侧A / 仅单侧B）未完成配对前不计件，收到另一侧后才完成计 1 件。
+        foreach (bool startWithA in new[] { true, false })
+        {
+            var halfOnly = CreateModel();
+            halfOnly.Robot_Info_Data = Packet(process, a: startWithA, b: !startWithA);
+            halfOnly.Robot_Info_Data = Packet(process);
+            Check(halfOnly.Robot_Work_ABCD_Number == 0
+                  && !halfOnly.Robot_Work_A_Cycle.Timer.IsRunning
+                  && !halfOnly.Robot_Work_B_Cycle.Timer.IsRunning,
+                $"仅单侧{(startWithA ? "A" : "B")}后进入空闲不应提前计件，也不应继续计时。");
+
+            halfOnly.Robot_Info_Data = Packet(process, a: !startWithA, b: startWithA);
+            halfOnly.Robot_Info_Data = Packet(process);
+            Check(halfOnly.Robot_Work_ABCD_Number == 1,
+                $"仅单侧{(startWithA ? "A" : "B")}在收到另一侧并回到空闲后未能完成计件。");
+        }
+
         (string Name, Robot_Mes_Info_Data_Receive[] Packets)[] cancelled =
         [
-            ("单侧后空闲", [Packet(process, a: true), Packet(process), Packet(process, b: true), Packet(process)]),
-            ("B先于A", [Packet(process, b: true), Packet(process, a: true), Packet(process)]),
             ("A-B-A回跳", [Packet(process, a: true), Packet(process, b: true), Packet(process, a: true), Packet(process)]),
+            ("B-A-B回跳", [Packet(process, b: true), Packet(process, a: true), Packet(process, b: true), Packet(process)]),
+            ("A-空闲-B-A回跳", [Packet(process, a: true), Packet(process), Packet(process, b: true), Packet(process, a: true), Packet(process)]),
+            ("B-空闲-A-B回跳", [Packet(process, b: true), Packet(process), Packet(process, a: true), Packet(process, b: true), Packet(process)]),
             ("双侧同时有效", [Packet(process, a: true), Packet(process, a: true, b: true), Packet(process, b: true), Packet(process)]),
             ("故障结束", [Packet(process, a: true), Packet(process, b: true), Packet(process, mode: KUKA_Mode_OP_Enum.Error)]),
+            ("半件等待期故障", [Packet(process, a: true), Packet(process), Packet(process, mode: KUKA_Mode_OP_Enum.Error)]),
             ("模式中断", [Packet(process, a: true), Packet(process, a: true, mode: KUKA_Mode_OP_Enum.T1), Packet(process, b: true), Packet(process)]),
             ("工艺号变化", [Packet(process, a: true), Packet(Robot_Process_Int_Enum.Spot_Surround_1, a: true),
                 Packet(process, b: true), Packet(process)])
@@ -61,6 +203,32 @@ internal static class CycleTimingChecks
             model.Robot_Info_Data = Packet(process);
             Check(model.Robot_Work_ABCD_Number == 1, $"{scenario.Name}后下一件正常产品无法恢复计件。");
         }
+
+        // 验证半件等待期发生故障并清除后，随后单独收到 B 面不会与故障前 A 面拼接计件，需重新完整 B→A 才计 1 件。
+        var halfGapError = CreateModel();
+        halfGapError.Robot_Info_Data = Packet(process, a: true);
+        Thread.Sleep(20);
+        halfGapError.Robot_Info_Data = Packet(process);
+        halfGapError.Robot_Info_Data = Packet(process, mode: KUKA_Mode_OP_Enum.Error);
+        Check(halfGapError.Robot_Work_AB_Cycle.Timer_UI == TimeSpan.Zero, "半件等待期发生故障后应清除前一面耗时。");
+        halfGapError.Robot_Info_Data = Packet(process, b: true);
+        halfGapError.Robot_Info_Data = Packet(process);
+        Check(halfGapError.Robot_Work_ABCD_Number == 0 && halfGapError.Robot_Work_A_Cycle.Timer_UI == TimeSpan.Zero,
+            "半件等待期故障清除后仅收到 B 面不应与故障前 A 面拼接计件。");
+        halfGapError.Robot_Info_Data = Packet(process, a: true);
+        halfGapError.Robot_Info_Data = Packet(process);
+        Check(halfGapError.Robot_Work_ABCD_Number == 1, "半件等待期故障后新开始的 B→A 周期应正常计 1 件。");
+
+        // 验证半件等待期断线重连后，不能继续把断线前旧半件拼成一整件。
+        var halfGapDisconnect = CreateModel();
+        halfGapDisconnect.Robot_Info_Data = Packet(process, a: true);
+        halfGapDisconnect.Robot_Info_Data = Packet(process);
+        halfGapDisconnect.Socket_Robot_Connect_State = Socket_Robot_Connect_State_Enum.Disconnected;
+        halfGapDisconnect.Socket_Robot_Connect_State = Socket_Robot_Connect_State_Enum.Connected;
+        halfGapDisconnect.Robot_Info_Data = Packet(process, b: true);
+        halfGapDisconnect.Robot_Info_Data = Packet(process);
+        Check(halfGapDisconnect.Robot_Work_ABCD_Number == 0 && halfGapDisconnect.Robot_Work_AB_Cycle.Timer_UI == TimeSpan.Zero,
+            "半件等待期断线重连后不应将旧半件与新半件拼接计件。");
 
         var simultaneous = CreateModel();
         simultaneous.Robot_Info_Data = Packet(process, a: true, c: true);

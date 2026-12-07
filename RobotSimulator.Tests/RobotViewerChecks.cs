@@ -1,6 +1,9 @@
 using System.ComponentModel;
 using System.IO;
 using System.Reflection;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Threading;
 using RobotSimulator.Controls;
 using RobotSimulator.Models;
@@ -287,6 +290,92 @@ internal static class RobotViewerChecks
             catch (ObjectDisposedException) { }
             Check(closingScene.Disposed && closingScene.ApplyCount == 0, "关闭期间仍访问已释放场景。");
         }
+
+        // 宿主通过 OverlayContent / OverlayDataContext 注入的视口浮层应拿到独立上下文，并在释放后安全退出。
+        var hostOverlay = new System.Windows.Controls.Border();
+        var fallbackContext = new object();
+        var explicitContext = new object();
+        using (var overlayViewer = new RobotViewer(_ => new RecordingScene())
+               {
+                   DataContext = fallbackContext,
+                   OverlayContent = hostOverlay,
+               })
+        {
+            Check(ReferenceEquals(hostOverlay.DataContext, fallbackContext),
+                "OverlayDataContext 未指定时，视口浮层应回退继承 RobotViewer.DataContext。");
+            overlayViewer.OverlayDataContext = explicitContext;
+            Check(ReferenceEquals(hostOverlay.DataContext, explicitContext),
+                "OverlayDataContext 未同步写入视口注入浮层。");
+            Check(overlayViewer.OverlayRootElement is { } overlayRoot
+                  && !ReferenceEquals(overlayRoot.DataContext, explicitContext),
+                "RobotViewer 内部浮层状态对象应独立于宿主 OverlayDataContext。");
+            overlayViewer.Dispose();
+            Check(!overlayViewer.ZoomAllCommand.CanExecute(null), "叠加浮层控件释放后不应保留可用命令。");
+        }
+
+        // CameraViewState 合法性校验、BlocksViewportInput 附加属性，以及自定义视角加载/保速/采集/重置生命周期。
+        var validCamera = new CameraViewState(2000, -1500, 1400, 100, -50, 300, 0, 0, 1, 1450);
+        Check(validCamera.IsValid(), "合法正交相机状态应通过校验。");
+        Check(!(validCamera with { Scale = 0 }).IsValid(), "Scale <= 0 应被判定无效。");
+        Check(!(validCamera with { EyeX = double.NaN }).IsValid(), "NaN 相机坐标应被判定无效。");
+        Check(!(validCamera with { EyeX = validCamera.CenterX, EyeY = validCamera.CenterY, EyeZ = validCamera.CenterZ }).IsValid(),
+            "重合 Eye/Center 应被判定无效。");
+        Check(!(validCamera with { EyeX = 100, EyeY = -50, EyeZ = 1300 }).IsValid(),
+            "观察方向与 Up 向量共线应被判定无效。");
+
+        var card = new Border();
+        RobotViewer.SetBlocksViewportInput(card, true);
+        var mouseDown = new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = UIElement.MouseDownEvent };
+        card.RaiseEvent(mouseDown);
+        var mouseWheel = new MouseWheelEventArgs(Mouse.PrimaryDevice, 0, 120) { RoutedEvent = UIElement.MouseWheelEvent };
+        card.RaiseEvent(mouseWheel);
+        Check(mouseDown.Handled && mouseWheel.Handled, "BlocksViewportInput=true 时应拦截 MouseDown 与 MouseWheel 冒泡。");
+
+        RobotViewer.SetBlocksViewportInput(card, false);
+        var mouseDownAfter = new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = UIElement.MouseDownEvent };
+        card.RaiseEvent(mouseDownAfter);
+        var mouseWheelAfter = new MouseWheelEventArgs(Mouse.PrimaryDevice, 0, 120) { RoutedEvent = UIElement.MouseWheelEvent };
+        card.RaiseEvent(mouseWheelAfter);
+        Check(!mouseDownAfter.Handled && !mouseWheelAfter.Handled, "BlocksViewportInput 复位为 false 后应解除事件拦截。");
+
+        var savedCameraScene = new RecordingScene();
+        var savedCameraModel = new TestViewerModel(new RobotViewerOptions
+        {
+            OrbitSpeedDegreesPerSecond = 8,
+            CameraView = validCamera,
+        });
+        using (var cameraViewer = new RobotViewer(_ => savedCameraScene) { Model = savedCameraModel })
+        {
+            var cameraLoad = cameraViewer.LoadAsync();
+            NotifyReady(cameraViewer);
+            await cameraLoad;
+            Check(savedCameraScene.CameraViewApplyCount == 1
+                  && savedCameraScene.LastCameraView == validCamera
+                  && savedCameraScene.OrbitSpeedOnlyCount == 1
+                  && savedCameraScene.SetOrbitFullCount == 0,
+                "传入已保存 CameraView 时应调用 SetCameraView + SetOrbitSpeed，而不应被默认 SetOrbit 覆盖。");
+
+            savedCameraModel.Update(orbitSpeedDegreesPerSecond: 20);
+            Check(savedCameraScene.OrbitSpeedOnlyCount == 2
+                  && savedCameraScene.SetOrbitFullCount == 0
+                  && savedCameraScene.CameraViewApplyCount == 1,
+                "仅修改自转速度时应只调用 SetOrbitSpeed，保持当前相机视角与缩放。");
+
+            var customProbe = validCamera with { Scale = 999 };
+            savedCameraScene.LastCameraView = customProbe;
+            Check(savedCameraModel.CameraViewReader?.Invoke() == customProbe,
+                "Model.CameraViewReader 应读取到已绑定场景的最新相机视角。");
+
+            savedCameraModel.RequestSavedCameraRestore();
+            Check(savedCameraScene.CameraViewApplyCount == 2
+                  && savedCameraScene.LastCameraView == validCamera,
+                "触发 SavedCameraRestoreRequested 时即使 Options.CameraView 未变化也应重新应用自定义视角。");
+
+            savedCameraModel.RequestDefaultCameraReset();
+            Check(savedCameraScene.SetOrbitFullCount == 1,
+                "触发 DefaultCameraResetRequested 时应重置回默认自适应 SetOrbit 视角。");
+        }
+
         Console.WriteLine("PASS: RobotViewer worker-thread binding, latest-frame loading, single-axis home, retry and closing lifecycle");
     }
 
@@ -326,6 +415,14 @@ internal static class RobotViewerChecks
 
         public event PropertyChangedEventHandler? PropertyChanged;
         public event EventHandler<RobotViewerOptions>? AssemblyCommitRequested;
+        public event EventHandler? DefaultCameraResetRequested;
+        public event EventHandler? SavedCameraRestoreRequested;
+
+        public Func<CameraViewState?>? CameraViewReader { get; set; }
+
+        public void RequestDefaultCameraReset() => DefaultCameraResetRequested?.Invoke(this, EventArgs.Empty);
+
+        public void RequestSavedCameraRestore() => SavedCameraRestoreRequested?.Invoke(this, EventArgs.Empty);
 
         public RobotViewerOptions Options
         {
@@ -373,13 +470,14 @@ internal static class RobotViewerChecks
             bool? showWeldTrail = null,
             bool? isWelding = null,
             double? orbitSpeedDegreesPerSecond = null,
+            CameraViewState? cameraView = null,
             double? jointResponseFrequencyHz = null)
         {
             Options = BuildOptions(
                 robot, tool, work, renderQuality, toolTcp, workPose,
                 showBaseCoordinates, showFlangeCoordinates, showTcpCoordinates,
                 showWeldBeam, showWeldTrail, isWelding,
-                orbitSpeedDegreesPerSecond, jointResponseFrequencyHz);
+                orbitSpeedDegreesPerSecond, cameraView, jointResponseFrequencyHz);
         }
 
         public void CommitAssembly(
@@ -408,6 +506,7 @@ internal static class RobotViewerChecks
             bool? showWeldTrail = null,
             bool? isWelding = null,
             double? orbitSpeedDegreesPerSecond = null,
+            CameraViewState? cameraView = null,
             double? jointResponseFrequencyHz = null) => new()
         {
             Robot = robot ?? _options.Robot,
@@ -425,6 +524,7 @@ internal static class RobotViewerChecks
             OrbitSpeedDegreesPerSecond = orbitSpeedDegreesPerSecond ?? _options.OrbitSpeedDegreesPerSecond,
             OrbitStartAngleDegrees = _options.OrbitStartAngleDegrees,
             OrbitElevationDegrees = _options.OrbitElevationDegrees,
+            CameraView = cameraView ?? _options.CameraView,
             JointResponseFrequencyHz = jointResponseFrequencyHz ?? _options.JointResponseFrequencyHz,
             JointMaxSpeedDegreesPerSecond = _options.JointMaxSpeedDegreesPerSecond,
             JointMaxAccelerationDegreesPerSecondSquared = _options.JointMaxAccelerationDegreesPerSecondSquared,
@@ -446,6 +546,10 @@ internal static class RobotViewerChecks
         public int ApplyCount { get; private set; }
         public int ZoomAllCount { get; private set; }
         public int OrbitCount { get; private set; }
+        public int SetOrbitFullCount { get; private set; }
+        public int OrbitSpeedOnlyCount { get; private set; }
+        public int CameraViewApplyCount { get; private set; }
+        public CameraViewState? LastCameraView { get; set; }
         public int VisibilityCount { get; private set; }
         public int WeldVisibilityCount { get; private set; }
         public bool WeldBeamVisible { get; private set; } = true;
@@ -499,7 +603,22 @@ internal static class RobotViewerChecks
         }
         public void SetView(RobotView view) { }
         public void ZoomAll() => ZoomAllCount++;
-        public void SetOrbit(double speedDegreesPerSecond, double startAngleDegrees, double elevationDegrees) => OrbitCount++;
+        public void SetOrbit(double speedDegreesPerSecond, double startAngleDegrees, double elevationDegrees)
+        {
+            OrbitCount++;
+            SetOrbitFullCount++;
+        }
+        public CameraViewState? CaptureCameraView() => LastCameraView;
+        public void SetCameraView(CameraViewState viewState)
+        {
+            CameraViewApplyCount++;
+            LastCameraView = viewState;
+        }
+        public void SetOrbitSpeed(double speedDegreesPerSecond)
+        {
+            OrbitCount++;
+            OrbitSpeedOnlyCount++;
+        }
         public RenderQuality Quality { get; private set; }
         public void SetRenderQuality(RenderQuality quality) => Quality = quality;
         public void Dispose() => Disposed = true;

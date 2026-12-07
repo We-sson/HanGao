@@ -52,8 +52,6 @@
         ShadowDepth="2" />
 
     <!--  随程序集发布的 iconfont；TextBlock 通过字符码显示图标。  -->
-    <FontFamily x:Key="全局_图标库">
-        /Resources/#iconfont
-    </FontFamily>
+    <FontFamily x:Key="全局_图标库">pack://application:,,,/Robot_Info_Mes;component/Resources/#iconfont</FontFamily>
 
 </ResourceDictionary>

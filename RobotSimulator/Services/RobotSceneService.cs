@@ -64,6 +64,9 @@ public sealed class RobotSceneService : IRobotSceneService
     Pnt _cameraCenter;
     double _cameraScale;
     long _lastCameraChange;
+    CameraViewState? _pendingCameraView;
+    CameraViewState? _lastKnownCamera;
+    bool _hasAppliedCamera;
 
     bool _pendingZoomAll;
     bool _pendingOrbitPose;
@@ -239,7 +242,7 @@ public sealed class RobotSceneService : IRobotSceneService
             throw new ObjectDisposedException(nameof(RobotSceneService));
 
         applyAttachment(owner, part);
-        ZoomAll();
+        if (_pendingCameraView is null) ZoomAll();
         progress?.Report(new RobotLoadProgress(1, 1, part.LoadMessage));
     }
 
@@ -253,7 +256,7 @@ public sealed class RobotSceneService : IRobotSceneService
         previous?.AdoptAttachmentsTo(content);
         _content = content;
         if (previous is not null) previous.Dispose();
-        ZoomAll();
+        if (_pendingCameraView is null) ZoomAll();
     }
 
     /// <summary>批量更新全部关节角度并标记场景需要重绘。</summary>
@@ -340,6 +343,7 @@ public sealed class RobotSceneService : IRobotSceneService
         _orbitPaused = false;
         _orbitElapsed = 0;
         _pendingOrbitPose = false;
+        _pendingCameraView = null;
 
         var (ox, oy, oz, ux, uy, uz) = view switch
         {
@@ -365,6 +369,7 @@ public sealed class RobotSceneService : IRobotSceneService
         FitCameraToModel(view, unitBack, camera.Up());
         UpdateCoordinateScale();
         view.Redraw();
+        _hasAppliedCamera = true;
         RememberCamera(view);
     }
 
@@ -383,8 +388,63 @@ public sealed class RobotSceneService : IRobotSceneService
         _lastOrbitFrame = 0;
         _orbitPaused = false;
         _userAdjusting = false;
+        _pendingCameraView = null;
         _orbitActive = speedDegreesPerSecond != 0;
         ApplyOrbitPose();
+        NotifyAdjustingStateIfChanged();
+    }
+
+    /// <summary>读取当前三维相机的位置、焦点、上方向与正交缩放尺度；视口未就绪时回退最近一次已确认位姿。</summary>
+    public CameraViewState? CaptureCameraView()
+    {
+        if (ReadyView is { } view && _hasAppliedCamera && ReadCameraState(view) is { } current)
+            return current;
+
+        return _lastKnownCamera;
+    }
+
+    /// <summary>恢复已保存的三维相机位置与缩放尺度；视口未映射时暂存并在首帧应用。</summary>
+    public void SetCameraView(CameraViewState viewState)
+    {
+        ArgumentNullException.ThrowIfNull(viewState);
+        if (!viewState.IsValid())
+            throw new ArgumentException("自定义相机视角参数无效。", nameof(viewState));
+
+        _orbitElapsed = 0;
+        _lastOrbitFrame = 0;
+        _orbitPaused = false;
+        _userAdjusting = false;
+
+        if (ReadyView is not { } view)
+        {
+            _pendingCameraView = viewState;
+            _pendingEye = null;
+            _pendingOrbitPose = false;
+            _pendingZoomAll = false;
+            _lastKnownCamera = viewState;
+            return;
+        }
+
+        _pendingCameraView = null;
+        _pendingEye = null;
+        _pendingOrbitPose = false;
+        _pendingZoomAll = false;
+        ApplyCameraViewCore(view, viewState);
+        NotifyAdjustingStateIfChanged();
+    }
+
+    /// <summary>只更新相机自动环绕速度，不重置当前视角位置与缩放。</summary>
+    public void SetOrbitSpeed(double speedDegreesPerSecond)
+    {
+        if (!double.IsFinite(speedDegreesPerSecond))
+            throw new ArgumentException("相机自转速度必须为有限数值。", nameof(speedDegreesPerSecond));
+
+        _orbitSpeed = speedDegreesPerSecond;
+        _orbitElapsed = 0;
+        _lastOrbitFrame = 0;
+        _orbitPaused = false;
+        _userAdjusting = false;
+        _orbitActive = speedDegreesPerSecond != 0;
         NotifyAdjustingStateIfChanged();
     }
 
@@ -449,6 +509,7 @@ public sealed class RobotSceneService : IRobotSceneService
         {
             _userAdjusting = true;
             _lastCameraChange = now;
+            _hasAppliedCamera = true;
             RememberCamera(view);
             return true;
         }
@@ -459,14 +520,37 @@ public sealed class RobotSceneService : IRobotSceneService
         return false;
     }
 
-    /// <summary>记录当前相机位姿，用于识别后续外部相机变化。</summary>
-    void RememberCamera(V3d_View view)
+    /// <summary>同步最新跟踪的相机位姿基准，供内部检测用户拖拽使用，不改写已保存的重构视角。</summary>
+    void TrackCamera(V3d_View view)
     {
         var camera = view.Camera();
         _cameraEye = camera.Eye();
         _cameraCenter = camera.Center();
         _cameraScale = camera.Scale();
         _cameraTracked = true;
+    }
+
+    /// <summary>记录当前相机位姿，用于识别后续外部相机变化并在重建视口后保持视角。</summary>
+    void RememberCamera(V3d_View view)
+    {
+        TrackCamera(view);
+        if (_hasAppliedCamera && ReadCameraState(view) is { } state)
+            _lastKnownCamera = state;
+    }
+
+    /// <summary>从 OCCT 相机读取并校验完整位姿与缩放快照；未构成有效正交视锥时返回 null。</summary>
+    static CameraViewState? ReadCameraState(V3d_View view)
+    {
+        var camera = view.Camera();
+        var eye = camera.Eye();
+        var center = camera.Center();
+        var up = camera.OrthogonalizedUp();
+        var state = new CameraViewState(
+            eye.X, eye.Y, eye.Z,
+            center.X, center.Y, center.Z,
+            up.X, up.Y, up.Z,
+            camera.Scale());
+        return state.IsValid() ? state : null;
     }
 
     /// <summary>在浮点容差内比较两个三维坐标点是否重合。</summary>
@@ -489,16 +573,31 @@ public sealed class RobotSceneService : IRobotSceneService
         {
             ApplyViewSettings(view);
             _configuredView = view;
-            if (_pendingEye is { } eye)
+            if (_pendingCameraView is { } pendingCamera)
+            {
+                _pendingCameraView = null;
+                _pendingZoomAll = false;
+                ApplyCameraViewCore(view, pendingCamera);
+            }
+            else if (_pendingEye is { } eye)
             {
                 _pendingEye = null;
+                _pendingZoomAll = false;
                 ApplyEyeDirectionCore(view, eye.Ox, eye.Oy, eye.Oz, eye.Ux, eye.Uy, eye.Uz);
             }
             else if (_pendingOrbitPose)
             {
                 ApplyOrbitPose();
             }
-            if (_pendingZoomAll) ZoomAll();
+            else if (_lastKnownCamera is { } restoredCamera)
+            {
+                _pendingZoomAll = false;
+                ApplyCameraViewCore(view, restoredCamera);
+            }
+            else if (_pendingZoomAll)
+            {
+                ZoomAll();
+            }
         }
 
         if (_pointerHeld && !IsAnyMouseButtonPressed())
@@ -543,7 +642,7 @@ public sealed class RobotSceneService : IRobotSceneService
         camera.SetProjectionType(Graphic3d_Camera.Projection.Orthographic);
         view.SetCamera(camera);
         view.Redraw();
-        RememberCamera(view);
+        TrackCamera(view);
     }
 
     /// <summary>按观察方向向量设置相机；视图尚未映射时暂存并在首帧应用。</summary>
@@ -600,7 +699,74 @@ public sealed class RobotSceneService : IRobotSceneService
         _sceneDirty = false;
         view.Redraw();
         _lastRedrawTimestamp = Stopwatch.GetTimestamp();
+        _hasAppliedCamera = true;
         RememberCamera(view);
+    }
+
+    /// <summary>将持久化相机坐标、焦点、正交化上方向与缩放尺度写入正交相机并刷新像素比例。</summary>
+    void ApplyCameraViewCore(V3d_View view, CameraViewState viewState)
+    {
+        var eye = new Pnt(viewState.EyeX, viewState.EyeY, viewState.EyeZ);
+        var center = new Pnt(viewState.CenterX, viewState.CenterY, viewState.CenterZ);
+        var orthogonalUp = OrthogonalizeUp(eye, center, new Vec(viewState.UpX, viewState.UpY, viewState.UpZ));
+        var camera = view.Camera();
+        camera.SetProjectionType(Graphic3d_Camera.Projection.Orthographic);
+        camera.SetEyeAndCenter(eye, center);
+        camera.SetUp(orthogonalUp);
+        camera.SetScale(viewState.Scale);
+        view.SetCamera(camera);
+        view.ZFitAll();
+        _orbitCenter = ComputeModelOrbitPivot();
+        UpdateCoordinateScale();
+        _sceneDirty = false;
+        view.Redraw();
+        _lastRedrawTimestamp = Stopwatch.GetTimestamp();
+        _hasAppliedCamera = true;
+        RememberCamera(view);
+    }
+
+    /// <summary>将上方向投影到垂直于视线方向的正交平面并归一化，避免 OCCT 直接写入非正交 Up 导致视口偏移。</summary>
+    static Dir OrthogonalizeUp(Pnt eye, Pnt center, Vec rawUp)
+    {
+        var viewVec = new Vec(eye, center);
+        if (viewVec.Magnitude() <= 1e-9) return new Dir(0, 0, 1);
+
+        var viewUnit = viewVec.ToDir().ToVec();
+        var dot = rawUp.Dot(viewUnit);
+        var projected = new Vec(
+            rawUp.X - dot * viewUnit.X,
+            rawUp.Y - dot * viewUnit.Y,
+            rawUp.Z - dot * viewUnit.Z);
+        if (projected.Magnitude() > 1e-9) return projected.ToDir();
+
+        var fallback = Math.Abs(viewUnit.Z) < 0.9 ? new Vec(0, 0, 1) : new Vec(0, 1, 0);
+        var right = viewUnit.Crossed(fallback);
+        return right.Magnitude() > 1e-9 ? right.Crossed(viewUnit).ToDir() : new Dir(0, 0, 1);
+    }
+
+    /// <summary>计算当前装配体包围盒几何中心，用作转盘环绕与自定义视角的旋转基准点。</summary>
+    Pnt ComputeModelOrbitPivot()
+    {
+        var corners = _content?.GetModelCorners();
+        if (corners is not { Count: > 0 }) return Pnt.Origin;
+
+        var minX = double.PositiveInfinity;
+        var maxX = double.NegativeInfinity;
+        var minY = double.PositiveInfinity;
+        var maxY = double.NegativeInfinity;
+        var minZ = double.PositiveInfinity;
+        var maxZ = double.NegativeInfinity;
+        for (var i = 0; i < corners.Count; i++)
+        {
+            var corner = corners[i];
+            if (corner.X < minX) minX = corner.X;
+            if (corner.X > maxX) maxX = corner.X;
+            if (corner.Y < minY) minY = corner.Y;
+            if (corner.Y > maxY) maxY = corner.Y;
+            if (corner.Z < minZ) minZ = corner.Z;
+            if (corner.Z > maxZ) maxZ = corner.Z;
+        }
+        return new Pnt((minX + maxX) * 0.5, (minY + maxY) * 0.5, (minZ + maxZ) * 0.5);
     }
 
     /// <summary>基于真实部件包围盒角点做正交相机紧致构图；无部件时回退到默认边距 FitAll。</summary>

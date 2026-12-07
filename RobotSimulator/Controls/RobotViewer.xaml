@@ -9,7 +9,7 @@
     <Grid>
         <macad:ViewportPanel x:Name="RenderView">
             <!--  ViewportPanel 会把自身 DataContext 覆盖为 ViewportPanelModel，且其内部已含独立 XAML 名称范围，OverlayContent 内不可定义 x:Name（会触发 MC3093），由代码固定同步 _overlayState。  -->
-            <Grid IsHitTestVisible="False">
+            <Grid>
                 <Grid.Style>
                     <Style TargetType="Grid">
                         <Setter Property="Visibility" Value="Collapsed" />
@@ -20,7 +20,41 @@
                         </Style.Triggers>
                     </Style>
                 </Grid.Style>
-                <!--  底部状态与实时六轴角度浮层：状态摘要、焊接/自转状态与 J1～J6 角度。  -->
+                <!--  宿主注入的三维视口内浮层；空白区域无背景自动透传鼠标，视角调整期间自动淡出并禁用命中。  -->
+                <ContentPresenter Content="{Binding HostOverlayContent}">
+                    <ContentPresenter.Style>
+                        <Style TargetType="ContentPresenter">
+                            <Setter Property="Opacity" Value="1" />
+                            <Setter Property="IsHitTestVisible" Value="True" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsAdjusting}" Value="True">
+                                    <Setter Property="IsHitTestVisible" Value="False" />
+                                    <DataTrigger.EnterActions>
+                                        <BeginStoryboard>
+                                            <Storyboard>
+                                                <DoubleAnimation
+                                                    Storyboard.TargetProperty="Opacity"
+                                                    To="0.08"
+                                                    Duration="0:0:0.18" />
+                                            </Storyboard>
+                                        </BeginStoryboard>
+                                    </DataTrigger.EnterActions>
+                                    <DataTrigger.ExitActions>
+                                        <BeginStoryboard>
+                                            <Storyboard>
+                                                <DoubleAnimation
+                                                    Storyboard.TargetProperty="Opacity"
+                                                    To="1"
+                                                    Duration="0:0:0.28" />
+                                            </Storyboard>
+                                        </BeginStoryboard>
+                                    </DataTrigger.ExitActions>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ContentPresenter.Style>
+                </ContentPresenter>
+                <!--  底部状态与实时六轴角度浮层：状态摘要、焊接/自转状态与 J1～J6 角度（保持点击穿透）。  -->
                 <Border
                     Margin="12,0,12,10"
                     Padding="14,5"
@@ -29,7 +63,8 @@
                     Background="#E6F1F4F6"
                     BorderBrush="#994B6587"
                     BorderThickness="1"
-                    CornerRadius="12">
+                    CornerRadius="12"
+                    IsHitTestVisible="False">
                     <Border.Style>
                         <Style TargetType="Border">
                             <Setter Property="Visibility" Value="Collapsed" />

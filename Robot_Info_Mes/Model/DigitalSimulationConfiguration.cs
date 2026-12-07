@@ -9,6 +9,70 @@ using RobotSimulator.Services;
 namespace Robot_Info_Mes.Model
 {
     /// <summary>
+    /// 持久化保存的三维正交相机位姿与缩放快照，解决不同车型/工装视觉权重差异带来的默认构图偏差。
+    /// </summary>
+    [Serializable]
+    [DoNotNotify]
+    public sealed class SavedCameraViewConfiguration
+    {
+        /// <summary>相机观察点 X 坐标。</summary>
+        public double Eye_X { get; set; }
+
+        /// <summary>相机观察点 Y 坐标。</summary>
+        public double Eye_Y { get; set; }
+
+        /// <summary>相机观察点 Z 坐标。</summary>
+        public double Eye_Z { get; set; }
+
+        /// <summary>相机观察焦点 X 坐标。</summary>
+        public double Center_X { get; set; }
+
+        /// <summary>相机观察焦点 Y 坐标。</summary>
+        public double Center_Y { get; set; }
+
+        /// <summary>相机观察焦点 Z 坐标。</summary>
+        public double Center_Z { get; set; }
+
+        /// <summary>相机上方向 X 分量。</summary>
+        public double Up_X { get; set; }
+
+        /// <summary>相机上方向 Y 分量。</summary>
+        public double Up_Y { get; set; }
+
+        /// <summary>相机上方向 Z 分量。</summary>
+        public double Up_Z { get; set; } = 1.0;
+
+        /// <summary>正交视图纵深缩放尺度。</summary>
+        public double Scale { get; set; }
+
+        /// <summary>从运行时相机快照构造可序列化配置节点。</summary>
+        public static SavedCameraViewConfiguration FromState(CameraViewState state) => new()
+        {
+            Eye_X = state.EyeX,
+            Eye_Y = state.EyeY,
+            Eye_Z = state.EyeZ,
+            Center_X = state.CenterX,
+            Center_Y = state.CenterY,
+            Center_Z = state.CenterZ,
+            Up_X = state.UpX,
+            Up_Y = state.UpY,
+            Up_Z = state.UpZ,
+            Scale = state.Scale,
+        };
+
+        /// <summary>还原并校验为运行时不可变相机快照；数值损坏或退化时返回 null。</summary>
+        public CameraViewState? ToState()
+        {
+            var state = new CameraViewState(
+                Eye_X, Eye_Y, Eye_Z,
+                Center_X, Center_Y, Center_Z,
+                Up_X, Up_Y, Up_Z,
+                Scale);
+            return state.IsValid() ? state : null;
+        }
+    }
+
+    /// <summary>
     /// 数字仿真模型的固定搭配；随宿主配置保存，软件启动时据此初始化三维控件。
     /// </summary>
     [Serializable]
@@ -27,8 +91,6 @@ namespace Robot_Info_Mes.Model
             Show_Weld_Beam = true;
             Show_Weld_Trail = SimulationDefaults.ShowWeldTrail;
             Orbit_Speed = SimulationDefaults.OrbitSpeedDegreesPerSecond;
-            Orbit_Angle = SimulationDefaults.OrbitStartAngleDegrees;
-            Orbit_Elevation = SimulationDefaults.OrbitElevationDegrees;
             Joint_Response_Frequency = JointMotion.DefaultResponseFrequencyHz;
             Joint_Max_Speed = JointMotion.DefaultMaxSpeedDegreesPerSecond;
             Joint_Max_Acceleration = JointMotion.DefaultMaxAccelerationDegreesPerSecondSquared;
@@ -115,15 +177,8 @@ namespace Robot_Info_Mes.Model
             set => SetProperty(ref field, value);
         }
 
-        /// <summary>相机环绕起始方位角，单位度；-45 对应标准等轴测方向。</summary>
-        public double Orbit_Angle
-        {
-            get => field;
-            set => SetProperty(ref field, value);
-        }
-
-        /// <summary>相机环绕仰角，单位度；默认值对应标准等轴测方向。</summary>
-        public double Orbit_Elevation
+        /// <summary>已保存的自定义三维视角位置与缩放；为空时软件打开按模型自适应居中显示。</summary>
+        public SavedCameraViewConfiguration? Camera_View
         {
             get => field;
             set => SetProperty(ref field, value);
@@ -231,8 +286,7 @@ namespace Robot_Info_Mes.Model
             ShowWeldTrail = Show_Weld_Trail,
             IsWelding = weldActive,
             OrbitSpeedDegreesPerSecond = Orbit_Speed,
-            OrbitStartAngleDegrees = Orbit_Angle,
-            OrbitElevationDegrees = Orbit_Elevation,
+            CameraView = Camera_View?.ToState(),
             JointResponseFrequencyHz = Joint_Response_Frequency,
             JointMaxSpeedDegreesPerSecond = Joint_Max_Speed,
             JointMaxAccelerationDegreesPerSecondSquared = Joint_Max_Acceleration,

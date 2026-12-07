@@ -73,7 +73,7 @@ namespace Robot_Info_Mes.Model
             // 不同产线的工艺信号定义不同，需选择对应的节拍状态机。
             if (IsPairedCycleProcess(value.Robot_Process_Int))
             {
-                // R 边必须连续完成 A→B→空闲才计一件，C→D 同理；先累加 AB 增量保证同包完成时序号不冲突。
+                // R 边支持 A↔B（A→B 或 B→A）及 C↔D（C→D 或 D→C）双侧顺序与两面间空闲间隔完成一件产品；先累加 AB 增量保证同包完成时序号不冲突。
                 Robot_Work_AB_Cycle.Timer_UI = UpdatePairedCycle(value.Mes_Robot_Mode, value.Mes_Work_A_State, value.Mes_Work_B_State, ref _abPairedStage, Robot_Work_A_Cycle, Robot_Work_B_Cycle, ref abCompleted);
                 Robot_Work_ABCD_Number += abCompleted;
 
@@ -145,16 +145,20 @@ namespace Robot_Info_Mes.Model
                 || Robot_Work_B_Cycle.Timer.IsRunning
                 || Robot_Work_C_Cycle.Timer.IsRunning
                 || Robot_Work_D_Cycle.Timer.IsRunning;
+            // 成对工艺两面之间的回位等待属于单件内部间隙，不计入两件产品之间的节拍外空闲时长。
+            bool anyCycleInProgress = anyCycleRunning
+                || IsPairedHalfDone(_abPairedStage)
+                || IsPairedHalfDone(_cdPairedStage);
 
             // 完工的当前报文立即开始空闲计时，不能等下一份报文才开始累计。
-            if (!Robot_Time_Outside.Timer.IsRunning && !anyCycleRunning)
+            if (!Robot_Time_Outside.Timer.IsRunning && !anyCycleInProgress)
             {
                 Robot_Time_Outside.Reset();
                 return;
             }
 
             // 任一新周期开始时结束空闲区间，并按当前累计产量索引保存该段节拍外时间。
-            if (Robot_Time_Outside.Timer.IsRunning && anyCycleRunning)
+            if (Robot_Time_Outside.Timer.IsRunning && anyCycleInProgress)
             {
                 Robot_Time_Outside.StopCycle();
                 Robot_Time_Outside.Time_Offset = TimeSpan.Zero;
@@ -221,9 +225,10 @@ namespace Robot_Info_Mes.Model
         /// </summary>
         public DateTime File_Update_Time { set; get; } = new DateTime();
 
+        private const string ResourceBaseUri = "pack://application:,,,/Robot_Info_Mes;component/Resources/";
         private string _Image_Source = string.Empty;
 
-        /// <summary>R 边工艺用 A→B 与 C→D 两段成对信号完成一件产品。</summary>
+        /// <summary>R 边工艺支持 A↔B 与 C↔D 双向成对信号（两面之间允许空闲间隔）完成一件产品。</summary>
         public static bool IsPairedCycleProcess(Robot_Process_Int_Enum process)
             => process is Robot_Process_Int_Enum.R_Side_7 or Robot_Process_Int_Enum.R_Side_8 or Robot_Process_Int_Enum.R_Side_9;
 
@@ -246,18 +251,18 @@ namespace Robot_Info_Mes.Model
                 // 工艺枚举是稳定的设备身份，因此可直接映射到随程序发布的资源图片；未知工艺沿用上次图片。
                 _Image_Source = Robot_Info_Data.Robot_Process_Int switch
                 {
-                    Robot_Process_Int_Enum.R_Side_7 => "/Resources/7线R边.png",
-                    Robot_Process_Int_Enum.R_Side_8 => "/Resources/8线R边.png",
-                    Robot_Process_Int_Enum.R_Side_9 => "/Resources/9线R边.png",
-                    Robot_Process_Int_Enum.Panel_Surround_7 => "/Resources/7线围边.png",
-                    Robot_Process_Int_Enum.Panel_Surround_8 => "/Resources/8线围边.png",
-                    Robot_Process_Int_Enum.Panel_Surround_9 => "/Resources/9线围边.png",
-                    Robot_Process_Int_Enum.Panel_Welding_1 => "/Resources/1楼面板.png",
-                    Robot_Process_Int_Enum.Panel_Welding_2 => "/Resources/2楼面板.jpg",
-                    Robot_Process_Int_Enum.LaserCutting_1 => "/Resources/光华拉伸激光切割_1.jpg",
-                    Robot_Process_Int_Enum.Spot_Surround_1 => "/Resources/光华点焊围边焊接_1.jpg",
-                    Robot_Process_Int_Enum.Spot_Sink_8 => "/Resources/8线激光点焊.jpg",
-                    Robot_Process_Int_Enum.Spot_Sink_9 => "/Resources/9线激光点焊.jpg",
+                    Robot_Process_Int_Enum.R_Side_7 => ResourceBaseUri + "7线R边.png",
+                    Robot_Process_Int_Enum.R_Side_8 => ResourceBaseUri + "8线R边.png",
+                    Robot_Process_Int_Enum.R_Side_9 => ResourceBaseUri + "9线R边.png",
+                    Robot_Process_Int_Enum.Panel_Surround_7 => ResourceBaseUri + "7线围边.png",
+                    Robot_Process_Int_Enum.Panel_Surround_8 => ResourceBaseUri + "8线围边.png",
+                    Robot_Process_Int_Enum.Panel_Surround_9 => ResourceBaseUri + "9线围边.png",
+                    Robot_Process_Int_Enum.Panel_Welding_1 => ResourceBaseUri + "1楼面板.png",
+                    Robot_Process_Int_Enum.Panel_Welding_2 => ResourceBaseUri + "2楼面板.jpg",
+                    Robot_Process_Int_Enum.LaserCutting_1 => ResourceBaseUri + "光华拉伸激光切割_1.jpg",
+                    Robot_Process_Int_Enum.Spot_Surround_1 => ResourceBaseUri + "光华点焊围边焊接_1.jpg",
+                    Robot_Process_Int_Enum.Spot_Sink_8 => ResourceBaseUri + "8线激光点焊.jpg",
+                    Robot_Process_Int_Enum.Spot_Sink_9 => ResourceBaseUri + "9线激光点焊.jpg",
                     _ => _Image_Source
                 };
                 return _Image_Source;
@@ -347,8 +352,18 @@ namespace Robot_Info_Mes.Model
         private bool Robot_Work_C_Cycle_State = false;
 
 
-        // 两条 R 边通道分别记录空闲、首区、次区和异常后等待空闲四个阶段。
-        private enum PairedCycleStage { Idle, First, Second, WaitForIdle }
+        // 两条 R 边通道分别跟踪双向成对周期（A↔B、C↔D，允许两面之间存在空闲间隔）以及异常后等待空闲阶段。
+        private enum PairedCycleStage
+        {
+            Idle,
+            FirstRunning,
+            FirstDone,
+            SecondRunningAfterFirst,
+            SecondRunning,
+            SecondDone,
+            FirstRunningAfterSecond,
+            WaitForIdle
+        }
         private PairedCycleStage _abPairedStage;
         private PairedCycleStage _cdPairedStage;
 
@@ -431,7 +446,25 @@ namespace Robot_Info_Mes.Model
         public Time_Model Robot_Error_All_Time { set; get; } = new();
 
 
-        /// <summary>按首区、次区、两区空闲的顺序确认一个 R 边产品。</summary>
+        /// <summary>判断成对节拍通道是否处于首面已完成、等待另一面开始的中间间隙阶段。</summary>
+        private static bool IsPairedHalfDone(PairedCycleStage stage)
+            => stage is PairedCycleStage.FirstDone or PairedCycleStage.SecondDone;
+
+        /// <summary>判断成对节拍通道当前是否持有尚未完工的在途周期。</summary>
+        private static bool IsPairedInProgress(PairedCycleStage stage)
+            => stage is not (PairedCycleStage.Idle or PairedCycleStage.WaitForIdle);
+
+        /// <summary>记录已完工成对产品的合成节拍并刷新均值与完成计数。</summary>
+        private void RecordCompletedPairedCycle(Time_Model first, Time_Model second, ref int completed)
+        {
+            Robot_Work_ABCD_Cycle_List.AddDataAt(
+                Robot_Work_ABCD_Number + 1,
+                (first.Timer_UI + second.Timer_UI).TotalSeconds);
+            Robot_Work_ABCD_Cycle_Mean = Math.Round(Robot_Work_ABCD_Cycle_List.AverageOutNull() ?? 0, 2);
+            completed++;
+        }
+
+        /// <summary>按 A→B 或 B→A（以及 C→D / D→C，允许两面之间存在空闲间隔）确认一个 R 边产品。</summary>
         private TimeSpan UpdatePairedCycle(
             KUKA_Mode_OP_Enum mode, bool firstActive, bool secondActive, ref PairedCycleStage stage,
             Time_Model first, Time_Model second, ref int completed)
@@ -443,30 +476,58 @@ namespace Robot_Info_Mes.Model
             switch (stage)
             {
                 case PairedCycleStage.Idle when idle:
-                case PairedCycleStage.First when inFirst:
-                case PairedCycleStage.Second when inSecond:
+                case PairedCycleStage.FirstRunning when inFirst:
+                case PairedCycleStage.SecondRunningAfterFirst when inSecond:
+                case PairedCycleStage.SecondRunning when inSecond:
+                case PairedCycleStage.FirstRunningAfterSecond when inFirst:
+                case PairedCycleStage.FirstDone when idle && mode != KUKA_Mode_OP_Enum.Error:
+                case PairedCycleStage.SecondDone when idle && mode != KUKA_Mode_OP_Enum.Error:
                     break;
                 case PairedCycleStage.Idle when inFirst:
+                case PairedCycleStage.FirstDone when inFirst:
                     second.Timer_UI = TimeSpan.Zero;
                     first.Reset();
-                    stage = PairedCycleStage.First;
+                    stage = PairedCycleStage.FirstRunning;
                     break;
-                case PairedCycleStage.First when inSecond:
+                case PairedCycleStage.Idle when inSecond:
+                case PairedCycleStage.SecondDone when inSecond:
+                    first.Timer_UI = TimeSpan.Zero;
+                    second.Reset();
+                    stage = PairedCycleStage.SecondRunning;
+                    break;
+                case PairedCycleStage.FirstRunning when idle && mode == KUKA_Mode_OP_Enum.Run:
+                    first.StopCycle();
+                    stage = PairedCycleStage.FirstDone;
+                    break;
+                case PairedCycleStage.SecondRunning when idle && mode == KUKA_Mode_OP_Enum.Run:
+                    second.StopCycle();
+                    stage = PairedCycleStage.SecondDone;
+                    break;
+                case PairedCycleStage.FirstRunning when inSecond:
+                case PairedCycleStage.FirstDone when inSecond:
                     first.StopCycle();
                     second.Reset();
-                    stage = PairedCycleStage.Second;
+                    stage = PairedCycleStage.SecondRunningAfterFirst;
                     break;
-                case PairedCycleStage.Second when idle && mode == KUKA_Mode_OP_Enum.Run:
+                case PairedCycleStage.SecondRunning when inFirst:
+                case PairedCycleStage.SecondDone when inFirst:
                     second.StopCycle();
-                    Robot_Work_ABCD_Cycle_List.AddDataAt(Robot_Work_ABCD_Number + 1,
-                        (first.Timer_UI + second.Timer_UI).TotalSeconds);
-                    Robot_Work_ABCD_Cycle_Mean = Math.Round(Robot_Work_ABCD_Cycle_List.AverageOutNull() ?? 0, 2);
-                    completed++;
+                    first.Reset();
+                    stage = PairedCycleStage.FirstRunningAfterSecond;
+                    break;
+                case PairedCycleStage.SecondRunningAfterFirst when idle && mode == KUKA_Mode_OP_Enum.Run:
+                    second.StopCycle();
+                    RecordCompletedPairedCycle(first, second, ref completed);
+                    stage = PairedCycleStage.Idle;
+                    break;
+                case PairedCycleStage.FirstRunningAfterSecond when idle && mode == KUKA_Mode_OP_Enum.Run:
+                    first.StopCycle();
+                    RecordCompletedPairedCycle(first, second, ref completed);
                     stage = PairedCycleStage.Idle;
                     break;
                 default:
-                    // 异常报文丢弃在途节拍，看到两区空闲后才接受下一件。
-                    if (stage is PairedCycleStage.First or PairedCycleStage.Second)
+                    // 异常报文（双侧同时有效、作业中切换 T1/Error、半件等待期间发生 Error、A-B-A/B-A-B 回跳等）丢弃在途节拍，等待两区空闲后接收下一件。
+                    if (IsPairedInProgress(stage))
                         ClearCycleTimers(first, second);
                     stage = idle ? PairedCycleStage.Idle : PairedCycleStage.WaitForIdle;
                     break;
@@ -505,7 +566,7 @@ namespace Robot_Info_Mes.Model
             ref PairedCycleStage stage, ref bool singleActive, ref bool singleAborted,
             Time_Model first, Time_Model second, Time_Model total)
         {
-            bool pairedActive = stage is PairedCycleStage.First or PairedCycleStage.Second;
+            bool pairedActive = IsPairedInProgress(stage);
             if (!pairedActive && !singleActive) return;
 
             if (pairedActive) stage = PairedCycleStage.WaitForIdle;

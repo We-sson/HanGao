@@ -40,6 +40,24 @@ namespace Robot_Info_Mes.ViewModel
         /// <summary>提交装配切换时触发，通知已挂载控件执行增量更新而无需替换整个 Model。</summary>
         public event EventHandler<RobotViewerOptions>? AssemblyCommitRequested;
 
+        /// <summary>由已挂载三维控件注入，用于读取当前相机观察位置与缩放尺度。</summary>
+        public Func<CameraViewState?>? CameraViewReader { get; set; }
+
+        /// <summary>请求三维控件放弃自定义视角并恢复默认自适应居中视角。</summary>
+        public event EventHandler? DefaultCameraResetRequested;
+
+        /// <summary>请求三维控件重新恢复到当前已设置的自定义视角。</summary>
+        public event EventHandler? SavedCameraRestoreRequested;
+
+        /// <summary>采集当前三维视口相机位姿与缩放快照；视口未就绪时返回 null。</summary>
+        public CameraViewState? CaptureCameraView() => CameraViewReader?.Invoke();
+
+        /// <summary>通知已挂载三维控件恢复默认自适应等轴测视角。</summary>
+        public void RequestDefaultCameraReset() => DefaultCameraResetRequested?.Invoke(this, EventArgs.Empty);
+
+        /// <summary>通知已挂载三维控件将画面重新恢复到当前已设置的自定义视角。</summary>
+        public void RequestSavedCameraRestore() => SavedCameraRestoreRequested?.Invoke(this, EventArgs.Empty);
+
         /// <summary>固定机器人、Tool 和工装组合。</summary>
         public RobotViewerOptions Options
         {

@@ -32,6 +32,44 @@ public static class SimulationDefaults
     public const double OrbitElevationDegrees = 35.264;
 }
 
+/// <summary>三维正交相机的持久化位姿与缩放快照（相机坐标、观察焦点、上方向及视图纵深尺度）。</summary>
+public sealed record CameraViewState(
+    double EyeX,
+    double EyeY,
+    double EyeZ,
+    double CenterX,
+    double CenterY,
+    double CenterZ,
+    double UpX,
+    double UpY,
+    double UpZ,
+    double Scale)
+{
+    /// <summary>校验相机坐标、焦点、上方向与缩放尺度是否构成非退化的正交视锥。</summary>
+    public bool IsValid()
+    {
+        if (!double.IsFinite(EyeX) || !double.IsFinite(EyeY) || !double.IsFinite(EyeZ)
+            || !double.IsFinite(CenterX) || !double.IsFinite(CenterY) || !double.IsFinite(CenterZ)
+            || !double.IsFinite(UpX) || !double.IsFinite(UpY) || !double.IsFinite(UpZ)
+            || !double.IsFinite(Scale) || Scale <= 1e-6)
+        {
+            return false;
+        }
+
+        var vx = EyeX - CenterX;
+        var vy = EyeY - CenterY;
+        var vz = EyeZ - CenterZ;
+        var viewLenSq = vx * vx + vy * vy + vz * vz;
+        var upLenSq = UpX * UpX + UpY * UpY + UpZ * UpZ;
+        if (viewLenSq <= 1e-9 || upLenSq <= 1e-9) return false;
+
+        var cx = vy * UpZ - vz * UpY;
+        var cy = vz * UpX - vx * UpZ;
+        var cz = vx * UpY - vy * UpX;
+        return cx * cx + cy * cy + cz * cz > 1e-9 * viewLenSq * upLenSq;
+    }
+}
+
 /// <summary>固定机器人、Tool 和工装组合；宿主在本地配置一次，运行时只推送关节角度。</summary>
 public sealed class RobotViewerOptions
 {
@@ -83,6 +121,9 @@ public sealed class RobotViewerOptions
 
     /// <summary>相机环绕仰角，单位度；默认值对应标准等轴测方向。</summary>
     public double OrbitElevationDegrees { get; init; } = SimulationDefaults.OrbitElevationDegrees;
+
+    /// <summary>已保存的自定义三维视角位置与缩放；为空时首次加载自动适配模型并应用默认等轴测视角。</summary>
+    public CameraViewState? CameraView { get; init; }
 
     /// <summary>关节跟随响应频率，单位 Hz；越低越柔和。</summary>
     public double JointResponseFrequencyHz { get; init; } = JointMotion.DefaultResponseFrequencyHz;

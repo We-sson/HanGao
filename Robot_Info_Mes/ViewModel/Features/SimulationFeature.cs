@@ -17,6 +17,8 @@ namespace Robot_Info_Mes.ViewModel
         private readonly MonitorFeature _monitor;
         private readonly Action _onRobotModelCommitted;
         private readonly Action<File_Int_Model> _saveConfiguration;
+        private readonly RelayCommand _restoreSavedCameraViewCommand;
+        private CameraViewState? _persistedCameraView;
         private int _selectedSectionIndex;
 
         /// <summary>初始化仿真参数分类清单、工装偏移项、品牌匹配校验及应用/保存命令。</summary>
@@ -54,8 +56,6 @@ namespace Robot_Info_Mes.ViewModel
             CameraSliders =
             [
                 new("自转速度", "°/s", 0, 60, 1, () => Config.Orbit_Speed, v => Config.Orbit_Speed = v, Config, nameof(DigitalSimulationConfiguration.Orbit_Speed)),
-                new("起始角度", "°", -180, 180, 1, () => Config.Orbit_Angle, v => Config.Orbit_Angle = v, Config, nameof(DigitalSimulationConfiguration.Orbit_Angle)),
-                new("环绕仰角", "°", -85, 85, 0.1, () => Config.Orbit_Elevation, v => Config.Orbit_Elevation = v, Config, nameof(DigitalSimulationConfiguration.Orbit_Elevation), "{0:F1}"),
             ];
 
             MotionSliders =
@@ -68,9 +68,17 @@ namespace Robot_Info_Mes.ViewModel
 
             Sliders = [.. WorkOffsetSliders, .. CameraSliders, .. MotionSliders];
 
+            _persistedCameraView = Config.Camera_View?.ToState();
+
             ApplyCommand = new RelayCommand(ApplySettings);
             ResetWorkOffsetCommand = new RelayCommand(ResetWorkOffset);
             SaveCommand = new RelayCommand(SaveSettings);
+            CaptureCurrentCameraViewCommand = new RelayCommand(CaptureCurrentCameraView);
+            _restoreSavedCameraViewCommand = new RelayCommand(RestoreSavedCameraView, () => HasSavedCameraView);
+            ResetCameraViewCommand = new RelayCommand(ResetCameraView);
+
+            SavedCameraStatusText = string.Empty;
+            SavedCameraDetailText = string.Empty;
 
             if (Config is INotifyPropertyChanged simNotify)
             {
@@ -82,6 +90,7 @@ namespace Robot_Info_Mes.ViewModel
             }
 
             RefreshPendingState();
+            RefreshSavedCameraState();
         }
 
         /// <summary>持久化的数字仿真参数配置对象。</summary>
@@ -91,12 +100,32 @@ namespace Robot_Info_Mes.ViewModel
         [ObservableProperty]
         public partial Digital_Simulation? Model { get; private set; }
 
-        /// <summary>当前激活的二级菜单索引：0 模型装配、1 工装偏移、2 画面显示、3 相机环绕、4 关节跟随。</summary>
+        /// <summary>当前激活的二级菜单索引：0 模型装配、1 工装偏移、2 画面显示、3 相机视角、4 关节跟随。</summary>
         public int SelectedSectionIndex
         {
             get => _selectedSectionIndex;
             set => SetProperty(ref _selectedSectionIndex, Math.Clamp(value, 0, 4));
         }
+
+        /// <summary>当前配置是否已设置有效的自定义三维视角位置与缩放。</summary>
+        [ObservableProperty]
+        public partial bool HasSavedCameraView { get; private set; }
+
+        /// <summary>内存中的自定义视角设置与本地已保存配置相比是否存在未保存更改。</summary>
+        [ObservableProperty]
+        public partial bool HasUnsavedCameraViewChanges { get; private set; }
+
+        /// <summary>左侧导航栏是否显示相机视角状态提示圆点（已设自定义视角或存在未保存视角更改）。</summary>
+        [ObservableProperty]
+        public partial bool HasCameraViewIndicator { get; private set; }
+
+        /// <summary>相机视角状态卡片标题文本。</summary>
+        [ObservableProperty]
+        public partial string SavedCameraStatusText { get; private set; }
+
+        /// <summary>相机视角状态卡片详情或操作提示文本。</summary>
+        [ObservableProperty]
+        public partial string SavedCameraDetailText { get; private set; }
 
         /// <summary>当三维仿真模型品牌与通讯协议不一致时的提醒文本；一致或通用协议时为空。</summary>
         [ObservableProperty]
@@ -120,7 +149,7 @@ namespace Robot_Info_Mes.ViewModel
         /// <summary>工装全局偏移设置行（X/Y/Z 毫米平移与 A/B/C 度旋转）。</summary>
         public IReadOnlyList<SliderSettingField> WorkOffsetSliders { get; }
 
-        /// <summary>相机环绕设置行（自转速度、起始角度、环绕仰角）。</summary>
+        /// <summary>相机视角设置行（自转速度）。</summary>
         public IReadOnlyList<SliderSettingField> CameraSliders { get; }
 
         /// <summary>关节跟随设置行（动作刷新、响应频率、最大速度、最大加速度）。</summary>
@@ -137,6 +166,15 @@ namespace Robot_Info_Mes.ViewModel
 
         /// <summary>保存全部仿真参数到本地配置，并同步应用任何待生效的模型与工装偏移变更。</summary>
         public ICommand SaveCommand { get; }
+
+        /// <summary>采集当前三维视角位置与缩放数据到内存配置（点击“保存参数”才持久化落盘）。</summary>
+        public ICommand CaptureCurrentCameraViewCommand { get; }
+
+        /// <summary>将三维视口立即恢复到当前已获取或已保存的自定义视角，不修改本地配置。</summary>
+        public ICommand RestoreSavedCameraViewCommand => _restoreSavedCameraViewCommand;
+
+        /// <summary>在内存中切回自动适配默认视角并刷新视口（点击“保存参数”才持久化落盘）。</summary>
+        public ICommand ResetCameraViewCommand { get; }
 
         /// <summary>创建三维仿真模型并执行首次协议匹配检查。</summary>
         public void Initialize()
@@ -250,6 +288,8 @@ namespace Robot_Info_Mes.ViewModel
             {
                 // 先持久化整份配置，保证全部参数在下次启动时完整恢复。
                 _saveConfiguration(_configuration);
+                _persistedCameraView = Config.Camera_View?.ToState();
+                RefreshSavedCameraState();
                 RefreshProtocolMismatchWarning(logWarning: true);
 
                 if (CommitPendingModelChanges())
@@ -292,6 +332,62 @@ namespace Robot_Info_Mes.ViewModel
             return committed;
         }
 
+        /// <summary>采集当前三维视口相机位置与缩放数据写入内存配置，不立即落盘。</summary>
+        private void CaptureCurrentCameraView()
+        {
+            try
+            {
+                if (Model?.CaptureCameraView() is not { } captured || !captured.IsValid())
+                {
+                    _monitor.AddLog("当前三维视口尚未就绪，请先切到三维仿真页等待模型加载后再获取视角。");
+                    return;
+                }
+
+                Config.Camera_View = SavedCameraViewConfiguration.FromState(captured);
+                RefreshSavedCameraState();
+                _monitor.AddLog("已获取当前三维视角数据（点击右下角“保存参数”写入本地配置）。");
+            }
+            catch (Exception exception)
+            {
+                _monitor.AddLog("获取当前三维视角失败！原因：" + exception.Message);
+            }
+        }
+
+        /// <summary>将三维视口重新定位到当前已获取或已保存的自定义视角，不改动配置也不落盘。</summary>
+        private void RestoreSavedCameraView()
+        {
+            try
+            {
+                if (Config.Camera_View?.ToState() is null)
+                {
+                    return;
+                }
+
+                Model?.RequestSavedCameraRestore();
+                _monitor.AddLog("已恢复到当前设置的自定义视角。");
+            }
+            catch (Exception exception)
+            {
+                _monitor.AddLog("恢复已设视角失败！原因：" + exception.Message);
+            }
+        }
+
+        /// <summary>在内存中清空自定义三维视角并通知视口切回默认自动适配视角，不立即落盘。</summary>
+        private void ResetCameraView()
+        {
+            try
+            {
+                Config.Camera_View = null;
+                Model?.RequestDefaultCameraReset();
+                RefreshSavedCameraState();
+                _monitor.AddLog("已切换为自动适配默认视角（点击右下角“保存参数”写入本地配置）。");
+            }
+            catch (Exception exception)
+            {
+                _monitor.AddLog("重置默认视角失败！原因：" + exception.Message);
+            }
+        }
+
         /// <summary>同步待应用状态与工装非零偏移标记。</summary>
         private void RefreshPendingState()
         {
@@ -306,13 +402,45 @@ namespace Robot_Info_Mes.ViewModel
                 && !model.LoadOptions.HasSameAssembly(Config.ToViewerOptions(model.WeldActive));
         }
 
-        /// <summary>仿真模型切换或偏移变化时实时刷新警告与待应用状态。</summary>
+        /// <summary>同步界面显示的自定义视角采集/保存状态、焦点与缩放摘要及按钮可执行性。</summary>
+        private void RefreshSavedCameraState()
+        {
+            CameraViewState? current = Config.Camera_View?.ToState();
+            HasSavedCameraView = current is not null;
+            HasUnsavedCameraViewChanges = current != _persistedCameraView;
+            HasCameraViewIndicator = HasSavedCameraView || HasUnsavedCameraViewChanges;
+
+            if (current is not null)
+            {
+                SavedCameraStatusText = HasUnsavedCameraViewChanges
+                    ? "已获取当前视角（未保存，点击“保存参数”写入配置）"
+                    : "已保存自定义视角（重启后自动保持）";
+                SavedCameraDetailText = $"缩放尺度 {current.Scale:F0}  ·  焦点 ({current.CenterX:F0}, {current.CenterY:F0}, {current.CenterZ:F0})";
+            }
+            else
+            {
+                SavedCameraStatusText = HasUnsavedCameraViewChanges
+                    ? "已切换为自动适配默认视角（未保存，点击“保存参数”写入配置）"
+                    : "当前使用自动适配默认视角";
+                SavedCameraDetailText = "可在三维画布中拖拽旋转、右键平移、滚轮缩放后点击“获取当前视角”";
+            }
+
+            _restoreSavedCameraViewCommand.NotifyCanExecuteChanged();
+        }
+
+        /// <summary>仿真模型切换或偏移变化时实时刷新警告、视角状态与待应用状态。</summary>
         private void HandleSimulationConfigChanged(object? sender, PropertyChangedEventArgs e)
         {
             if (string.IsNullOrEmpty(e.PropertyName)
                 || e.PropertyName == nameof(DigitalSimulationConfiguration.Robot_Model))
             {
                 RefreshProtocolMismatchWarning(logWarning: false);
+            }
+
+            if (string.IsNullOrEmpty(e.PropertyName)
+                || e.PropertyName == nameof(DigitalSimulationConfiguration.Camera_View))
+            {
+                RefreshSavedCameraState();
             }
 
             RefreshPendingState();

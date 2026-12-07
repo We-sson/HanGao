@@ -128,6 +128,82 @@ internal static class ViewportSmokeChecks
             Check(!scene.IsUserAdjustingView, "未按键移出视口触发 Cancel 后，自动环绕被误暂停。");
             Console.WriteLine("PASS: idle viewport mouse leave (Cancel) does not pause auto-orbit");
 
+            // 验证自定义相机视角位置与缩放恢复，以及仅更改自转速度时不覆盖当前视角与缩放。
+            var customView = new CameraViewState(
+                EyeX: 2450, EyeY: -1850, EyeZ: 1750,
+                CenterX: 110, CenterY: -80, CenterZ: 420,
+                UpX: 0, UpY: 0, UpZ: 1,
+                Scale: 1620);
+            scene.SetCameraView(customView);
+            scene.SetOrbitSpeed(0);
+            var captured = scene.CaptureCameraView()
+                ?? throw new InvalidOperationException("SetCameraView 后 CaptureCameraView 不应返回 null。");
+            Check(Math.Abs(captured.CenterX - customView.CenterX) < 1e-3
+                  && Math.Abs(captured.CenterY - customView.CenterY) < 1e-3
+                  && Math.Abs(captured.CenterZ - customView.CenterZ) < 1e-3
+                  && Math.Abs(captured.Scale - customView.Scale) < 1e-3,
+                "SetCameraView 恢复的焦点或缩放尺度与保存值不一致。");
+            var savedDir = new Vec(customView.EyeX - customView.CenterX, customView.EyeY - customView.CenterY, customView.EyeZ - customView.CenterZ).ToDir();
+            var capturedDir = new Vec(captured.EyeX - captured.CenterX, captured.EyeY - captured.CenterY, captured.EyeZ - captured.CenterZ).ToDir();
+            Check(savedDir.Angle(capturedDir) < 1e-4, "SetCameraView 恢复的观察方向与保存值不一致。");
+            scene.SetOrbitSpeed(10);
+            var afterSpeed = scene.CaptureCameraView()!;
+            Check(Math.Abs(afterSpeed.Scale - customView.Scale) < 1e-3
+                  && Math.Abs(afterSpeed.CenterX - customView.CenterX) < 1e-3,
+                "仅调用 SetOrbitSpeed 不应重置已保存的自定义视角缩放或焦点。");
+
+            // 验证经过真实鼠标旋转 + 平移 + 缩放采集后，大幅移开再恢复，参数与实际渲染画面像素保持一致。
+            scene.SetOrbitSpeed(0);
+            scene.SetCoordinateVisibility(false, false, false);
+            scene.SetWeldBeamVisible(false);
+            scene.OrbitByPointer(-28, -12);
+            var viewportController = InteractiveContext.Current!.ViewportController!;
+            viewportController.Pan(40, -25);
+            viewportController.Zoom(0.35);
+            view.Redraw();
+            var interactiveCaptured = scene.CaptureCameraView()
+                ?? throw new InvalidOperationException("交互调整后 CaptureCameraView 不应返回 null。");
+            var beforeRestorePath = Path.Combine(outputDirectory, "viewport-smoke-camera-before.png");
+            Check(view.Dump(beforeRestorePath) && File.Exists(beforeRestorePath), "保存视角前的基准截图生成失败。");
+
+            scene.OrbitByPointer(55, 18);
+            viewportController.Pan(-80, 60);
+            viewportController.Zoom(-0.4);
+            view.Redraw();
+            var movedAwayPath = Path.Combine(outputDirectory, "viewport-smoke-camera-moved.png");
+            Check(view.Dump(movedAwayPath) && File.Exists(movedAwayPath), "移开视角截图生成失败。");
+            Check(!File.ReadAllBytes(beforeRestorePath).AsSpan().SequenceEqual(File.ReadAllBytes(movedAwayPath)),
+                "移开相机视角后画面未发生变化，无法构成有效的恢复对照。");
+
+            scene.SetCameraView(interactiveCaptured);
+            view.Redraw();
+            var interactiveRestored = scene.CaptureCameraView()!;
+            var restoredDir = new Vec(
+                interactiveRestored.EyeX - interactiveRestored.CenterX,
+                interactiveRestored.EyeY - interactiveRestored.CenterY,
+                interactiveRestored.EyeZ - interactiveRestored.CenterZ).ToDir();
+            var capturedInteractiveDir = new Vec(
+                interactiveCaptured.EyeX - interactiveCaptured.CenterX,
+                interactiveCaptured.EyeY - interactiveCaptured.CenterY,
+                interactiveCaptured.EyeZ - interactiveCaptured.CenterZ).ToDir();
+            Check(Math.Abs(interactiveRestored.CenterX - interactiveCaptured.CenterX) < 1e-3
+                  && Math.Abs(interactiveRestored.CenterY - interactiveCaptured.CenterY) < 1e-3
+                  && Math.Abs(interactiveRestored.CenterZ - interactiveCaptured.CenterZ) < 1e-3
+                  && Math.Abs(interactiveRestored.Scale - interactiveCaptured.Scale) < 1e-3
+                  && capturedInteractiveDir.Angle(restoredDir) < 1e-4
+                  && new Dir(interactiveCaptured.UpX, interactiveCaptured.UpY, interactiveCaptured.UpZ)
+                      .Angle(new Dir(interactiveRestored.UpX, interactiveRestored.UpY, interactiveRestored.UpZ)) < 1e-4,
+                "恢复已设视角后的 Center/Scale/Direction/Up 与采集值不一致。");
+
+            var afterRestorePath = Path.Combine(outputDirectory, "viewport-smoke-camera-after.png");
+            Check(view.Dump(afterRestorePath) && File.Exists(afterRestorePath), "恢复视角后的截图生成失败。");
+            AssertMaxPixelDiff(beforeRestorePath, afterRestorePath, maxChannelDelta: 1,
+                "恢复已设视角后三维渲染画面与获取前不一致");
+
+            scene.SetCoordinateVisibility(true, true, true);
+            scene.SetOrbit(15, -45, 35.264);
+            Console.WriteLine("PASS: CameraViewState save/restore (parameter + pixel parity) and SetOrbitSpeed preservation on live V3d_View");
+
             CheckQualityLighting(scene, view, joints, outputDirectory);
         }
         finally
@@ -597,7 +673,11 @@ internal static class ViewportSmokeChecks
         Console.WriteLine("PASS: Realistic shadows stay pixel-locked under weld spark animation and joint motion");
     }
 
-    static void AssertMaxPixelDiff(string expectedPath, string actualPath, int maxChannelDelta)
+    static void AssertMaxPixelDiff(
+        string expectedPath,
+        string actualPath,
+        int maxChannelDelta,
+        string failurePrefix = "焊接火星动画或关节运动导致静态夹具阴影发生抖动")
     {
         var (ew, eh, eStride, ePixels) = LoadBgra32Pixels(expectedPath);
         var (aw, ah, aStride, aPixels) = LoadBgra32Pixels(actualPath);
@@ -625,7 +705,7 @@ internal static class ViewportSmokeChecks
         }
 
         Check(changedPixels == 0,
-            $"焊接火星动画或关节运动导致静态夹具阴影发生抖动：{changedPixels} 个像素偏差超过 {maxChannelDelta}（最大 {maxObserved}）。");
+            $"{failurePrefix}：{changedPixels} 个像素偏差超过 {maxChannelDelta}（最大 {maxObserved}）。");
     }
 
     static void CheckStudioRig(V3d_Viewer viewer, V3d_View view, string stage)

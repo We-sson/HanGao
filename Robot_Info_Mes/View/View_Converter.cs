@@ -75,4 +75,34 @@ namespace Robot_Info_Mes.View
             return int.TryParse(parameter?.ToString(), out index);
         }
     }
+
+    /// <summary>
+    /// 根据工作区当前可用高度计算顶部二级弹层的最大允许高度，避免小分辨率或高 DPI 下底部页脚被裁切。
+    /// </summary>
+    public class PopupMaxHeightConverter : IValueConverter
+    {
+        private const double BottomPadding = 12.0;
+        private const double MinimumPopupHeight = 320.0;
+
+        /// <summary>
+        /// 将工作区高度减去底部留白后作为弹层 MaxHeight，同时保证不低于最小可读高度；无效高度返回正无穷。
+        /// </summary>
+        public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+        {
+            if (value is double workspaceHeight && double.IsFinite(workspaceHeight) && workspaceHeight > 0)
+            {
+                return Math.Max(MinimumPopupHeight, workspaceHeight - BottomPadding);
+            }
+
+            return double.PositiveInfinity;
+        }
+
+        /// <summary>
+        /// 单向尺寸约束转换器不需要回写源属性。
+        /// </summary>
+        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+        {
+            return Binding.DoNothing;
+        }
+    }
 }

@@ -471,6 +471,9 @@ internal static class Program
         public void SetView(RobotView view) { }
 
         public void SetOrbit(double speedDegreesPerSecond, double startAngleDegrees, double elevationDegrees) { }
+        public CameraViewState? CaptureCameraView() => null;
+        public void SetCameraView(CameraViewState viewState) { }
+        public void SetOrbitSpeed(double speedDegreesPerSecond) { }
         public void ZoomAll() { }
         public void SetRenderQuality(RenderQuality quality) { }
         public void Dispose() => Disposed = true;

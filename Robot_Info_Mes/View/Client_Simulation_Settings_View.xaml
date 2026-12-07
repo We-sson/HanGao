@@ -9,6 +9,7 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     d:DataContext="{d:DesignInstance Type=ViewModel:SimulationFeature,
                                      IsDesignTimeCreatable=False}"
+    Height="520"
     mc:Ignorable="d">
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
@@ -43,7 +44,7 @@
     </UserControl.Resources>
 
     <!--  仿真设置弹层：左侧二级菜单切换分组，支持工装全局偏移、即时应用与保存落盘；直接绑定 SimulationFeature。  -->
-    <Grid Width="660" Height="520">
+    <Grid Width="660">
         <Grid.RowDefinitions>
             <RowDefinition Height="60" />
             <RowDefinition Height="*" />
@@ -154,10 +155,33 @@
                             Style="{StaticResource SettingsPopupNavItemStyle}" />
 
                         <RadioButton
-                            Content="相机环绕"
                             GroupName="SimulationSettingsMenu"
                             IsChecked="{Binding SelectedSectionIndex, Mode=TwoWay, Converter={StaticResource IndexEqualsConverter}, ConverterParameter=3}"
-                            Style="{StaticResource SettingsPopupNavItemStyle}" />
+                            Style="{StaticResource SettingsPopupNavItemStyle}">
+                            <Grid>
+                                <TextBlock VerticalAlignment="Center" Text="相机视角" />
+                                <Ellipse
+                                    Width="7"
+                                    Height="7"
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Center"
+                                    Visibility="{Binding HasCameraViewIndicator, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                    <Ellipse.Style>
+                                        <Style TargetType="Ellipse">
+                                            <Setter Property="Fill" Value="#2C8659" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HasUnsavedCameraViewChanges}" Value="True">
+                                                    <Setter Property="Fill" Value="#D49A2E" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding IsChecked, RelativeSource={RelativeSource AncestorType=RadioButton}}" Value="True">
+                                                    <Setter Property="Fill" Value="White" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Ellipse.Style>
+                                </Ellipse>
+                            </Grid>
+                        </RadioButton>
 
                         <RadioButton
                             Content="关节跟随"
@@ -360,7 +384,7 @@
                                 </ItemsControl>
                             </StackPanel>
 
-                            <!--  3: 相机环绕  -->
+                            <!--  3: 相机视角  -->
                             <StackPanel x:Name="CameraSectionPanel" Orientation="Vertical">
                                 <StackPanel.Style>
                                     <Style TargetType="StackPanel">
@@ -372,8 +396,8 @@
                                         </Style.Triggers>
                                     </Style>
                                 </StackPanel.Style>
-                                <TextBlock Style="{StaticResource SettingsPopupSectionTitleStyle}" Text="相机环绕" />
-                                <TextBlock Style="{StaticResource SettingsPopupSectionSubtitleStyle}" Text="调整三维视口默认观察角度与自动环绕速度，修改后实时生效" />
+                                <TextBlock Style="{StaticResource SettingsPopupSectionTitleStyle}" Text="相机视角" />
+                                <TextBlock Style="{StaticResource SettingsPopupSectionSubtitleStyle}" Text="在三维画布中调整好视角与缩放后点击“获取当前视角”，再点击右下角“保存参数”写入配置；自转速度实时生效" />
                                 <Border Style="{StaticResource SettingsPopupSectionDividerStyle}" />
 
                                 <ItemsControl ItemsSource="{Binding CameraSliders}">
@@ -383,6 +407,93 @@
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
+
+                                <Border
+                                    Margin="0,12,0,0"
+                                    Padding="14,12"
+                                    Background="#F7F9FB"
+                                    BorderBrush="#CBD5E1"
+                                    BorderThickness="1"
+                                    CornerRadius="8">
+                                    <StackPanel>
+                                        <StackPanel Orientation="Horizontal">
+                                            <Ellipse
+                                                Width="8"
+                                                Height="8"
+                                                Margin="0,0,7,0"
+                                                VerticalAlignment="Center">
+                                                <Ellipse.Style>
+                                                    <Style TargetType="Ellipse">
+                                                        <Setter Property="Fill" Value="#8793A2" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding HasSavedCameraView}" Value="True">
+                                                                <Setter Property="Fill" Value="#2C8659" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding HasUnsavedCameraViewChanges}" Value="True">
+                                                                <Setter Property="Fill" Value="#D49A2E" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Ellipse.Style>
+                                            </Ellipse>
+                                            <TextBlock
+                                                VerticalAlignment="Center"
+                                                FontFamily="{DynamicResource 全局_文字_中文字体}"
+                                                FontSize="13"
+                                                FontWeight="SemiBold"
+                                                Foreground="#2A3C55"
+                                                Text="{Binding SavedCameraStatusText}" />
+                                        </StackPanel>
+
+                                        <TextBlock
+                                            Margin="0,6,0,0"
+                                            FontFamily="Consolas, Microsoft YaHei UI"
+                                            FontSize="12"
+                                            Foreground="#65758A"
+                                            Text="{Binding SavedCameraDetailText}"
+                                            TextWrapping="Wrap" />
+
+                                        <StackPanel Margin="0,10,0,0" Orientation="Horizontal">
+                                            <Button
+                                                x:Name="CaptureCurrentCameraViewButton"
+                                                Height="32"
+                                                Padding="12,0"
+                                                Background="{DynamicResource 全局_按钮_蓝颜色}"
+                                                Command="{Binding CaptureCurrentCameraViewCommand}"
+                                                Content="获取当前视角"
+                                                Style="{StaticResource SettingsPopupInlineActionButtonStyle}"
+                                                ToolTip="读取当前三维视口的相机观察位置与缩放数据到配置中，点击右下角“保存参数”后持久化" />
+                                            <Button
+                                                x:Name="RestoreSavedCameraViewButton"
+                                                Height="32"
+                                                Margin="8,0,0,0"
+                                                Padding="12,0"
+                                                Command="{Binding RestoreSavedCameraViewCommand}"
+                                                Content="恢复已设视角"
+                                                ToolTip="将三维画布立即恢复到当前已获取或已保存的自定义视角，不修改本地配置">
+                                                <Button.Style>
+                                                    <Style BasedOn="{StaticResource SettingsPopupInlineActionButtonStyle}" TargetType="Button">
+                                                        <Style.Triggers>
+                                                            <Trigger Property="IsEnabled" Value="False">
+                                                                <Setter Property="Opacity" Value="0.45" />
+                                                                <Setter Property="Cursor" Value="Arrow" />
+                                                            </Trigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Button.Style>
+                                            </Button>
+                                            <Button
+                                                x:Name="ResetCameraViewButton"
+                                                Height="32"
+                                                Margin="8,0,0,0"
+                                                Padding="12,0"
+                                                Command="{Binding ResetCameraViewCommand}"
+                                                Content="重置默认视角"
+                                                Style="{StaticResource SettingsPopupInlineActionButtonStyle}"
+                                                ToolTip="切回按当前模型尺寸自动居中适配的默认视角（点击右下角“保存参数”后写入配置）" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
                             </StackPanel>
 
                             <!--  4: 关节跟随  -->

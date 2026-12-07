@@ -6,6 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Macad.Interaction;
 using Macad.Occt;
@@ -16,6 +17,7 @@ using Robot_Info_Mes.ViewModel;
 using RobotSimulator.Controls;
 using RobotSimulator.Models;
 using RobotSimulator.Services;
+using Roboto_Socket_Library.Model;
 
 /// <summary>用真实采集端 XAML、Macad 视口和本机回环验证模型、动作与节拍。</summary>
 internal static class MesViewportChecks
@@ -108,9 +110,16 @@ internal static class MesViewportChecks
                 await WaitAsync(() => joints.Select((joint, index) => Math.Abs(joint.Angle - angles[index]) < 0.1).All(matches => matches),
                     () => $"MES 三维模型没有到达通信角度，当前角度：{string.Join(", ", joints.Select(joint => joint.Angle))}。");
                 var expected = cycle.ToString("F0", CultureInfo.CurrentCulture);
-                await WaitAsync(() => Descendants(window).OfType<TextBlock>().Any(text =>
-                    text.GetBindingExpression(TextBlock.TextProperty)?.ParentBinding.Path?.Path
-                        == "Mes_Robot_Info_Model_Data.Robot_Work_AB_Cycle.Timer_Sec" && text.Text == expected),
+                await WaitAsync(() =>
+                {
+                    var hudRoot = viewer.OverlayContent as DependencyObject;
+                    var textBlocks = Descendants(window)
+                        .Concat(hudRoot is null ? [] : Descendants(hudRoot))
+                        .OfType<TextBlock>();
+                    return textBlocks.Any(text =>
+                        text.GetBindingExpression(TextBlock.TextProperty)?.ParentBinding.Path?.Path
+                            == "Mes_Robot_Info_Model_Data.Robot_Work_AB_Cycle.Timer_Sec" && text.Text == expected);
+                },
                     () => $"MES 节拍显示未更新到 {expected} 秒。");
             });
 
@@ -120,9 +129,13 @@ internal static class MesViewportChecks
                 "MES 视口的运动截图与初始画面相同。");
             tab.SelectedIndex = 0;
             await WaitAsync(() => !viewer.IsVisible, () => "切回当月数据后三维视口仍显示。");
-            // 三个监视弹层共用一个控件，逐个打开确认状态条、正文绑定和 DataContext 继承。
+            // 验证重构后的单行极简顶栏、S1 通讯胶囊、左上原风格设备卡、右上产量节拍浮卡、自适应淡出与当月数据完整页。
+            await CheckClientRefactoredLayoutAndHudAsync(window, vm, viewer, view, output);
+
+            // 三个监视弹层共用一个控件，经由“运行监视”下拉菜单逐个打开确认状态条、正文绑定和 DataContext 继承。
             await CheckMonitorPopupsAsync(window, vm);
             var consolasBlocks = Descendants(window).OfType<TextBlock>()
+                .Concat(viewer.OverlayContent is DependencyObject hudObj ? Descendants(hudObj).OfType<TextBlock>() : [])
                 .Where(text => text.FontFamily.Source.Contains("Consolas", StringComparison.OrdinalIgnoreCase))
                 .ToArray();
             Check(consolasBlocks.Length > 0, "Client_Window 中未找到使用 Consolas 字体的 TextBlock。");
@@ -419,6 +432,31 @@ internal static class MesViewportChecks
             Check(rows == sliderRows, $"{viewType.Name} 滑块行为 {rows} 条，期望 {sliderRows} 条。");
         }
 
+        // 受 MaxHeight=480 约束时，固定默认高度弹层应自动收缩中部滚动/表格区并保持底部按钮完整可见。
+        foreach (var (viewType, context, footerButtonText) in new (Type View, object Context, string FooterButtonText)[]
+        {
+            (typeof(Client_Modbus_Settings_View), vm.Modbus, "保存并重启服务端"),
+            (typeof(Client_Simulation_Settings_View), vm.Simulation, "保存参数"),
+        })
+        {
+            var constrainedView = (UserControl)Activator.CreateInstance(viewType)!;
+            constrainedView.DataContext = context;
+            constrainedView.MaxHeight = 480;
+            constrainedView.Measure(new Size(2000, 2000));
+            constrainedView.Arrange(new Rect(0, 0, constrainedView.DesiredSize.Width, constrainedView.DesiredSize.Height));
+            constrainedView.UpdateLayout();
+            Check(constrainedView.ActualHeight <= 480.5,
+                $"{viewType.Name} 设置 MaxHeight=480 后实际高度仍为 {constrainedView.ActualHeight:F1}。");
+            var footerButton = Descendants(constrainedView).OfType<Button>()
+                .FirstOrDefault(b => Equals(b.Content, footerButtonText));
+            Check(footerButton is not null && footerButton.ActualHeight > 0,
+                $"{viewType.Name} 约束高度后未找到页脚按钮“{footerButtonText}”。");
+            var buttonBounds = footerButton!.TransformToAncestor(constrainedView)
+                .TransformBounds(new Rect(0, 0, footerButton.ActualWidth, footerButton.ActualHeight));
+            Check(buttonBounds.Bottom <= constrainedView.ActualHeight + 0.5,
+                $"{viewType.Name} 约束高度后页脚按钮底部 {buttonBounds.Bottom:F1} 超出弹层高度 {constrainedView.ActualHeight:F1}。");
+        }
+
         CheckSimulationSettingsMenuAndApplyBehavior();
 
         // 验证 SliderSettingField 的双向绑定与非法/超限输入文本回弹。
@@ -489,7 +527,7 @@ internal static class MesViewportChecks
                 "MotionSectionPanel"
             ];
             var panels = sectionNames.Select(name => (StackPanel)view.FindName(name)!).ToArray();
-            int[] expectedSlidersPerSection = [0, 6, 0, 3, 4];
+            int[] expectedSlidersPerSection = [0, 6, 0, 1, 4];
             for (int section = 0; section < panels.Length; section++)
             {
                 feature.SelectedSectionIndex = section;
@@ -516,7 +554,7 @@ internal static class MesViewportChecks
             }
 
             int totalSliders = Descendants(view).OfType<Slider_Field_Row>().Count();
-            Check(totalSliders == 13, $"遍历全部二级菜单后仿真设置总滑块行为 {totalSliders} 条，期望 13 条。");
+            Check(totalSliders == 11, $"遍历全部二级菜单后仿真设置总滑块行为 {totalSliders} 条，期望 11 条。");
 
             feature.SelectedSectionIndex = 99;
             Check(feature.SelectedSectionIndex == 4, "二级菜单索引上限未正确限幅到 4。");
@@ -554,6 +592,75 @@ internal static class MesViewportChecks
             Check(saveCount == 1 && robotCommittedCount == 0 && !feature.HasPendingModelChanges
                   && feature.Model!.LoadOptions.WorkPose is { X: 0, Y: 0, Z: 0, A: 0, B: 0, C: 0 },
                 "点击保存参数后应写入本地配置并同步提交归零后的工装偏移。");
+
+            // 验证获取当前视角（仅更新内存，不落盘）、恢复已设视角、保存参数（统一写入本地）、XML 往返持久化以及重置默认视角（不落盘）。
+            var fakeCamera = new CameraViewState(2100, -1600, 1450, 95, -40, 310, 0, 0, 1, 1380);
+            int defaultResetCount = 0;
+            int savedRestoreCount = 0;
+            var viewerModel = feature.Model!;
+            viewerModel.CameraViewReader = () => fakeCamera;
+            viewerModel.DefaultCameraResetRequested += (_, _) => defaultResetCount++;
+            viewerModel.SavedCameraRestoreRequested += (_, _) => savedRestoreCount++;
+
+            var captureButton = (Button)view.FindName("CaptureCurrentCameraViewButton")!;
+            var restoreButton = (Button)view.FindName("RestoreSavedCameraViewButton")!;
+            var resetButton = (Button)view.FindName("ResetCameraViewButton")!;
+            Check(ReferenceEquals(captureButton.Command, feature.CaptureCurrentCameraViewCommand)
+                  && ReferenceEquals(restoreButton.Command, feature.RestoreSavedCameraViewCommand)
+                  && ReferenceEquals(resetButton.Command, feature.ResetCameraViewCommand),
+                "相机视角设置卡片中的三个操作按钮未绑定到预期命令。");
+
+            Check(!feature.RestoreSavedCameraViewCommand.CanExecute(null),
+                "尚未设置自定义视角前，恢复已设视角按钮应处于禁用状态。");
+
+            feature.CaptureCurrentCameraViewCommand.Execute(null);
+            Check(saveCount == 1
+                  && feature.HasSavedCameraView
+                  && feature.HasUnsavedCameraViewChanges
+                  && feature.HasCameraViewIndicator
+                  && feature.RestoreSavedCameraViewCommand.CanExecute(null)
+                  && feature.Config.Camera_View is { } capturedCam
+                  && viewerModel.Options.CameraView == fakeCamera
+                  && Math.Abs(capturedCam.Scale - 1380) < 1e-6,
+                "获取当前视角命令未仅在内存中采集视角数据或错误触发了本地存盘。");
+
+            feature.RestoreSavedCameraViewCommand.Execute(null);
+            Check(saveCount == 1
+                  && savedRestoreCount == 1
+                  && feature.Config.Camera_View is not null
+                  && viewerModel.Options.CameraView == fakeCamera,
+                "恢复已设视角命令应触发重置回已设视角事件且不应清空配置或落盘。");
+
+            feature.SaveCommand.Execute(null);
+            Check(saveCount == 2
+                  && !feature.HasUnsavedCameraViewChanges
+                  && feature.HasSavedCameraView,
+                "点击保存参数后应写入本地配置并清除视角未保存状态标记。");
+
+            var serializer = new System.Xml.Serialization.XmlSerializer(typeof(File_Int_Model));
+            using var xmlWriter = new StringWriter();
+            serializer.Serialize(xmlWriter, isolatedConfig);
+            using var xmlReader = new StringReader(xmlWriter.ToString());
+            var roundTripped = (File_Int_Model)serializer.Deserialize(xmlReader)!;
+            var restoredState = roundTripped.Mes_Digital_Simulation.Camera_View?.ToState();
+            Check(restoredState == fakeCamera, "SavedCameraViewConfiguration XML 序列化往返后与原视角快照不一致。");
+
+            feature.ResetCameraViewCommand.Execute(null);
+            Check(saveCount == 2
+                  && defaultResetCount == 1
+                  && !feature.HasSavedCameraView
+                  && feature.HasUnsavedCameraViewChanges
+                  && feature.HasCameraViewIndicator
+                  && !feature.RestoreSavedCameraViewCommand.CanExecute(null)
+                  && feature.Config.Camera_View is null
+                  && viewerModel.Options.CameraView is null,
+                "重置默认视角命令应在内存中清除视角配置、触发默认视角重置且不应直接落盘。");
+
+            feature.SaveCommand.Execute(null);
+            Check(saveCount == 3
+                  && !feature.HasUnsavedCameraViewChanges
+                  && !feature.HasCameraViewIndicator,
+                "重置默认视角后点击保存参数应完成落盘并清除未保存指示。");
         }
         finally
         {
@@ -563,33 +670,651 @@ internal static class MesViewportChecks
 
     private static async Task CheckMonitorPopupsAsync(Window window, Robot_Info_VM vm)
     {
-        var expectations = new (string Button, TextMonitorPanel Panel)[]
+        var menuButton = (ToggleButton)window.FindName("MonitorMenuButton")!;
+        var menuPopup = (Popup)window.FindName("MonitorMenuPopup")!;
+        var expectations = new (string Button, string Popup, TextMonitorPanel Panel)[]
         {
-            ("ReceiveMonitorButton", vm.Monitor.Receive),
-            ("SendMonitorButton", vm.Monitor.Send),
-            ("LogMonitorButton", vm.Monitor.Log)
+            ("ReceiveMonitorButton", "ReceiveMonitorPopup", vm.Monitor.Receive),
+            ("SendMonitorButton", "SendMonitorPopup", vm.Monitor.Send),
+            ("LogMonitorButton", "LogMonitorPopup", vm.Monitor.Log)
         };
-        foreach (var (name, expectedPanel) in expectations)
+        foreach (var (buttonName, popupName, expectedPanel) in expectations)
         {
-            var button = (ToggleButton)window.FindName(name)!;
-            button.IsChecked = true;
-            await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Loaded);
-            var popup = ((StackPanel)button.Parent).Children.OfType<Popup>().Single(item => ReferenceEquals(item.PlacementTarget, button));
+            menuButton.IsChecked = true;
+            await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            Check(menuPopup.IsOpen, "点击运行监视下拉按钮后菜单未展开。");
+
+            var itemButton = (Button)window.FindName(buttonName)!;
+            InvokeButtonClick(itemButton);
+            await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+
+            var popup = (Popup)window.FindName(popupName)!;
+            Check(popup.IsOpen && !menuPopup.IsOpen, $"点击 {buttonName} 后弹层 {popupName} 未展开或菜单未收起。");
+
             var monitor = (Client_Text_Monitor_View)popup.Child;
             monitor.ApplyTemplate();
             monitor.UpdateLayout();
             var text = Descendants(monitor).OfType<TextBox>().Single();
-            Check(ReferenceEquals(monitor.DataContext, expectedPanel), $"监视弹层 {name} 未绑定到预期监控面板模型。");
+            Check(ReferenceEquals(monitor.DataContext, expectedPanel), $"监视弹层 {buttonName} 未绑定到预期监控面板模型。");
             Check(text.FontFamily.Source.Contains("Microsoft YaHei UI", StringComparison.OrdinalIgnoreCase),
-                $"监视弹层 {name} 的字体未包含 Microsoft YaHei UI 回退：{text.FontFamily.Source}。");
+                $"监视弹层 {buttonName} 的字体未包含 Microsoft YaHei UI 回退：{text.FontFamily.Source}。");
             Check(string.Equals(text.Language.IetfLanguageTag, "zh-cn", StringComparison.OrdinalIgnoreCase),
-                $"监视弹层 {name} 的语言应为 zh-cn，实际为 {text.Language.IetfLanguageTag}。");
+                $"监视弹层 {buttonName} 的语言应为 zh-cn，实际为 {text.Language.IetfLanguageTag}。");
             Check(text.GetBindingExpression(TextBox.TextProperty)?.ParentBinding.Path?.Path == nameof(TextMonitorPanel.ContentText),
-                $"监视弹层 {name} 的正文绑定路径不是 {nameof(TextMonitorPanel.ContentText)}。");
-            Check(text.Text == (expectedPanel.ContentText ?? string.Empty), $"监视弹层 {name} 的正文没有传入只读文本框。");
-            button.IsChecked = false;
+                $"监视弹层 {buttonName} 的正文绑定路径不是 {nameof(TextMonitorPanel.ContentText)}。");
+            Check(text.Text == (expectedPanel.ContentText ?? string.Empty), $"监视弹层 {buttonName} 的正文没有传入只读文本框。");
             popup.IsOpen = false;
+            await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
         }
+    }
+
+    /// <summary>验证单行极简顶栏、S1 通讯明细弹层、仿真视口内 HUD 浮卡、自适应淡出及当月数据完整视图。</summary>
+    private static async Task CheckClientRefactoredLayoutAndHudAsync(
+        Client_Window window,
+        Robot_Info_VM vm,
+        RobotViewer viewer,
+        V3d_View view,
+        string output)
+    {
+        var tab = (TabControl)window.FindName("WorkspaceTabControl")!;
+        tab.SelectedIndex = 1;
+        await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+
+        // 1. 三维仿真页下视口铺满主工作区，且视口外无常驻 OEE_Top_Summary 挤压高度。
+        Check(viewer.ActualHeight >= 850,
+            $"精简顶栏后三维仿真控件实际高度应 >= 850px，当前仅 {viewer.ActualHeight:F1}px。");
+        Check(!Descendants(window).OfType<OEE_Top_Summary>().Any(),
+            "切换到三维仿真页时不应在主窗口中渲染 OEE_Top_Summary。");
+
+        // 2. 验证「参数配置」下拉菜单可正常打开全部四个既有设置弹层。
+        var settingsMenuBtn = (ToggleButton)window.FindName("SettingsMenuButton")!;
+        var settingsMenuPopup = (Popup)window.FindName("SettingsMenuPopup")!;
+        var settingExpectations = new (string Button, string Popup, Type ViewType, object? ExpectedContext)[]
+        {
+            ("CommunicationSettingsButton", "CommunicationSettingsPopup", typeof(Client_Communication_Settings_View), vm.Communication),
+            ("ModbusSettingsButton", "ModbusSettingsPopup", typeof(Client_Modbus_Settings_View), vm.Modbus),
+            ("ProcessSettingsButton", "ProcessSettingsPopup", typeof(Client_Process_Settings_View), vm.Process),
+            ("SimulationSettingsButton", "SimulationSettingsPopup", typeof(Client_Simulation_Settings_View), vm.Simulation),
+        };
+        foreach (var (buttonName, popupName, viewType, expectedContext) in settingExpectations)
+        {
+            settingsMenuBtn.IsChecked = true;
+            await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            Check(settingsMenuPopup.IsOpen, "点击参数配置下拉按钮后菜单未展开。");
+
+            InvokeButtonClick((Button)window.FindName(buttonName)!);
+            await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+
+            var popup = (Popup)window.FindName(popupName)!;
+            Check(popup.IsOpen && !settingsMenuPopup.IsOpen, $"点击 {buttonName} 后弹层 {popupName} 未打开或下拉未收起。");
+            Check(viewType.IsInstanceOfType(popup.Child), $"{popupName} 子控件类型应为 {viewType.Name}。");
+            Check(ReferenceEquals(((FrameworkElement)popup.Child).DataContext, expectedContext),
+                $"{popupName} 未绑定预期的特性视图模型。");
+            popup.IsOpen = false;
+            await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+        }
+
+        // 3. 验证 S1 精简通讯状态胶囊点击展开全部 6 项通讯明细。
+        var statusBtn = (ToggleButton)window.FindName("StatusCapsuleButton")!;
+        var statusPopup = (Popup)window.FindName("StatusDetailPopup")!;
+        statusBtn.IsChecked = true;
+        await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+        Check(statusPopup.IsOpen, "点击 S1 状态胶囊后未弹出完整通讯明细弹层。");
+        var detailTexts = Descendants((DependencyObject)statusPopup.Child)
+            .OfType<TextBlock>()
+            .Select(tb => tb.Text)
+            .ToArray();
+        foreach (var requiredTitle in new[] { "看板连接状态", "网络 Ping", "OEE 看板服务器信息", "Modbus服务端", "SCADA 客户端", "本机监听地址" })
+        {
+            Check(detailTexts.Contains(requiredTitle), $"S1 通讯明细弹层缺少关键字段：{requiredTitle}。");
+        }
+        var detailConsolas = Descendants((DependencyObject)statusPopup.Child).OfType<TextBlock>()
+            .Where(tb => tb.FontFamily.Source.Contains("Consolas", StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+        Check(detailConsolas.Length > 0 && detailConsolas.All(tb => tb.FontFamily.Source.Contains("Microsoft YaHei UI", StringComparison.OrdinalIgnoreCase)),
+            "S1 通讯明细弹层使用 Consolas 的 TextBlock 未包含 Microsoft YaHei UI 回退。");
+        statusBtn.IsChecked = false;
+        await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+
+        // 4. 验证三维视口内部 HUD 浮卡上下文、空白区域鼠标透传、设备图与离线遮罩、栈板清零及常驻可见。
+        Check(viewer.OverlayContent is Client_Simulation_Hud hud, "SimulationViewer.OverlayContent 应为 Client_Simulation_Hud。");
+        hud = (Client_Simulation_Hud)viewer.OverlayContent!;
+        Check(ReferenceEquals(hud.DataContext, vm.Production), "Client_Simulation_Hud 应绑定 vm.Production。");
+        Check(((Grid)hud.Content).Background is null, "Client_Simulation_Hud 根 Grid 不应设置 Background，以免遮挡三维拖拽。");
+        Check(hud.ActualWidth >= 1000 && hud.ActualHeight >= 600,
+            $"Client_Simulation_Hud 未跟随三维视口铺开：实际 {hud.ActualWidth:F0}×{hud.ActualHeight:F0}。");
+
+        // 准备样本业务数据以便检查展示和渲染截图。
+        vm.Production.SetRobotInfoData(new Roboto_Socket_Model.Robot_Mes_Info_Data_Receive
+        {
+            Mes_Robot_Mode = KUKA_Mode_OP_Enum.Run,
+            Robot_Process_Int = Robot_Process_Int_Enum.R_Side_9,
+            Mes_Programs_Name = "T_ROB1",
+            Mes_Work_A_State = true,
+            Robot_Axis = new Roboto_Socket_Model.Robot_Axis_Model { J1 = 14.4, J2 = 28.8, J3 = 7.0, J4 = 5.2, J5 = 44.7, J6 = -24.4 }
+        });
+        vm.Production.Mes_Robot_Info_Model_Data.Robot_Work_ABCD_Number = 1286;
+        vm.Production.Mes_Robot_Info_Model_Data.Robot_Work_ABCD_Cycle_Mean = 42;
+        vm.Production.Mes_Robot_Info_Model_Data.Work_Number_Pallets = 9;
+        await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+
+        Check(!string.IsNullOrEmpty(vm.Production.Mes_Robot_Info_Model_Data.Image_Source),
+            "设置 9线激光R边 工艺后 Image_Source 不应为空。");
+        var hudTexts = Descendants(hud).OfType<TextBlock>().Select(t => t.Text).ToArray();
+        Check(hudTexts.Any(t => t.Contains("9线激光R边", StringComparison.Ordinal)), "左上设备浮卡未显示设备名称。");
+        Check(hudTexts.Any(t => t.Contains("T_ROB1", StringComparison.Ordinal)), "左上设备浮卡未显示当前生产程序。");
+        Check(hudTexts.Any(t => t.Contains("1,286", StringComparison.Ordinal)), "右上浮卡未显示生产数量。");
+
+        // 保存在线状态仿真视图与真实渲染截图，供视觉检查。
+        view.Redraw();
+        await SaveClientCompositeScreenshotAsync(window, viewer, hud, view, Path.Combine(output, "client-sim-tab.png"), Path.Combine(output, "client-hud-overlay.png"));
+        view = await CheckCompactDisplayAdaptationAsync(window, vm, viewer, view, output);
+
+        // 栈板清零按钮绑定 ClearPalletsCommand，且真实点击路径 OnClick 可清空计数。
+        var clearPalletsButton = (Button)hud.FindName("HudClearPalletsButton")!;
+        Check(ReferenceEquals(clearPalletsButton.Command, vm.Production.ClearPalletsCommand),
+            "HudClearPalletsButton 未绑定 vm.Production.ClearPalletsCommand。");
+        InvokeButtonClick(clearPalletsButton);
+        await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+        Check(vm.Production.Mes_Robot_Info_Model_Data.Work_Number_Pallets == 0,
+            "点击右上浮卡栈板清零按钮后 Work_Number_Pallets 应清零。");
+
+        // 验证左上设备信息卡与右上产量节拍卡常驻可见。
+        Check(((Border)hud.FindName("DeviceCardExpanded")!).IsVisible
+              && ((Border)hud.FindName("ProductionCardExpanded")!).IsVisible,
+            "左上设备信息卡与右上产量节拍卡应常驻可见。");
+
+        // 验证离线切换时左上设备卡显示离线遮罩与倒计时文字。
+        vm.Production.DisconnectAllSenders();
+        await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+        var offlineLabel = Descendants(hud).OfType<TextBlock>()
+            .FirstOrDefault(t => t.Text.StartsWith("离线时间....", StringComparison.Ordinal));
+        Check(offlineLabel is not null && offlineLabel.IsVisible,
+            "设备断开时左上原风格设备卡未显示离线遮罩计时。");
+
+        // 5. 模拟用户拖拽三维视口：浮层进入 Adjusting（自动淡出且禁用命中），松手冷却后自动恢复。
+        var scene = (RobotSceneService)viewer.ActiveScene!;
+        var onPointerMethod = typeof(RobotSceneService).GetMethod("OnPointerInteraction", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        var hostPresenter = Descendants(viewer.OverlayRootElement!).OfType<ContentPresenter>().First(p => ReferenceEquals(p.Content, hud));
+        onPointerMethod.Invoke(scene, [true]);
+        await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+        Check(viewer.IsOverlayAdjusting && !hostPresenter.IsHitTestVisible,
+            "操作三维视角时浮层应进入淡出状态并禁用鼠标命中。");
+
+        onPointerMethod.Invoke(scene, [false]);
+        await WaitAsync(() => !viewer.IsOverlayAdjusting && hostPresenter.IsHitTestVisible,
+            () => "停止操作三维视角冷却后，浮层未自动恢复可见与交互。");
+
+        // 5b. 验证真实三维画布交互调整后「获取当前视角」→「保存参数」→移开画面→「恢复已设视角」及跨标签页/重启后像素与参数一致。
+        double[] hudTargetAxes = [14.4, 28.8, 7.0, 5.2, 44.7, -24.4];
+        await WaitAsync(
+            () => viewer.ActiveJoints.Count == 6
+                  && viewer.ActiveJoints.Select((joint, index) => Math.Abs(joint.Angle - hudTargetAxes[index]) < 0.05).All(done => done),
+            () => $"等待在线样例六轴平滑到位超时，当前角度：{string.Join(", ", viewer.ActiveJoints.Select(j => j.Angle.ToString("F2")))}。");
+        scene.SetOrbitSpeed(0);
+        scene.OrbitByPointer(-32, -10);
+        view.Pan(36, -24, 1.0, true);
+        view.SetZoom(1.35, true);
+        view.Redraw();
+        await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+
+        var adjustedCam = scene.CaptureCameraView()
+            ?? throw new InvalidOperationException("交互调整后 CaptureCameraView 不应返回 null。");
+        double targetCenterX = adjustedCam.CenterX;
+        double targetCenterY = adjustedCam.CenterY;
+        double targetCenterZ = adjustedCam.CenterZ;
+        double zoomedScale = adjustedCam.Scale;
+        var beforeCameraSaveDump = Path.Combine(output, "client-camera-before-restore.png");
+        Check(view.Dump(beforeCameraSaveDump) && File.Exists(beforeCameraSaveDump), "保存视角前三维基准截图生成失败。");
+
+        vm.Simulation.CaptureCurrentCameraViewCommand.Execute(null);
+        await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+        var savedCamera = vm.Simulation.Config.Camera_View?.ToState();
+        Check(vm.Simulation.HasSavedCameraView
+              && vm.Simulation.HasUnsavedCameraViewChanges
+              && savedCamera is not null
+              && Math.Abs(savedCamera.Scale - zoomedScale) < 1e-3
+              && Math.Abs(savedCamera.CenterX - targetCenterX) < 1e-3
+              && Math.Abs(savedCamera.CenterY - targetCenterY) < 1e-3
+              && Math.Abs(savedCamera.CenterZ - targetCenterZ) < 1e-3,
+            "真实三维画布获取当前视角后，未正确记录缩放尺度、观察焦点或未保存状态。");
+
+        vm.Simulation.SaveCommand.Execute(null);
+        await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+        Check(!vm.Simulation.HasUnsavedCameraViewChanges && vm.Simulation.HasSavedCameraView,
+            "保存参数后 HasUnsavedCameraViewChanges 应清零。");
+
+        vm.Simulation.SelectedSectionIndex = 3;
+        var simSettingsPreview = new Client_Simulation_Settings_View { DataContext = vm.Simulation };
+        simSettingsPreview.Measure(new Size(660, 520));
+        simSettingsPreview.Arrange(new Rect(0, 0, 660, 520));
+        simSettingsPreview.UpdateLayout();
+        SaveElementPng(simSettingsPreview, Path.Combine(output, "client-sim-settings-camera.png"));
+        vm.Simulation.SelectedSectionIndex = 0;
+
+        // 故意大幅旋转、平移并缩放移开当前画面，再点击「恢复已设视角」验证画面与参数精准还原。
+        scene.OrbitByPointer(48, 16);
+        view.Pan(-75, 55, 1.0, true);
+        view.SetZoom(1.0 / 1.45, true);
+        view.Redraw();
+        var movedAwayCam = scene.CaptureCameraView()!;
+        Check(Math.Abs(movedAwayCam.Scale - zoomedScale) > 10.0, "移开视角后测试前置条件未生效。");
+
+        vm.Simulation.RestoreSavedCameraViewCommand.Execute(null);
+        await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+        var afterManualRestore = viewer.CaptureCameraView()!;
+        var expectedDir = new Vec(savedCamera!.EyeX - savedCamera.CenterX, savedCamera.EyeY - savedCamera.CenterY, savedCamera.EyeZ - savedCamera.CenterZ).ToDir();
+        var actualDir = new Vec(afterManualRestore.EyeX - afterManualRestore.CenterX, afterManualRestore.EyeY - afterManualRestore.CenterY, afterManualRestore.EyeZ - afterManualRestore.CenterZ).ToDir();
+        Check(Math.Abs(afterManualRestore.Scale - zoomedScale) < 1e-3
+              && Math.Abs(afterManualRestore.CenterX - targetCenterX) < 1e-3
+              && Math.Abs(afterManualRestore.CenterY - targetCenterY) < 1e-3
+              && Math.Abs(afterManualRestore.CenterZ - targetCenterZ) < 1e-3
+              && expectedDir.Angle(actualDir) < 1e-4,
+            "点击恢复已设视角后三维视图未精确还原已设置的方向、焦点或缩放尺度。");
+        var afterCameraRestoreDump = Path.Combine(output, "client-camera-after-restore.png");
+        view.Redraw();
+        Check(view.Dump(afterCameraRestoreDump) && File.Exists(afterCameraRestoreDump), "恢复视角后三维截图生成失败。");
+        AssertImagesMatch(beforeCameraSaveDump, afterCameraRestoreDump, maxChannelDelta: 1,
+            "点击恢复已设视角后真实三维视口像素与设置前不一致");
+
+        vm.Simulation.Config.Orbit_Speed = 12;
+        await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+        vm.Simulation.Config.Orbit_Speed = 0;
+        await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+        var afterOrbitSpeed = viewer.CaptureCameraView()!;
+        Check(Math.Abs(afterOrbitSpeed.Scale - zoomedScale) < 1e-3
+              && Math.Abs(afterOrbitSpeed.CenterX - targetCenterX) < 1e-3,
+            "调整自转速度后丢失了已保存的视角缩放与位置。");
+
+        tab.SelectedIndex = 0;
+        await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+        tab.SelectedIndex = 1;
+        await WaitAsync(() => viewer.ZoomAllCommand.CanExecute(null) && InteractiveContext.Current?.ViewportController?.V3dView?.Window()?.IsMapped() == true,
+            () => "从当月数据切回三维仿真后视口未恢复就绪。");
+        var viewAfterTabReturn = InteractiveContext.Current!.ViewportController!.V3dView!;
+        await WaitAsync(() => viewer.CaptureCameraView() is { } c
+                              && Math.Abs(c.Scale - zoomedScale) < 1e-2
+                              && Math.Abs(c.CenterX - targetCenterX) < 1e-1,
+            () => "切换当月数据标签页再返回三维仿真后，未能恢复已调整的视角缩放与焦点。");
+
+        var camSerializer = new System.Xml.Serialization.XmlSerializer(typeof(File_Int_Model));
+        using var camWriter = new StringWriter();
+        camSerializer.Serialize(camWriter, vm.File_Int_Parameters);
+        using var camReader = new StringReader(camWriter.ToString());
+        var reloadedConfig = (File_Int_Model)camSerializer.Deserialize(camReader)!;
+        var reloadedCamera = reloadedConfig.Mes_Digital_Simulation.Camera_View!.ToState()!;
+
+        vm.Simulation.ResetCameraViewCommand.Execute(null);
+        await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+        Check(!vm.Simulation.HasSavedCameraView && vm.Simulation.Config.Camera_View is null,
+            "重置默认视角后 Config.Camera_View 应为空。");
+
+        scene.SetCameraView(reloadedCamera);
+        await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+        var restoredLive = scene.CaptureCameraView()!;
+        Check(Math.Abs(restoredLive.Scale - zoomedScale) < 1e-3
+              && Math.Abs(restoredLive.CenterX - targetCenterX) < 1e-3
+              && Math.Abs(restoredLive.CenterY - targetCenterY) < 1e-3
+              && Math.Abs(restoredLive.CenterZ - targetCenterZ) < 1e-3,
+            "模拟软件重启反序列化后 SetCameraView 未能精准恢复视角位置与缩放。");
+
+        vm.Simulation.ResetCameraViewCommand.Execute(null);
+        await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+        view = viewAfterTabReturn;
+
+        // 6. 验证「当月数据」页完整保留 OEE_Top_Summary 与 OEE_Monthly_Trend，且 Server_Window 未受影响。
+        tab.SelectedIndex = 0;
+        await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+        Check(Descendants(window).OfType<OEE_Top_Summary>().Count() == 1
+              && Descendants(window).OfType<OEE_Monthly_Trend>().Count() == 1,
+            "当月数据页应完整包含 OEE_Top_Summary 与 OEE_Monthly_Trend。");
+        SaveElementPng(window, Path.Combine(output, "client-monthly-tab.png"));
+
+        var serverWindow = new Server_Window
+        {
+            WindowStartupLocation = WindowStartupLocation.Manual,
+            WindowState = WindowState.Normal,
+            ShowInTaskbar = false,
+            Width = 1440,
+            Height = 900,
+            Left = -4000,
+            Top = -2000
+        };
+        serverWindow.Measure(new Size(1440, 900));
+        serverWindow.Arrange(new Rect(0, 0, 1440, 900));
+        serverWindow.UpdateLayout();
+        serverWindow.DataContext = null;
+        serverWindow.Close();
+
+        tab.SelectedIndex = 1;
+        vm.Production.ClearLatestAxes();
+        vm.Production.Mes_Robot_Info_Model_Data.Robot_Work_ABCD_Number = 0;
+        vm.Production.Mes_Robot_Info_Model_Data.Robot_Work_ABCD_Cycle_Mean = 0;
+        await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+        Console.WriteLine("PASS: Client single-row topbar, S1 capsule, full-bleed 3D viewport, HUD auto-fade/clear and monthly OEE preserved");
+    }
+
+    /// <summary>验证 1440×860 与 1152×688 紧凑工作区下 Client_Window、二级弹层、当月数据滚动及 Server_Window 布局适配。</summary>
+    private static async Task<V3d_View> CheckCompactDisplayAdaptationAsync(
+        Client_Window window,
+        Robot_Info_VM vm,
+        RobotViewer viewer,
+        V3d_View view,
+        string output)
+    {
+        Check(window.MinWidth <= 960 && window.MinHeight <= 640,
+            $"Client_Window 最小尺寸不应阻挡小屏显示：实际 {window.MinWidth}×{window.MinHeight}。");
+
+        var tab = (TabControl)window.FindName("WorkspaceTabControl")!;
+        var monthlyScroll = (ScrollViewer)window.FindName("MonthlyTrendScrollViewer")!;
+        var hud = (Client_Simulation_Hud)viewer.OverlayContent!;
+        var settingsMenuBtn = (ToggleButton)window.FindName("SettingsMenuButton")!;
+        V3d_View restoredView;
+
+        try
+        {
+            // 1. 1440×860（模拟 1440×900 含任务栏最大化工作区）：三维视口与底部状态条完整可见，当月数据无滚动条。
+            window.Width = 1440;
+            window.Height = 860;
+            tab.SelectedIndex = 1;
+            await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            window.UpdateLayout();
+
+            Check(window.ActualWidth <= 1440.5 && window.ActualHeight <= 860.5,
+                $"1440×860 下 Client_Window 实际尺寸溢出：{window.ActualWidth:F1}×{window.ActualHeight:F1}。");
+
+            var rootGrid = (Grid)window.Content;
+            Check(viewer.ActualHeight > 0, $"1440×860 下三维视口高度无效：{viewer.ActualHeight:F1}。");
+            var viewerBounds = viewer.TransformToAncestor(rootGrid)
+                .TransformBounds(new Rect(0, 0, viewer.ActualWidth, viewer.ActualHeight));
+            Check(viewerBounds.Bottom <= rootGrid.ActualHeight + 0.5,
+                $"1440×860 下三维视口底部 {viewerBounds.Bottom:F1} 超出根容器高度 {rootGrid.ActualHeight:F1}。");
+
+            var overlayRoot = viewer.OverlayRootElement!;
+            var bottomStatusBorder = Enumerable.Range(0, VisualTreeHelper.GetChildrenCount(overlayRoot))
+                .Select(index => VisualTreeHelper.GetChild(overlayRoot, index))
+                .OfType<Border>()
+                .Single(border => border.VerticalAlignment == VerticalAlignment.Bottom);
+            Check(bottomStatusBorder.IsVisible && bottomStatusBorder.ActualHeight > 0,
+                "1440×860 下三维视口底部状态条不可见。");
+            var statusBounds = bottomStatusBorder.TransformToAncestor(overlayRoot)
+                .TransformBounds(new Rect(0, 0, bottomStatusBorder.ActualWidth, bottomStatusBorder.ActualHeight));
+            Check(statusBounds.Bottom <= overlayRoot.ActualHeight + 0.5,
+                $"1440×860 下底部状态条底边 {statusBounds.Bottom:F1} 超出视口浮层高度 {overlayRoot.ActualHeight:F1}。");
+
+            await WaitAsync(() => viewer.IsVisible && InteractiveContext.Current?.ViewportController?.V3dView?.Window()?.IsMapped() == true,
+                () => "1440×860 下三维视口原生窗口未就绪。");
+            view = InteractiveContext.Current!.ViewportController!.V3dView!;
+            await SaveClientCompositeScreenshotAsync(
+                window,
+                viewer,
+                hud,
+                view,
+                Path.Combine(output, "client-sim-1440x860.png"),
+                Path.Combine(output, "client-hud-1440x860.png"));
+
+            tab.SelectedIndex = 0;
+            await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            window.UpdateLayout();
+            Check(monthlyScroll.ScrollableWidth < 0.5 && monthlyScroll.ScrollableHeight < 0.5,
+                $"1440×860 下当月数据页不应出现多余滚动条：Scrollable={monthlyScroll.ScrollableWidth:F1}×{monthlyScroll.ScrollableHeight:F1}。");
+            SaveElementPng(window, Path.Combine(output, "client-monthly-1440x860.png"));
+
+            // 2. 1152×688（模拟 1440×900 @ 125% DPI 含任务栏工作区）：弹层自动收缩不裁切页脚，当月数据可横向滚动。
+            window.Width = 1152;
+            window.Height = 688;
+            await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            window.UpdateLayout();
+
+            Check(window.ActualWidth <= 1152.5 && window.ActualHeight <= 688.5,
+                $"1152×688 下 Client_Window 实际尺寸溢出：{window.ActualWidth:F1}×{window.ActualHeight:F1}。");
+
+            foreach (var (buttonName, popupName, footerButtonText) in new[]
+            {
+                ("ModbusSettingsButton", "ModbusSettingsPopup", "保存并重启服务端"),
+                ("CommunicationSettingsButton", "CommunicationSettingsPopup", "保存参数"),
+            })
+            {
+                settingsMenuBtn.IsChecked = true;
+                await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+                InvokeButtonClick((Button)window.FindName(buttonName)!);
+                await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+
+                var popup = (Popup)window.FindName(popupName)!;
+                Check(popup.IsOpen, $"1152×688 下点击 {buttonName} 后弹层 {popupName} 未打开。");
+                var child = (FrameworkElement)popup.Child;
+                child.UpdateLayout();
+                Check(child.ActualHeight >= 320 && child.ActualHeight <= tab.ActualHeight + 0.5,
+                    $"1152×688 下 {popupName} 实际高度 {child.ActualHeight:F1} 未被限制在工作区高度 {tab.ActualHeight:F1} 内。");
+                var footerBtn = Descendants(child).OfType<Button>()
+                    .FirstOrDefault(b => Equals(b.Content, footerButtonText));
+                Check(footerBtn is not null && footerBtn.ActualHeight > 0,
+                    $"1152×688 下 {popupName} 未找到页脚按钮“{footerButtonText}”。");
+                var btnBounds = footerBtn!.TransformToAncestor(child)
+                    .TransformBounds(new Rect(0, 0, footerBtn.ActualWidth, footerBtn.ActualHeight));
+                Check(btnBounds.Bottom <= child.ActualHeight + 0.5,
+                    $"1152×688 下 {popupName} 页脚按钮底边 {btnBounds.Bottom:F1} 超出弹层高度 {child.ActualHeight:F1}。");
+
+                popup.IsOpen = false;
+                await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            }
+
+            tab.SelectedIndex = 0;
+            await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            window.UpdateLayout();
+            Check(monthlyScroll.ScrollableWidth > 0,
+                $"1152×688 下当月数据页应启用横向滚动条，当前 ScrollableWidth={monthlyScroll.ScrollableWidth:F1}。");
+        }
+        finally
+        {
+            window.Width = 1440;
+            window.Height = 1000;
+            tab.SelectedIndex = 1;
+            await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            await WaitAsync(() => viewer.ZoomAllCommand.CanExecute(null) && InteractiveContext.Current?.ViewportController?.V3dView?.Window()?.IsMapped() == true,
+                () => "紧凑尺寸验收后恢复三维仿真视口超时。");
+            restoredView = InteractiveContext.Current!.ViewportController!.V3dView!;
+        }
+
+        // 3. 验证 Server_Window 最小尺寸放宽、1440×860 不溢出及 1920×1080 满宽拉伸无多余横向滚动。
+        var isolatedServerConfig = new File_Int_Model();
+        var serverVm = new Robot_Info_VM(isolatedServerConfig);
+        var sampleBoard = new Mes_Server_Info_List_Model();
+        sampleBoard.Work_Factor_Seried.Mes_Date_Int();
+        sampleBoard.Work_Factor_Seried.Mes_Data_View_Int();
+        serverVm.ServerKanban.BoardData.Mes_Server_Model_List.Add(sampleBoard);
+
+        var compactServerWindow = new Server_Window
+        {
+            WindowStartupLocation = WindowStartupLocation.Manual,
+            WindowState = WindowState.Normal,
+            ShowInTaskbar = false,
+            Width = 1440,
+            Height = 860,
+            Left = -4000,
+            Top = -2000,
+            DataContext = serverVm,
+        };
+        try
+        {
+            Check(compactServerWindow.MinWidth <= 960 && compactServerWindow.MinHeight <= 640,
+                $"Server_Window 最小尺寸不应阻挡小屏显示：实际 {compactServerWindow.MinWidth}×{compactServerWindow.MinHeight}。");
+            compactServerWindow.Show();
+            await compactServerWindow.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            compactServerWindow.UpdateLayout();
+            Check(compactServerWindow.ActualWidth <= 1440.5 && compactServerWindow.ActualHeight <= 860.5,
+                $"1440×860 下 Server_Window 实际尺寸溢出：{compactServerWindow.ActualWidth:F1}×{compactServerWindow.ActualHeight:F1}。");
+        }
+        finally
+        {
+            compactServerWindow.DataContext = null;
+            compactServerWindow.Close();
+        }
+
+        var wideServerWindow = new Server_Window
+        {
+            WindowStartupLocation = WindowStartupLocation.Manual,
+            WindowState = WindowState.Normal,
+            ShowInTaskbar = false,
+            Width = 1920,
+            Height = 1080,
+            Left = -4000,
+            Top = -2000,
+            DataContext = serverVm,
+        };
+        var dpi = VisualTreeHelper.GetDpi(window);
+        var wideContent = (FrameworkElement)wideServerWindow.Content;
+        wideServerWindow.Content = null;
+        wideContent.DataContext = serverVm;
+        using var wideHost = new System.Windows.Interop.HwndSource(new System.Windows.Interop.HwndSourceParameters("WideServerPreview")
+        {
+            WindowStyle = unchecked((int)0x80000000),
+            PositionX = -4000,
+            PositionY = -2000,
+            Width = (int)Math.Ceiling(1920 * dpi.DpiScaleX),
+            Height = (int)Math.Ceiling(1080 * dpi.DpiScaleY),
+        });
+        try
+        {
+            wideHost.RootVisual = wideContent;
+            await wideContent.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            wideContent.UpdateLayout();
+
+            var oeeUi = Descendants(wideContent).OfType<OEE_UI>().FirstOrDefault();
+            Check(oeeUi is not null && oeeUi.ActualWidth >= 1800,
+                $"1920×1080 下 Server_Window 中 OEE_UI 应拉伸至满宽（>= 1800），实际为 {oeeUi?.ActualWidth ?? 0:F1}。");
+            var listBox = Descendants(wideContent).OfType<ListBox>().Single();
+            var listScroll = Descendants(listBox).OfType<ScrollViewer>().FirstOrDefault();
+            Check(listScroll is null || listScroll.ScrollableWidth < 0.5,
+                $"1920×1080 下 Server_Window 列表不应出现横向滚动：ScrollableWidth={listScroll?.ScrollableWidth ?? 0:F1}。");
+        }
+        finally
+        {
+            wideHost.RootVisual = null;
+            wideContent.DataContext = null;
+            wideServerWindow.DataContext = null;
+            wideServerWindow.Close();
+            serverVm.ServerKanban.Stop();
+            serverVm.Simulation.Detach();
+        }
+
+        Console.WriteLine("PASS: compact display adaptation (1440x860 and 1152x688) verified for Client_Window, popups, OEE scroll and Server_Window");
+        return restoredView;
+    }
+
+    private static void InvokeButtonClick(Button button)
+        => typeof(Button).GetMethod("OnClick", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(button, null);
+
+    private static async Task SaveClientCompositeScreenshotAsync(
+        Window window,
+        RobotViewer viewer,
+        Client_Simulation_Hud hud,
+        V3d_View view,
+        string compositePath,
+        string hudOnlyPath)
+    {
+        SaveElementPng(hud, hudOnlyPath);
+
+        var rawVpPath = Path.Combine(Path.GetDirectoryName(compositePath)!, "client-vp-raw.png");
+        view.Redraw();
+        await Task.Delay(120);
+        Check(view.Dump(rawVpPath), "导出三维视口帧失败。");
+
+        int winW = Math.Max(1, (int)Math.Ceiling(window.ActualWidth));
+        int winH = Math.Max(1, (int)Math.Ceiling(window.ActualHeight));
+        var winBmp = new RenderTargetBitmap(winW, winH, 96, 96, PixelFormats.Pbgra32);
+        winBmp.Render(window);
+
+        var vpRect = viewer.TransformToAncestor(window).TransformBounds(new Rect(0, 0, viewer.ActualWidth, viewer.ActualHeight));
+        var vpFrame = BitmapFrame.Create(new Uri(rawVpPath), BitmapCreateOptions.IgnoreImageCache, BitmapCacheOption.OnLoad);
+
+        var visual = new DrawingVisual();
+        using (var dc = visual.RenderOpen())
+        {
+            dc.DrawImage(winBmp, new Rect(0, 0, winW, winH));
+            dc.DrawImage(vpFrame, vpRect);
+            if (viewer.OverlayRootElement is { ActualWidth: > 0, ActualHeight: > 0 } overlayRoot)
+            {
+                var overlayBmp = new RenderTargetBitmap(
+                    Math.Max(1, (int)Math.Ceiling(overlayRoot.ActualWidth)),
+                    Math.Max(1, (int)Math.Ceiling(overlayRoot.ActualHeight)),
+                    96, 96, PixelFormats.Pbgra32);
+                overlayBmp.Render(overlayRoot);
+                dc.DrawImage(overlayBmp, vpRect);
+            }
+            else
+            {
+                var hudBmp = new RenderTargetBitmap(
+                    Math.Max(1, (int)Math.Ceiling(hud.ActualWidth)),
+                    Math.Max(1, (int)Math.Ceiling(hud.ActualHeight)),
+                    96, 96, PixelFormats.Pbgra32);
+                hudBmp.Render(hud);
+                dc.DrawImage(hudBmp, vpRect);
+            }
+        }
+        var composite = new RenderTargetBitmap(winW, winH, 96, 96, PixelFormats.Pbgra32);
+        composite.Render(visual);
+        EncodePng(composite, compositePath);
+    }
+
+    private static void SaveElementPng(FrameworkElement element, string path)
+    {
+        int w = Math.Max(1, (int)Math.Ceiling(element.ActualWidth));
+        int h = Math.Max(1, (int)Math.Ceiling(element.ActualHeight));
+        var bmp = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);
+        bmp.Render(element);
+        EncodePng(bmp, path);
+    }
+
+    private static void EncodePng(BitmapSource bmp, string path)
+    {
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(bmp));
+        using var fs = File.Create(path);
+        encoder.Save(fs);
+    }
+
+    private static void AssertImagesMatch(string expectedPath, string actualPath, int maxChannelDelta, string reasonPrefix)
+    {
+        static (int Width, int Height, int Stride, byte[] Pixels) LoadBgra32(string path)
+        {
+            var decoder = BitmapDecoder.Create(new Uri(path), BitmapCreateOptions.IgnoreImageCache, BitmapCacheOption.OnLoad);
+            var formatted = new FormatConvertedBitmap(decoder.Frames[0], PixelFormats.Bgra32, null, 0);
+            int width = formatted.PixelWidth;
+            int height = formatted.PixelHeight;
+            int stride = width * 4;
+            var pixels = new byte[stride * height];
+            formatted.CopyPixels(pixels, stride, 0);
+            return (width, height, stride, pixels);
+        }
+
+        var (ew, eh, eStride, ePixels) = LoadBgra32(expectedPath);
+        var (aw, ah, aStride, aPixels) = LoadBgra32(actualPath);
+        Check(ew == aw && eh == ah, $"{reasonPrefix}：图像尺寸不一致（{ew}x{eh} vs {aw}x{ah}）。");
+
+        int changedPixels = 0;
+        int maxObserved = 0;
+        for (int y = 0; y < eh; y++)
+        {
+            int eRow = y * eStride;
+            int aRow = y * aStride;
+            for (int x = 0; x < ew; x++)
+            {
+                int eo = eRow + x * 4;
+                int ao = aRow + x * 4;
+                int delta = Math.Max(
+                    Math.Abs(ePixels[eo + 2] - aPixels[ao + 2]),
+                    Math.Max(Math.Abs(ePixels[eo + 1] - aPixels[ao + 1]), Math.Abs(ePixels[eo] - aPixels[ao])));
+                if (delta > maxChannelDelta)
+                {
+                    changedPixels++;
+                    if (delta > maxObserved) maxObserved = delta;
+                }
+            }
+        }
+
+        Check(changedPixels == 0,
+            $"{reasonPrefix}：{changedPixels} 个像素偏差超过 {maxChannelDelta}（最大 {maxObserved}）。");
     }
 
     private static async Task WaitAsync(Func<bool> condition, Func<string> failure)

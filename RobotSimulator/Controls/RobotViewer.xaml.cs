@@ -72,6 +72,10 @@ public partial class RobotViewer : UserControl, IDisposable
     private RobotViewerOptions? _loadedOptions;
     /// <summary>释放标记，阻止加载或更新继续访问已销毁的控件。</summary>
     private bool _disposed;
+    /// <summary>是否已执行过首次相机初始化；避免重复改写用户或持久化视角。</summary>
+    private bool _cameraInitialized;
+    /// <summary>最近一次同步给场景的自定义相机视角快照。</summary>
+    private CameraViewState? _appliedCameraView;
     /// <summary>最近一次应用的相机环绕参数；仅这些参数变化时才重置相机。</summary>
     private (double Speed, double Start, double Elevation)? _appliedOrbit;
 
@@ -89,12 +93,14 @@ public partial class RobotViewer : UserControl, IDisposable
         MacadViewportBootstrap.EnsureContext();
         InitializeComponent();
         AttachOverlayDataContext();
+        SyncHostOverlay();
         RefreshOverlayState();
         // 面板延后到控件加载完成再挂回，避免宿主窗口首次 Show 期间建原生视口。
         DeferredViewportHost.Defer(this, (Grid)Content, RenderView, () => _disposed);
         Loaded += OnControlLoaded;
         Unloaded += OnControlUnloaded;
         IsVisibleChanged += OnControlVisibilityChanged;
+        DataContextChanged += OnControlDataContextChanged;
         RenderView.Loaded += OnViewportLoaded;
         RenderView.Unloaded += OnViewportUnloaded;
         RenderView.IsVisibleChanged += OnViewportVisibilityChanged;
@@ -188,6 +194,60 @@ public partial class RobotViewer : UserControl, IDisposable
         set => SetValue(ModelProperty, value);
     }
 
+    /// <summary>宿主注入的三维视口内悬浮 HUD 内容，由底层 AirspaceOverlay 透明承载。</summary>
+    public static readonly DependencyProperty OverlayContentProperty = DependencyProperty.Register(
+        nameof(OverlayContent), typeof(object), typeof(RobotViewer),
+        new PropertyMetadata(null, OnOverlayContentChanged));
+
+    /// <summary>三维视口内额外展示的宿主交互浮层。</summary>
+    public object? OverlayContent
+    {
+        get => GetValue(OverlayContentProperty);
+        set => SetValue(OverlayContentProperty, value);
+    }
+
+    /// <summary>为视口内悬浮 HUD 显式提供的数据上下文；未设置时回退到控件自身的 DataContext。</summary>
+    public static readonly DependencyProperty OverlayDataContextProperty = DependencyProperty.Register(
+        nameof(OverlayDataContext), typeof(object), typeof(RobotViewer),
+        new PropertyMetadata(null, OnOverlayDataContextChanged));
+
+    /// <summary>标记视口内浮层元素阻止鼠标按下与滚轮冒泡到三维视口，同时保留内部按钮点击。</summary>
+    public static readonly DependencyProperty BlocksViewportInputProperty = DependencyProperty.RegisterAttached(
+        "BlocksViewportInput",
+        typeof(bool),
+        typeof(RobotViewer),
+        new PropertyMetadata(false, OnBlocksViewportInputChanged));
+
+    private static readonly MouseButtonEventHandler BlockMouseDownHandler = (_, e) => e.Handled = true;
+    private static readonly MouseWheelEventHandler BlockMouseWheelHandler = (_, e) => e.Handled = true;
+
+    /// <summary>读取元素是否阻止三维视口鼠标手势穿透。</summary>
+    public static bool GetBlocksViewportInput(DependencyObject element)
+        => (bool)element.GetValue(BlocksViewportInputProperty);
+
+    /// <summary>设置元素是否阻止三维视口鼠标手势穿透。</summary>
+    public static void SetBlocksViewportInput(DependencyObject element, bool value)
+        => element.SetValue(BlocksViewportInputProperty, value);
+
+    private static void OnBlocksViewportInputChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is not UIElement element) return;
+        element.RemoveHandler(UIElement.MouseDownEvent, BlockMouseDownHandler);
+        element.RemoveHandler(UIElement.MouseWheelEvent, BlockMouseWheelHandler);
+        if (e.NewValue is true)
+        {
+            element.AddHandler(UIElement.MouseDownEvent, BlockMouseDownHandler);
+            element.AddHandler(UIElement.MouseWheelEvent, BlockMouseWheelHandler);
+        }
+    }
+
+    /// <summary>宿主浮层的数据上下文。</summary>
+    public object? OverlayDataContext
+    {
+        get => GetValue(OverlayDataContextProperty);
+        set => SetValue(OverlayDataContextProperty, value);
+    }
+
     // 公开操作与内部测试只读视图
 
     /// <summary>保持当前观察方向，将完整模型居中并适配窗口；仅加载完成后可用。</summary>
@@ -202,8 +262,17 @@ public partial class RobotViewer : UserControl, IDisposable
     /// <summary>暴露当前场景服务供视口与通信回归测试检查。</summary>
     internal IRobotSceneService? ActiveScene => _scene;
 
+    /// <summary>当前视口是否正处于用户操作视角导致的浮层淡出状态。</summary>
+    internal bool IsOverlayAdjusting => _overlayState.IsAdjusting;
+
+    /// <summary>视口内部透明浮层根元素，供宿主集成测试验证动态内容绑定。</summary>
+    internal FrameworkElement? OverlayRootElement => RenderView.OverlayContent as FrameworkElement;
+
     /// <summary>保持当前观察方向，将完整模型居中并适配窗口。</summary>
     public void ZoomAll() => _scene?.ZoomAll();
+
+    /// <summary>读取当前三维相机的观察位置、焦点、上方向与缩放尺度；未就绪时返回 null。</summary>
+    public CameraViewState? CaptureCameraView() => _scene?.CaptureCameraView();
 
     /// <summary>按 Model.Options 加载固定组合；只能在 UI 线程调用一次。</summary>
     public Task LoadAsync()
@@ -411,22 +480,111 @@ public partial class RobotViewer : UserControl, IDisposable
         ApplyAngles(_smoother.Angles);
     }
 
-    /// <summary>同步相机环绕、参考坐标轴显隐和焊接光状态到三维场景。</summary>
+    /// <summary>同步相机视角、自转速度、参考坐标轴显隐和焊接光状态到三维场景。</summary>
     private void ApplyDisplayOptionsToScene(IRobotSceneService scene, RobotViewerOptions liveOptions)
     {
-        // 只有环绕参数真的变化时才重置相机；焊接状态、坐标开关变化不能把自动旋转拉回起点。
+        var savedCamera = liveOptions.CameraView is { } candidate && candidate.IsValid() ? candidate : null;
         var orbit = (liveOptions.OrbitSpeedDegreesPerSecond, liveOptions.OrbitStartAngleDegrees, liveOptions.OrbitElevationDegrees);
-        if (_appliedOrbit != orbit)
+
+        if (!_cameraInitialized)
         {
-            scene.SetOrbit(orbit.OrbitSpeedDegreesPerSecond, orbit.OrbitStartAngleDegrees, orbit.OrbitElevationDegrees);
+            if (savedCamera is not null)
+            {
+                scene.SetCameraView(savedCamera);
+                scene.SetOrbitSpeed(orbit.OrbitSpeedDegreesPerSecond);
+            }
+            else
+            {
+                scene.SetOrbit(orbit.OrbitSpeedDegreesPerSecond, orbit.OrbitStartAngleDegrees, orbit.OrbitElevationDegrees);
+            }
+
+            _appliedCameraView = savedCamera;
+            _appliedOrbit = orbit;
+            _cameraInitialized = true;
+        }
+        else if (savedCamera != _appliedCameraView)
+        {
+            if (savedCamera is not null)
+                scene.SetCameraView(savedCamera);
+            else
+                scene.SetOrbit(orbit.OrbitSpeedDegreesPerSecond, orbit.OrbitStartAngleDegrees, orbit.OrbitElevationDegrees);
+
+            _appliedCameraView = savedCamera;
             _appliedOrbit = orbit;
         }
+        else if (_appliedOrbit != orbit)
+        {
+            if (savedCamera is not null
+                || (_appliedOrbit is { } previous
+                    && previous.Start == orbit.OrbitStartAngleDegrees
+                    && previous.Elevation == orbit.OrbitElevationDegrees))
+            {
+                scene.SetOrbitSpeed(orbit.OrbitSpeedDegreesPerSecond);
+            }
+            else
+            {
+                scene.SetOrbit(orbit.OrbitSpeedDegreesPerSecond, orbit.OrbitStartAngleDegrees, orbit.OrbitElevationDegrees);
+            }
+
+            _appliedOrbit = orbit;
+        }
+
         scene.SetCoordinateVisibility(
             liveOptions.ShowBaseCoordinates,
             liveOptions.ShowFlangeCoordinates,
             liveOptions.ShowTcpCoordinates);
         scene.SetWeldBeamVisible(liveOptions.ShowWeldBeam);
         scene.SetWeldTrailState(liveOptions.ShowWeldTrail, liveOptions.IsWelding);
+    }
+
+    /// <summary>响应宿主请求重置为默认等轴测自适应视角，保持当前自转速度设置。</summary>
+    private void OnDefaultCameraResetRequested(object? sender, EventArgs e)
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (ReferenceEquals(sender, _boundModel)) OnDefaultCameraResetRequested(sender, e);
+            }));
+            return;
+        }
+
+        if (_disposed || !ReferenceEquals(sender, _boundModel) || !_loaded || _scene is not { } scene) return;
+
+        var liveOptions = Model?.Options;
+        var orbit = (
+            liveOptions?.OrbitSpeedDegreesPerSecond ?? 0.0,
+            liveOptions?.OrbitStartAngleDegrees ?? SimulationDefaults.OrbitStartAngleDegrees,
+            liveOptions?.OrbitElevationDegrees ?? SimulationDefaults.OrbitElevationDegrees);
+        scene.SetOrbit(orbit.Item1, orbit.Item2, orbit.Item3);
+        _appliedCameraView = null;
+        _appliedOrbit = orbit;
+        _cameraInitialized = true;
+        RefreshOverlayState();
+    }
+
+    /// <summary>响应宿主请求将三维视口重新恢复到当前已设置的自定义视角，即便用户此前已手动拖拽或缩放过画面。</summary>
+    private void OnSavedCameraRestoreRequested(object? sender, EventArgs e)
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (ReferenceEquals(sender, _boundModel)) OnSavedCameraRestoreRequested(sender, e);
+            }));
+            return;
+        }
+
+        if (_disposed || !ReferenceEquals(sender, _boundModel) || !_loaded || _scene is not { } scene) return;
+
+        var savedCamera = Model?.Options?.CameraView;
+        if (savedCamera is not { } candidate || !candidate.IsValid()) return;
+
+        scene.SetCameraView(candidate);
+        scene.SetOrbitSpeed(Model?.Options?.OrbitSpeedDegreesPerSecond ?? 0.0);
+        _appliedCameraView = candidate;
+        _cameraInitialized = true;
+        RefreshOverlayState();
     }
 
     /// <summary>从通信线程推送六根轴的有限角度，单位度；有任一轴异常时保留上一帧。</summary>
@@ -474,11 +632,13 @@ public partial class RobotViewer : UserControl, IDisposable
         Loaded -= OnControlLoaded;
         Unloaded -= OnControlUnloaded;
         IsVisibleChanged -= OnControlVisibilityChanged;
+        DataContextChanged -= OnControlDataContextChanged;
         RenderView.Loaded -= OnViewportLoaded;
         RenderView.Unloaded -= OnViewportUnloaded;
         RenderView.IsVisibleChanged -= OnViewportVisibilityChanged;
         if (_ownerWindow is not null) _ownerWindow.Closed -= OnOwnerClosed;
         _ownerWindow = null;
+        _overlayState.HostOverlayContent = null;
         UnsubscribeModel(Model);
         if (!ReferenceEquals(_boundModel, Model)) UnsubscribeModel(_boundModel);
         _boundModel = null;
@@ -499,18 +659,27 @@ public partial class RobotViewer : UserControl, IDisposable
         {
             newModel.PropertyChanged += viewer.OnModelPropertyChanged;
             newModel.AssemblyCommitRequested += viewer.OnAssemblyCommitRequested;
+            newModel.DefaultCameraResetRequested += viewer.OnDefaultCameraResetRequested;
+            newModel.SavedCameraRestoreRequested += viewer.OnSavedCameraRestoreRequested;
+            newModel.CameraViewReader = viewer.CaptureCameraView;
             viewer.ApplyBoundJoints(newModel.Joints);
             viewer.StartLoadIfReady();
         }
         viewer.QueueOverlayRefresh();
     }
 
-    /// <summary>解除视图控件在宿主模型上的属性变更及装配提交事件订阅。</summary>
+    /// <summary>解除视图控件在宿主模型上的属性变更、装配提交与视角采集委托绑定。</summary>
     private void UnsubscribeModel(IRobotViewerModel? model)
     {
         if (model is null) return;
         model.PropertyChanged -= OnModelPropertyChanged;
         model.AssemblyCommitRequested -= OnAssemblyCommitRequested;
+        model.DefaultCameraResetRequested -= OnDefaultCameraResetRequested;
+        model.SavedCameraRestoreRequested -= OnSavedCameraRestoreRequested;
+        if (model.CameraViewReader == CaptureCameraView)
+        {
+            model.CameraViewReader = null;
+        }
     }
 
     /// <summary>响应宿主提交的装配更改事件，在 UI 线程触发增量模型刷新。</summary>
@@ -614,6 +783,9 @@ public partial class RobotViewer : UserControl, IDisposable
         _scene = null;
         _joints = [];
         _loadedOptions = null;
+        _cameraInitialized = false;
+        _appliedCameraView = null;
+        _appliedOrbit = null;
         lock (_updateSync)
         {
             _loaded = false;
@@ -790,6 +962,27 @@ public partial class RobotViewer : UserControl, IDisposable
         }
     }
 
+    private static void OnOverlayContentChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+        => ((RobotViewer)d).SyncHostOverlay();
+
+    private static void OnOverlayDataContextChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+        => ((RobotViewer)d).SyncHostOverlay();
+
+    private void OnControlDataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
+        => SyncHostOverlay();
+
+    /// <summary>将宿主注入的浮层内容及其 DataContext 同步到独立于 ViewportPanel 的浮层状态。</summary>
+    private void SyncHostOverlay()
+    {
+        if (_disposed) return;
+        var content = OverlayContent;
+        if (content is FrameworkElement hostElement)
+        {
+            hostElement.DataContext = OverlayDataContext ?? DataContext;
+        }
+        _overlayState.HostOverlayContent = content;
+    }
+
     /// <summary>场景相机交互状态改变时触发浮层摘要刷新。</summary>
     private void OnSceneAdjustingStateChanged() => QueueOverlayRefresh();
 
@@ -924,6 +1117,13 @@ public partial class RobotViewer : UserControl, IDisposable
         {
             get;
             private set => SetField(ref field, value);
+        }
+
+        /// <summary>宿主注入的三维视口内悬浮 HUD 内容。</summary>
+        public object? HostOverlayContent
+        {
+            get;
+            set => SetField(ref field, value);
         }
 
         /// <summary>一次性更新浮层展示的全部状态字段与可见性。</summary>
