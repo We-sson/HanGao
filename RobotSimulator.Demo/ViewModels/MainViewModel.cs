@@ -7,13 +7,13 @@ using RobotSimulator.Services;
 namespace RobotSimulator.ViewModels;
 
 /// <summary>主窗口机器人加载与场景生命周期协调器；视口、Tool、工装和示例动作各归属独立功能属性。</summary>
-public sealed partial class MainViewModel : ObservableObject
+public sealed class MainViewModel : ObservableObject, ISimulatorCoordinator
 {
     /// <summary>三维操作接口，保持 ViewModel 与控件分离。</summary>
     private readonly IRobotSceneService _sceneService;
 
     private RobotModelDefinition _currentRobot;
-    private bool _suppressJointUpdates;
+    private IReadOnlyList<RobotJointState> _jointStates = [];
     private bool _viewerReady;
     private bool _isClosing;
     private bool _closePending;
@@ -34,38 +34,13 @@ public sealed partial class MainViewModel : ObservableObject
         _sceneService = sceneService;
         _currentRobot = robotModels[0];
         SelectedRobot = _currentRobot;
-        Joints = [];
         StatusMessage = "正在初始化三维视图…";
         LoadingMessage = "正在准备机器人模型…";
 
-        Viewport = new ViewportControlFeature(
-            _sceneService,
-            () => CanOperate,
-            () => _viewerReady,
-            () => _isClosing);
-        Tool = new ToolAttachmentFeature(
-            toolModels,
-            _sceneService,
-            () => CanOperate,
-            RunBusyAsync,
-            CreateProgress,
-            Viewport.ApplyCoordinateVisibility,
-            message => StatusMessage = message,
-            ReportError);
-        Work = new WorkAttachmentFeature(
-            workModels,
-            _sceneService,
-            () => CanOperate,
-            RunBusyAsync,
-            CreateProgress,
-            message => StatusMessage = message,
-            ReportError);
-        ExampleMotion = new ExampleMotionFeature(
-            _sceneService,
-            () => CanOperate,
-            () => Joints,
-            suppressed => _suppressJointUpdates = suppressed,
-            message => StatusMessage = message);
+        Viewport = new ViewportControlFeature(_sceneService, this);
+        Tool = new ToolAttachmentFeature(toolModels, _sceneService, this);
+        Work = new WorkAttachmentFeature(workModels, _sceneService, this);
+        ExampleMotion = new ExampleMotionFeature(_sceneService, this);
 
         LoadRobotConfiguration();
 
@@ -101,8 +76,11 @@ public sealed partial class MainViewModel : ObservableObject
     public IReadOnlyList<RobotModelDefinition> RobotModels { get; }
 
     /// <summary>机器人下拉框选中项，实际加载通过选择命令触发。</summary>
-    [ObservableProperty]
-    public partial RobotModelDefinition? SelectedRobot { get; set; }
+    public RobotModelDefinition? SelectedRobot
+    {
+        get => field;
+        set => SetProperty(ref field, value);
+    }
 
     /// <summary>内置机器人名称。</summary>
     public string ModelName => _currentRobot.Configuration.ModelName;
@@ -111,32 +89,58 @@ public sealed partial class MainViewModel : ObservableObject
     public string WindowTitle => $"{ModelName} · 机器人运动仿真";
 
     /// <summary>六轴运行状态集合，外部只能读取集合。</summary>
-    [ObservableProperty]
-    public partial IReadOnlyList<JointViewModel> Joints { get; private set; }
+    public IReadOnlyList<JointViewModel> Joints
+    {
+        get => field;
+        private set => SetProperty(ref field, value);
+    } = [];
 
     /// <summary>底部操作状态文字。</summary>
-    [ObservableProperty]
-    public partial string StatusMessage { get; set; }
+    public string StatusMessage
+    {
+        get => field;
+        set => SetProperty(ref field, value);
+    } = string.Empty;
 
     /// <summary>当前后台读取步骤。</summary>
-    [ObservableProperty]
-    public partial string LoadingMessage { get; set; }
+    public string LoadingMessage
+    {
+        get => field;
+        set => SetProperty(ref field, value);
+    } = string.Empty;
 
     /// <summary>当前读取阶段的进度，取值 0～100。</summary>
-    [ObservableProperty]
-    public partial double LoadProgress { get; set; }
+    public double LoadProgress
+    {
+        get => field;
+        set => SetProperty(ref field, value);
+    }
 
     /// <summary>加载机器人、Tool 或工装时为 true，统一禁止重复操作。</summary>
-    [ObservableProperty]
-    public partial bool IsBusy { get; private set; }
+    public bool IsBusy
+    {
+        get => field;
+        private set
+        {
+            if (SetProperty(ref field, value))
+            {
+                NotifyAvailability();
+            }
+        }
+    }
 
     /// <summary>机器人已加载；附件加载失败时仍可操作机器人或重新选择附件。</summary>
-    [ObservableProperty]
-    public partial bool IsLoaded { get; private set; }
-
-    partial void OnIsBusyChanged(bool value) => NotifyAvailability();
-
-    partial void OnIsLoadedChanged(bool value) => NotifyAvailability();
+    public bool IsLoaded
+    {
+        get => field;
+        private set
+        {
+            if (SetProperty(ref field, value))
+            {
+                NotifyAvailability();
+            }
+        }
+    }
 
     /// <summary>加载期间显示浮层和进度，重新载入附件时也有反馈。</summary>
     public bool ShowLoadingOverlay => IsBusy;
@@ -170,10 +174,31 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>打开开发用机器人配置向导前先暂停示例动作。</summary>
     public IRelayCommand OpenRobotSetupCommand { get; }
 
+    bool ISimulatorCoordinator.IsViewerReady => _viewerReady;
+
+    bool ISimulatorCoordinator.IsClosing => _isClosing;
+
+    IReadOnlyList<RobotJointState> ISimulatorCoordinator.JointStates => _jointStates;
+
+    Task ISimulatorCoordinator.RunBusyAsync(Func<Task> loadAndAssign, Action postUpdate)
+        => RunBusyAsync(loadAndAssign, postUpdate);
+
+    IProgress<RobotLoadProgress> ISimulatorCoordinator.CreateProgress() => CreateProgress();
+
+    void ISimulatorCoordinator.SetStatusMessage(string message) => StatusMessage = message;
+
+    void ISimulatorCoordinator.ReportError(Exception exception, string title) => ReportError(exception, title);
+
+    void ISimulatorCoordinator.SyncCoordinateVisibility() => Viewport.ApplyCoordinateVisibility();
+
     /// <summary>切换机器人时重新创建六轴状态，固定参数仍取自内置配置。</summary>
     private void LoadRobotConfiguration()
     {
-        Joints = _currentRobot.Configuration.Joints.Select((joint, index) => new JointViewModel(index, joint)).ToArray();
+        var joints = _currentRobot.Configuration.Joints
+            .Select((joint, index) => new JointViewModel(index, joint))
+            .ToArray();
+        _jointStates = joints.Select(joint => joint.State).ToArray();
+        Joints = joints;
         BindJointEvents();
         OnPropertyChanged(nameof(ModelName));
         OnPropertyChanged(nameof(WindowTitle));
@@ -222,7 +247,7 @@ public sealed partial class MainViewModel : ObservableObject
             SelectedRobot = target;
             LoadRobotConfiguration();
             robotReady = true;
-            _sceneService.ApplyAll(Joints);
+            _sceneService.ApplyAll(_jointStates);
 
             var installationFailed = false;
             if (installAttachments)
@@ -329,9 +354,9 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>响应单个关节角度变化；批量更新期间由调用方统一刷新，避免重复绘制。</summary>
     private void Joint_StateChanged(object? sender, EventArgs e)
     {
-        if (!_suppressJointUpdates && sender is JointViewModel joint && CanOperate)
+        if (sender is JointViewModel joint && CanOperate)
         {
-            _sceneService.ApplyJoint(joint);
+            _sceneService.ApplyJoint(joint.State);
             StatusMessage = $"{joint.ControllerAxis}（{joint.Name}）= {joint.Angle:F1}°";
         }
     }
@@ -346,13 +371,15 @@ public sealed partial class MainViewModel : ObservableObject
 
         ExampleMotion.Stop();
         _sceneService.ClearWeldTrail();
-        _suppressJointUpdates = true;
         foreach (var joint in Joints)
         {
-            joint.Angle = joint.HomeAngle;
+            if (!joint.State.Angle.Equals(joint.HomeAngle))
+            {
+                joint.State.Angle = joint.HomeAngle;
+                joint.NotifyAngleChanged();
+            }
         }
-        _suppressJointUpdates = false;
-        _sceneService.ApplyAll(Joints);
+        _sceneService.ApplyAll(_jointStates);
         StatusMessage = "机器人已回到配置初始位。";
     }
 

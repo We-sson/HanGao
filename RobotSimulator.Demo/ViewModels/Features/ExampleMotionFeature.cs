@@ -8,16 +8,13 @@ using RobotSimulator.Services;
 namespace RobotSimulator.ViewModels;
 
 /// <summary>多点示例运动播放、平滑控制参数与 WPF 渲染帧驱动功能对象。</summary>
-public sealed partial class ExampleMotionFeature : ObservableObject
+public sealed class ExampleMotionFeature : ObservableObject
 {
     /// <summary>示例动作默认的模拟通信帧间隔，单位毫秒。</summary>
     private const double DefaultExampleFrameIntervalMilliseconds = 200;
 
     private readonly IRobotSceneService _sceneService;
-    private readonly Func<bool> _canOperate;
-    private readonly Func<IReadOnlyList<JointViewModel>> _getJoints;
-    private readonly Action<bool> _setSuppressJointUpdates;
-    private readonly Action<string> _setStatusMessage;
+    private readonly ISimulatorCoordinator _coordinator;
     private readonly Stopwatch _animationClock = new();
     private readonly JointMotionSmoother _exampleSmoother = new();
 
@@ -28,27 +25,27 @@ public sealed partial class ExampleMotionFeature : ObservableObject
     private TimeSpan? _lastAnimationRenderTime;
 
     /// <summary>初始化示例动作功能对象及播放/参数重置命令。</summary>
-    public ExampleMotionFeature(
-        IRobotSceneService sceneService,
-        Func<bool> canOperate,
-        Func<IReadOnlyList<JointViewModel>> getJoints,
-        Action<bool> setSuppressJointUpdates,
-        Action<string> setStatusMessage)
+    internal ExampleMotionFeature(IRobotSceneService sceneService, ISimulatorCoordinator coordinator)
     {
         _sceneService = sceneService;
-        _canOperate = canOperate;
-        _getJoints = getJoints;
-        _setSuppressJointUpdates = setSuppressJointUpdates;
-        _setStatusMessage = setStatusMessage;
+        _coordinator = coordinator;
 
         PlayCommand = new RelayCommand(TogglePlay);
         ResetParametersCommand = new RelayCommand(ResetParameters);
     }
 
     /// <summary>示例动作是否播放中；变化时同步更新按钮文本。</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PlayButtonText))]
-    public partial bool IsPlaying { get; private set; }
+    public bool IsPlaying
+    {
+        get => field;
+        private set
+        {
+            if (SetProperty(ref field, value))
+            {
+                OnPropertyChanged(nameof(PlayButtonText));
+            }
+        }
+    }
 
     /// <summary>根据播放状态显示动作按钮文案。</summary>
     public string PlayButtonText => IsPlaying ? "停止动作" : "示例动作";
@@ -99,7 +96,7 @@ public sealed partial class ExampleMotionFeature : ObservableObject
     /// <summary>切换示例动作播放/暂停；使用 WPF 渲染事件驱动。</summary>
     private void TogglePlay()
     {
-        if (!_canOperate())
+        if (!_coordinator.CanOperate)
         {
             return;
         }
@@ -107,24 +104,24 @@ public sealed partial class ExampleMotionFeature : ObservableObject
         if (IsPlaying)
         {
             Stop();
-            _setStatusMessage("示例动作已暂停。");
+            _coordinator.SetStatusMessage("示例动作已暂停。");
             return;
         }
 
-        var joints = _getJoints();
+        var jointStates = _coordinator.JointStates;
         IsPlaying = true;
         _animationClock.Restart();
-        _examplePoints = CreateExamplePoints(joints);
+        _examplePoints = CreateExamplePoints(jointStates);
         _examplePointIndex = 0;
         _nextExampleFrameSeconds = FrameIntervalMilliseconds / 1000.0;
         _lastAnimationRenderTime = null;
-        _exampleSmoother.ResetFromJoints(joints);
-        for (var index = 0; index < joints.Count; index++)
+        _exampleSmoother.ResetFromJoints(jointStates);
+        for (var index = 0; index < jointStates.Count; index++)
         {
-            _exampleTarget[index] = joints[index].Angle;
+            _exampleTarget[index] = jointStates[index].Angle;
         }
         CompositionTarget.Rendering += OnAnimationFrame;
-        _setStatusMessage($"正在播放多点通信示例（{FrameIntervalMilliseconds:F0}ms 一帧）…");
+        _coordinator.SetStatusMessage($"正在播放多点通信示例（{FrameIntervalMilliseconds:F0}ms 一帧）…");
     }
 
     /// <summary>恢复示例动作的默认速度平滑参数。</summary>
@@ -179,22 +176,25 @@ public sealed partial class ExampleMotionFeature : ObservableObject
             _nextExampleFrameSeconds += FrameIntervalMilliseconds / 1000.0;
         }
 
-        var joints = _getJoints();
-        _setSuppressJointUpdates(true);
+        var jointStates = _coordinator.JointStates;
+        var joints = _coordinator.Joints;
         _exampleSmoother.Step(
             _exampleTarget,
-            joints,
+            jointStates,
             deltaSeconds,
             ResponseFrequencyHz,
             MaxSpeedDegreesPerSecond,
             MaxAccelerationDegreesPerSecondSquared);
-        _exampleSmoother.CopyToJoints(joints);
-        _setSuppressJointUpdates(false);
-        _sceneService.ApplyAll(joints);
+        _exampleSmoother.CopyToJoints(jointStates);
+        for (var index = 0; index < joints.Count; index++)
+        {
+            joints[index].NotifyAngleChanged();
+        }
+        _sceneService.ApplyAll(jointStates);
     }
 
     /// <summary>按当前机器人的初始位和行程生成一组多点示例目标。</summary>
-    private static double[][] CreateExamplePoints(IReadOnlyList<JointViewModel> joints)
+    private static double[][] CreateExamplePoints(IReadOnlyList<RobotJointState> joints)
     {
         double[] Point(params double[] offsets) => joints
             .Select((joint, index) => Math.Clamp(joint.HomeAngle + offsets[index], joint.Minimum, joint.Maximum))

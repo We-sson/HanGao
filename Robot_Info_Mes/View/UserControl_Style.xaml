@@ -2,10 +2,10 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:mesView="clr-namespace:Robot_Info_Mes.View"
-    xmlns:simVm="clr-namespace:RobotSimulator.ViewModels;assembly=RobotSimulator"
+    xmlns:simCtrl="clr-namespace:RobotSimulator.Controls;assembly=RobotSimulator"
     xmlns:theme="clr-namespace:Microsoft.Windows.Themes;assembly=PresentationFramework.Aero2">
     <!--  全局共享的值转换器，供主窗口与各 UserControl 直接引用。  -->
-    <simVm:EnumDescriptionConverter x:Key="EnumDescriptionConverter" />
+    <simCtrl:EnumDescriptionConverter x:Key="EnumDescriptionConverter" />
     <mesView:IndexEqualsConverter x:Key="IndexEqualsConverter" />
     <!--
         跨页面通用控件模板。PART_* 名称是 WPF 控件契约，不能随意改名；

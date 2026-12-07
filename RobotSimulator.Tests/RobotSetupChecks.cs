@@ -10,7 +10,7 @@ internal static class RobotSetupChecks
     {
         foreach (var image in new[] { "model-assembly.png", "joint-axis.png", "angle-reference.png", "flange-frame.png" })
         {
-            var uri = new Uri($"/RobotSimulator;component/Resources/SetupGuide/{image}", UriKind.Relative);
+            var uri = new Uri($"/RobotSimulator.Demo;component/Resources/SetupGuide/{image}", UriKind.Relative);
             using var source = System.Windows.Application.GetResourceStream(uri)?.Stream;
             Check(source is { Length: > 0 }, $"Missing embedded guide image: {image}.");
         }

@@ -16,7 +16,6 @@ using Robot_Info_Mes.ViewModel;
 using RobotSimulator.Controls;
 using RobotSimulator.Models;
 using RobotSimulator.Services;
-using RobotSimulator.ViewModels;
 
 /// <summary>用真实采集端 XAML、Macad 视口和本机回环验证模型、动作与节拍。</summary>
 internal static class MesViewportChecks
@@ -105,8 +104,7 @@ internal static class MesViewportChecks
 
             await MesRobotCommunicationChecks.RunAsync(vm, async (angles, cycle) =>
             {
-                var joints = (IReadOnlyList<JointViewModel>)typeof(RobotViewer)
-                    .GetField("_joints", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(viewer)!;
+                var joints = viewer.ActiveJoints;
                 await WaitAsync(() => joints.Select((joint, index) => Math.Abs(joint.Angle - angles[index]) < 0.1).All(matches => matches),
                     () => $"MES 三维模型没有到达通信角度，当前角度：{string.Join(", ", joints.Select(joint => joint.Angle))}。");
                 var expected = cycle.ToString("F0", CultureInfo.CurrentCulture);
@@ -180,9 +178,7 @@ internal static class MesViewportChecks
             // 5. 增量切换到内置面板焊接工装（搭配 Kawasaki BA013N-AC01），验证加载与实况渲染。
             vm.Simulation.Config.Work_Model = WorkKind.PanelWelding;
             vm.Simulation.Model!.CommitAssembly();
-            var loadedOptionsField = typeof(RobotViewer)
-                .GetField("_loadedOptions", BindingFlags.Instance | BindingFlags.NonPublic)!;
-            await WaitAsync(() => (loadedOptionsField.GetValue(viewer) as RobotViewerOptions)?.Work == WorkKind.PanelWelding
+            await WaitAsync(() => viewer.LoadedOptions?.Work == WorkKind.PanelWelding
                     && vm.Simulation.Model?.StatusMessage == "模型已加载",
                 () => $"MES 切换到面板焊接工装失败：{vm.Simulation.Model?.StatusMessage}");
             var panelWorkImage = Path.Combine(output, "mes-panel-welding-work.png");
@@ -215,9 +211,7 @@ internal static class MesViewportChecks
         vm.Simulation.Config.Robot_Model = targetRobot;
         vm.Simulation.Model!.CommitAssembly();
 
-        var loadedOptionsField = typeof(RobotViewer)
-            .GetField("_loadedOptions", BindingFlags.Instance | BindingFlags.NonPublic)!;
-        await WaitAsync(() => (loadedOptionsField.GetValue(viewer) as RobotViewerOptions)?.Robot == targetRobot
+        await WaitAsync(() => viewer.LoadedOptions?.Robot == targetRobot
                 && vm.Simulation.Model?.StatusMessage == "模型已加载",
             () => $"MES 切换到 {targetRobot} 模型失败：{vm.Simulation.Model?.StatusMessage}");
 
@@ -231,8 +225,18 @@ internal static class MesViewportChecks
     private static async Task CheckCoordinateTogglesAsync(Robot_Info_VM vm, V3d_View view, string output)
     {
         var toggles = vm.Simulation.Toggles;
-        // 先关闭焊接光，避免 WeldSparkEffect 每帧闪烁导致无坐标变化时截图字节也不同。
+        var config = vm.Simulation.Config;
+        var options = vm.Simulation.Model!.Options;
+
+        // 显式开启三组参考坐标轴（默认配置为隐藏），并关闭焊接光，避免 WeldSparkEffect 每帧闪烁干扰像素对比。
+        toggles[0].IsChecked = true;
+        toggles[1].IsChecked = true;
+        toggles[2].IsChecked = true;
         toggles[3].IsChecked = false;
+        options = vm.Simulation.Model!.Options;
+        Check(config.Show_Base_Axes && config.Show_Flange_Axes && config.Show_Tcp_Axes
+              && options.ShowBaseCoordinates && options.ShowFlangeCoordinates && options.ShowTcpCoordinates,
+            "开启 MES 坐标开关后配置或视口 Options 未同步为 true。");
         await Task.Delay(250);
         view.Redraw();
         var axesOnImage = Path.Combine(output, "mes-axes-on.png");
@@ -241,8 +245,7 @@ internal static class MesViewportChecks
         toggles[0].IsChecked = false;
         toggles[1].IsChecked = false;
         toggles[2].IsChecked = false;
-        var config = vm.Simulation.Config;
-        var options = vm.Simulation.Model!.Options;
+        options = vm.Simulation.Model!.Options;
         Check(!config.Show_Base_Axes && !config.Show_Flange_Axes && !config.Show_Tcp_Axes
               && !options.ShowBaseCoordinates && !options.ShowFlangeCoordinates && !options.ShowTcpCoordinates,
             "关闭 MES 坐标开关后配置或视口 Options 未同步为 false。");
@@ -278,10 +281,8 @@ internal static class MesViewportChecks
         string output)
     {
         var toggles = vm.Simulation.Toggles;
-        var joints = (IReadOnlyList<JointViewModel>)typeof(RobotViewer)
-            .GetField("_joints", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(viewer)!;
-        var scene = (RobotSceneService)typeof(RobotViewer)
-            .GetField("_scene", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(viewer)!;
+        var joints = viewer.ActiveJoints;
+        var scene = (RobotSceneService)viewer.ActiveScene!;
         var content = typeof(RobotSceneService)
             .GetField("_content", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(scene)!;
         var weldTrail = content.GetType()

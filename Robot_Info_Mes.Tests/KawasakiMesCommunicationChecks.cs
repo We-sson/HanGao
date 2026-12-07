@@ -10,7 +10,7 @@ using Robot_Info_Mes.MotionClient;
 using Robot_Info_Mes.ViewModel;
 using RobotSimulator.Controls;
 using RobotSimulator.Models;
-using RobotSimulator.ViewModels;
+using RobotSimulator.Services;
 using Roboto_Socket_Library;
 using Roboto_Socket_Library.Model;
 using static Roboto_Socket_Library.Model.Roboto_Socket_Model;
@@ -133,23 +133,19 @@ internal static class KawasakiMesCommunicationChecks
             && ba013Config.Joints.Select(j => j.HomeAngle).SequenceEqual(new double[] { 0, 0, -90, 0, 0, 0 }),
             "Kawasaki BA013N-AC01 品牌、J2/J3 耦合系数、参考角或 L 型 HomeAngle 配置不正确。");
 
-        var jointTransformMethod = typeof(RobotViewer).Assembly
-            .GetType("RobotSimulator.Services.RobotSceneContent", throwOnError: true)!
-            .GetMethod("JointTransform", BindingFlags.Static | BindingFlags.NonPublic, [typeof(JointViewModel)])!
-            ?? throw new InvalidOperationException("未找到 RobotSceneContent.JointTransform。");
         for (int idx = 0; idx < 6; idx++)
         {
-            var jvm = new JointViewModel(idx, ba013Config.Joints[idx])
+            var joint = new RobotJointState(idx, ba013Config.Joints[idx])
             {
                 // BA013N_AC01 的 J3 HomeAngle 为 -90°、ModelReferenceAngle 为 0°，需在模型参考角下验证单位变换。
                 Angle = ba013Config.Joints[idx].ModelReferenceAngle
             };
-            var trsf = (Trsf)jointTransformMethod.Invoke(null, [jvm])!;
+            var trsf = RobotSceneContent.JointTransform(joint);
             foreach (var pt in new[] { Pnt.Origin, new Pnt(1, 0, 0), new Pnt(0, 1, 0), new Pnt(0, 0, 1) })
             {
                 var moved = pt.Transformed(trsf);
                 Check(Math.Abs(moved.X - pt.X) < 1e-6 && Math.Abs(moved.Y - pt.Y) < 1e-6 && Math.Abs(moved.Z - pt.Z) < 1e-6,
-                    $"Kawasaki BA013N-AC01 的 {jvm.Name} 在模型参考角下应为单位变换。");
+                    $"Kawasaki BA013N-AC01 的 {joint.Name} 在模型参考角下应为单位变换。");
             }
         }
 
@@ -229,10 +225,7 @@ internal static class KawasakiMesCommunicationChecks
         var simulation = vm.Simulation.Model
             ?? throw new InvalidOperationException("MES 采集端未初始化三维仿真。");
         var model = vm.Production.Mes_Robot_Info_Model_Data;
-        var joints = viewer is null
-            ? null
-            : (IReadOnlyList<JointViewModel>)typeof(RobotViewer)
-                .GetField("_joints", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(viewer)!;
+        var joints = viewer?.ActiveJoints;
         bool MatchesJoints(double j1, double j6) => joints is not null
             ? Near(joints[0].Angle, j1) && Near(joints[5].Angle, j6)
             : simulation.Joints.Length == 6 && Near(simulation.Joints[0], j1) && Near(simulation.Joints[5], j6);
@@ -398,10 +391,7 @@ internal static class KawasakiMesCommunicationChecks
         var simulation = vm.Simulation.Model
             ?? throw new InvalidOperationException("MES 采集端未初始化三维仿真。");
         var model = vm.Production.Mes_Robot_Info_Model_Data;
-        var joints = viewer is null
-            ? null
-            : (IReadOnlyList<JointViewModel>)typeof(RobotViewer)
-                .GetField("_joints", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(viewer)!;
+        var joints = viewer?.ActiveJoints;
         bool MatchesJ1(double expected) => joints is not null
             ? Near(joints[0].Angle, expected)
             : simulation.Joints.Length == 6 && Near(simulation.Joints[0], expected);
@@ -459,8 +449,8 @@ internal static class KawasakiMesCommunicationChecks
             {
                 await WaitAsync(() => Near(simulation.Joints[0], 195), token);
                 var kawasakiConfig = RobotConfigurationStore.LoadBuiltIn("BA013N_AC01");
-                var j1Vm = new JointViewModel(0, kawasakiConfig.Joints[0]) { Angle = simulation.Joints[0] };
-                Check(Near(j1Vm.Angle, kawasakiConfig.Joints[0].Maximum), "BA013N-AC01 模型 J1 未按行程上限限位。");
+                var j1State = new RobotJointState(0, kawasakiConfig.Joints[0]) { Angle = simulation.Joints[0] };
+                Check(Near(j1State.Angle, kawasakiConfig.Joints[0].Maximum), "BA013N-AC01 模型 J1 未按行程上限限位。");
             }
 
             Check(await SendKawasakiAsync(stream, token, weldState: true, joints: [0, 0, 0, 0, 0, 0]), "川崎合法零角度被错误拒绝。");

@@ -7,7 +7,6 @@ using Robot_Info_Mes.MotionClient;
 using Robot_Info_Mes.ViewModel;
 using RobotSimulator.Controls;
 using RobotSimulator.Models;
-using RobotSimulator.ViewModels;
 using Roboto_Socket_Library;
 using Roboto_Socket_Library.Model;
 using static Roboto_Socket_Library.Model.Roboto_Socket_Model;
@@ -89,8 +88,7 @@ internal static class MesRobotCommunicationChecks
         var simulation = vm.Simulation.Model
             ?? throw new InvalidOperationException("MES 采集端未初始化三维仿真。");
         var model = vm.Production.Mes_Robot_Info_Model_Data;
-        var joints = (IReadOnlyList<JointViewModel>)typeof(RobotViewer)
-            .GetField("_joints", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(viewer)!;
+        var joints = viewer.ActiveJoints;
 
         var server = new Socket_Receive
         {

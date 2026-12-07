@@ -9,7 +9,6 @@ using Macad.Interaction.Panels;
 using Macad.Occt;
 using RobotSimulator.Models;
 using RobotSimulator.Services;
-using RobotSimulator.ViewModels;
 
 /// <summary>
 /// 真实窗口烟雾检查：新建 ViewportPanel，用 RobotSceneService 加载机器人、Tool 与工装，
@@ -57,7 +56,7 @@ internal static class ViewportSmokeChecks
             var robot = RobotConfigurationStore.LoadBuiltIn(RobotId);
             await scene.LoadRobotAsync(robot, RobotId);
 
-            var joints = robot.Joints.Select((joint, index) => new JointViewModel(index, joint)).ToArray();
+            var joints = robot.Joints.Select((joint, index) => new RobotJointState(index, joint)).ToArray();
             foreach (var joint in joints) joint.Angle = joint.HomeAngle;
             scene.ApplyAll(joints);
 
@@ -196,7 +195,7 @@ internal static class ViewportSmokeChecks
     static async Task CheckWeldTrailEffectAsync(
         RobotSceneService scene,
         V3d_View view,
-        JointViewModel[] joints,
+        RobotJointState[] joints,
         string outputDirectory)
     {
         var hotColor = WeldTrailEffect.EvaluateAnnealingColor(0.0);
@@ -278,7 +277,7 @@ internal static class ViewportSmokeChecks
         Console.WriteLine("PASS: 3D laser-focus weld trail renders, cools to silver-white, hides when disabled, and auto-expires/clears cleanly");
     }
 
-    static void CheckToolMount(RobotSceneService scene, JointViewModel[] joints, PoseConfiguration originalTcp)
+    static void CheckToolMount(RobotSceneService scene, RobotJointState[] joints, PoseConfiguration originalTcp)
     {
         const BindingFlags fields = BindingFlags.Instance | BindingFlags.NonPublic;
         var content = typeof(RobotSceneService).GetField("_content", fields)!.GetValue(scene);
@@ -348,7 +347,7 @@ internal static class ViewportSmokeChecks
     static void CheckQualityLighting(
         RobotSceneService scene,
         V3d_View view,
-        JointViewModel[] joints,
+        RobotJointState[] joints,
         string outputDirectory)
     {
         CheckRealisticRenderStyle();
@@ -531,7 +530,7 @@ internal static class ViewportSmokeChecks
     static void CheckRealisticShadowStability(
         RobotSceneService scene,
         V3d_View view,
-        JointViewModel[] joints,
+        RobotJointState[] joints,
         string outputDirectory)
     {
         const BindingFlags fields = BindingFlags.Instance | BindingFlags.NonPublic;

@@ -9,7 +9,7 @@ using RobotSimulator.Services;
 namespace RobotSimulator.ViewModels;
 
 /// <summary>机器人向导状态、步骤校验、源配置加载与保存命令的 ViewModel。</summary>
-public sealed partial class RobotSetupViewModel : ObservableObject
+public sealed class RobotSetupViewModel : ObservableObject
 {
     private string _sourceDirectory = string.Empty;
     private IReadOnlyList<string> _modelFiles = [];
@@ -21,10 +21,6 @@ public sealed partial class RobotSetupViewModel : ObservableObject
     private bool _hasUnsavedChanges;
     private string _validationMessage = string.Empty;
     private string _statusMessage = "选择保存有 Base、J1～J6 的 STEP 源模型目录。";
-
-    [ObservableProperty] private string _brand = string.Empty;
-    [ObservableProperty] private string _modelName = string.Empty;
-    [ObservableProperty] private string _baseFile = string.Empty;
 
     /// <summary>初始化六轴向导草稿，连接步骤导航、目录选择与保存命令。</summary>
     public RobotSetupViewModel()
@@ -44,13 +40,43 @@ public sealed partial class RobotSetupViewModel : ObservableObject
         UseExportPoseCommand = new RelayCommand(UseExportPose);
     }
 
-    /// <summary>向视图请求选择机器人 STEP 源目录的回调。</summary>
+    /// <summary>机器人品牌名称。</summary>
+    public string Brand
+    {
+        get => field;
+        set
+        {
+            if (SetProperty(ref field, value)) Invalidate();
+        }
+    } = string.Empty;
+
+    /// <summary>机器人型号名称。</summary>
+    public string ModelName
+    {
+        get => field;
+        set
+        {
+            if (SetProperty(ref field, value)) Invalidate();
+        }
+    } = string.Empty;
+
+    /// <summary>机器人底座 STEP 文件名。</summary>
+    public string BaseFile
+    {
+        get => field;
+        set
+        {
+            if (SetProperty(ref field, value)) Invalidate();
+        }
+    } = string.Empty;
+
+    /// <summary>向导请求选择机器人 STEP 源目录的回调。</summary>
     public Func<string?>? PickDirectoryRequested { get; set; }
 
-    /// <summary>向视图请求用户确认操作（参数为消息和标题）的回调。</summary>
+    /// <summary>向导请求用户确认操作（参数为消息和标题）的回调。</summary>
     public Func<string, string, bool>? ConfirmRequested { get; set; }
 
-    /// <summary>向视图报告错误弹窗（参数为内容和标题）的回调。</summary>
+    /// <summary>向导报告错误弹窗（参数为内容和标题）的回调。</summary>
     public Action<string, string>? ErrorOccurred { get; set; }
 
     /// <summary>末端法兰位置与朝向草稿参数组。</summary>
@@ -390,13 +416,6 @@ public sealed partial class RobotSetupViewModel : ObservableObject
         UpdateCommands();
     }
 
-    /// <summary>监听基础信息编辑以清除旧验证状态。</summary>
-    protected override void OnPropertyChanged(PropertyChangedEventArgs e)
-    {
-        base.OnPropertyChanged(e);
-        if (e.PropertyName is nameof(Brand) or nameof(ModelName) or nameof(BaseFile)) Invalidate();
-    }
-
     /// <summary>订阅全部关节草稿模型的属性变更事件。</summary>
     private void BindJoints()
     {
@@ -454,14 +473,20 @@ public sealed partial class RobotSetupViewModel : ObservableObject
 }
 
 /// <summary>向导中末端法兰中心与朝向的可编辑文本草稿。</summary>
-public sealed partial class FlangePoseDraft : ObservableObject
+public sealed class FlangePoseDraft : ObservableObject
 {
-    [ObservableProperty] private string _x = string.Empty;
-    [ObservableProperty] private string _y = string.Empty;
-    [ObservableProperty] private string _z = string.Empty;
-    [ObservableProperty] private string _a = string.Empty;
-    [ObservableProperty] private string _b = string.Empty;
-    [ObservableProperty] private string _c = string.Empty;
+    /// <summary>法兰中心 X 文本。</summary>
+    public string X { get => field; set => SetProperty(ref field, value); } = string.Empty;
+    /// <summary>法兰中心 Y 文本。</summary>
+    public string Y { get => field; set => SetProperty(ref field, value); } = string.Empty;
+    /// <summary>法兰中心 Z 文本。</summary>
+    public string Z { get => field; set => SetProperty(ref field, value); } = string.Empty;
+    /// <summary>法兰方向 A 角文本。</summary>
+    public string A { get => field; set => SetProperty(ref field, value); } = string.Empty;
+    /// <summary>法兰方向 B 角文本。</summary>
+    public string B { get => field; set => SetProperty(ref field, value); } = string.Empty;
+    /// <summary>法兰方向 C 角文本。</summary>
+    public string C { get => field; set => SetProperty(ref field, value); } = string.Empty;
 
     /// <summary>清空全部法兰坐标编辑字段。</summary>
     internal void Clear() => X = Y = Z = A = B = C = string.Empty;
@@ -495,21 +520,32 @@ public sealed partial class FlangePoseDraft : ObservableObject
 }
 
 /// <summary>向导中单个关节的参数编辑草稿行模型。</summary>
-public sealed partial class JointSetupViewModel(string name) : ObservableObject
+public sealed class JointSetupViewModel(string name) : ObservableObject
 {
     /// <summary>关节名称（J1～J6）。</summary>
     public string Name { get; } = name;
-    [ObservableProperty] private string _modelFile = string.Empty;
-    [ObservableProperty] private string _minimum = string.Empty;
-    [ObservableProperty] private string _maximum = string.Empty;
-    [ObservableProperty] private string _homeAngle = string.Empty;
-    [ObservableProperty] private string _modelReferenceAngle = string.Empty;
-    [ObservableProperty] private string _originX = string.Empty;
-    [ObservableProperty] private string _originY = string.Empty;
-    [ObservableProperty] private string _originZ = string.Empty;
-    [ObservableProperty] private string _directionX = string.Empty;
-    [ObservableProperty] private string _directionY = string.Empty;
-    [ObservableProperty] private string _directionZ = string.Empty;
+    /// <summary>对应的 STEP 模型文件名。</summary>
+    public string ModelFile { get => field; set => SetProperty(ref field, value); } = string.Empty;
+    /// <summary>最小角度文本。</summary>
+    public string Minimum { get => field; set => SetProperty(ref field, value); } = string.Empty;
+    /// <summary>最大角度文本。</summary>
+    public string Maximum { get => field; set => SetProperty(ref field, value); } = string.Empty;
+    /// <summary>启动默认角文本。</summary>
+    public string HomeAngle { get => field; set => SetProperty(ref field, value); } = string.Empty;
+    /// <summary>模型导出时参考角文本。</summary>
+    public string ModelReferenceAngle { get => field; set => SetProperty(ref field, value); } = string.Empty;
+    /// <summary>旋转轴心 X 文本。</summary>
+    public string OriginX { get => field; set => SetProperty(ref field, value); } = string.Empty;
+    /// <summary>旋转轴心 Y 文本。</summary>
+    public string OriginY { get => field; set => SetProperty(ref field, value); } = string.Empty;
+    /// <summary>旋转轴心 Z 文本。</summary>
+    public string OriginZ { get => field; set => SetProperty(ref field, value); } = string.Empty;
+    /// <summary>旋转方向向量 X 分量文本。</summary>
+    public string DirectionX { get => field; set => SetProperty(ref field, value); } = string.Empty;
+    /// <summary>旋转方向向量 Y 分量文本。</summary>
+    public string DirectionY { get => field; set => SetProperty(ref field, value); } = string.Empty;
+    /// <summary>旋转方向向量 Z 分量文本。</summary>
+    public string DirectionZ { get => field; set => SetProperty(ref field, value); } = string.Empty;
 
     /// <summary>把文本草稿字段解析并校验为不可变的 <see cref="JointConfiguration"/>。</summary>
     internal JointConfiguration ToConfiguration() => new()

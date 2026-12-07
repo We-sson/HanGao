@@ -362,7 +362,7 @@
                             <Border Style="{StaticResource GuideImage}">
                                 <Image
                                     AutomationProperties.Name="基座及六轴共用一个 CAD 全局原点，按运动链拆分导出"
-                                    Source="/RobotSimulator;component/Resources/SetupGuide/model-assembly.png"
+                                    Source="/RobotSimulator.Demo;component/Resources/SetupGuide/model-assembly.png"
                                     Stretch="Uniform" />
                             </Border>
                             <TextBlock Style="{StaticResource HelpText}" Text="数据来源：原始 CAD 装配。分别导出基座及 J1～J6，每份 STEP 保留相同全局原点、方向和 mm 单位；每轴文件包含随该轴刚性运动的部件。" />
@@ -382,7 +382,7 @@
                             <Border Style="{StaticResource GuideImage}">
                                 <Image
                                     AutomationProperties.Name="在相邻零件的配合轴线上取一点作轴心，用另一点确定方向"
-                                    Source="/RobotSimulator;component/Resources/SetupGuide/joint-axis.png"
+                                    Source="/RobotSimulator.Demo;component/Resources/SetupGuide/joint-axis.png"
                                     Stretch="Uniform" />
                             </Border>
                             <TextBlock FontWeight="SemiBold" Text="在 CAD 中照这三步做" />
@@ -397,7 +397,7 @@
                                     <Border Style="{StaticResource GuideImage}">
                                         <Image
                                             AutomationProperties.Name="行程、模型导出时的关节角、启动角分别来自手册、姿态记录和项目要求"
-                                            Source="/RobotSimulator;component/Resources/SetupGuide/angle-reference.png"
+                                            Source="/RobotSimulator.Demo;component/Resources/SetupGuide/angle-reference.png"
                                             Stretch="Uniform" />
                                     </Border>
                                     <TextBlock Style="{StaticResource HelpText}" Text="有导出姿态记录，按记录填写模型导出角；已确认模型就是厂家该轴 0° 姿态，填写 0。然后点“启动保持导出姿态”复制到启动角。没有记录时要先核对厂家姿态定义，不能从工作空间图的摆放推定为 0°。" />
@@ -411,7 +411,7 @@
                             <Border Style="{StaticResource GuideImage}">
                                 <Image
                                     AutomationProperties.Name="法兰中心是末轴轴线与安装面的交点，法兰坐标朝向需结合厂家基准或控制器定义"
-                                    Source="/RobotSimulator;component/Resources/SetupGuide/flange-frame.png"
+                                    Source="/RobotSimulator.Demo;component/Resources/SetupGuide/flange-frame.png"
                                     Stretch="Uniform" />
                             </Border>
                             <TextBlock Style="{StaticResource HelpText}" Text="① 显示最后一个关节零件，找实际安装 Tool 的平面。② 选该安装面的同轴圆边，量圆心的全局 XYZ（mm）。③ 对照机械接口图确认选中的是安装面，而不是另一侧台阶面。把这三个值填到左边法兰 X/Y/Z。" />
@@ -430,7 +430,7 @@
                             <Border Style="{StaticResource GuideImage}">
                                 <Image
                                     AutomationProperties.Name="基座到六轴的机械连接顺序，关节转动时所有下游部件应一起运动"
-                                    Source="/RobotSimulator;component/Resources/SetupGuide/model-assembly.png"
+                                    Source="/RobotSimulator.Demo;component/Resources/SetupGuide/model-assembly.png"
                                     Stretch="Uniform" />
                             </Border>
                             <TextBlock FontWeight="SemiBold" Text="重新构建后逐轴验证" />

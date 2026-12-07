@@ -4,7 +4,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using Macad.Occt;
 using RobotSimulator.Models;
-using RobotSimulator.ViewModels;
 
 namespace RobotSimulator.Services;
 
@@ -50,7 +49,7 @@ internal sealed class RobotSceneContent : IDisposable
     IReadOnlyList<PartColorGroup>? _toolColorGroups;
     IReadOnlyList<PartColorGroup>? _workColorGroups;
 
-    IReadOnlyList<JointViewModel>? _joints;
+    IReadOnlyList<RobotJointState>? _joints;
     Trsf _tcpPose = Trsf.Identity;
     Trsf _workPose = Trsf.Identity;
     Trsf _flangeWorld = Trsf.Identity;
@@ -176,7 +175,7 @@ internal sealed class RobotSceneContent : IDisposable
     }
 
     /// <summary>更新关节状态集合并按变化连杆执行增量矩阵变换。</summary>
-    internal void SetJoints(IReadOnlyList<JointViewModel> joints)
+    internal void SetJoints(IReadOnlyList<RobotJointState> joints)
     {
         _joints = joints;
         ApplyJointTransforms();
@@ -721,10 +720,10 @@ internal sealed class RobotSceneContent : IDisposable
     }
 
     /// <summary>关节旋转变换：绕轴心旋转 (当前角 - 模型参考角)。</summary>
-    internal static Trsf JointTransform(JointViewModel joint) => JointTransform(joint, 0.0);
+    internal static Trsf JointTransform(RobotJointState joint) => JointTransform(joint, 0.0);
 
     /// <summary>关节旋转变换：绕轴心旋转 (当前角 - 模型参考角 + 联动补偿角)。</summary>
-    internal static Trsf JointTransform(JointViewModel joint, double extraAngleDegrees)
+    internal static Trsf JointTransform(RobotJointState joint, double extraAngleDegrees)
     {
         var lengthSquared = joint.AxisDirectionX * joint.AxisDirectionX
                             + joint.AxisDirectionY * joint.AxisDirectionY

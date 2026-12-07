@@ -1,15 +1,14 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
-using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
 using Macad.Interaction.Panels;
 using RobotSimulator.Models;
 using RobotSimulator.Services;
-using RobotSimulator.ViewModels;
 using UserControl = System.Windows.Controls.UserControl;
 
 namespace RobotSimulator.Controls;
@@ -37,10 +36,12 @@ public partial class RobotViewer : UserControl, IDisposable
     private Window? _ownerWindow;
     /// <summary>当前场景服务；释放后置空，阻止继续访问原生视口。</summary>
     private IRobotSceneService? _scene;
+    /// <summary>缩放全览命令内部实现；加载状态或释放状态变化时刷新可执行性。</summary>
+    private readonly DelegateCommand _zoomAllCommand;
     /// <summary>正在进行的加载任务，公开加载与自动加载共用同一任务。</summary>
     private Task? _loadTask;
     /// <summary>与场景六轴顺序一致的关节状态。</summary>
-    private IReadOnlyList<JointViewModel> _joints = [];
+    private IReadOnlyList<RobotJointState> _joints = [];
     /// <summary>是否有尚未应用到场景的角度。</summary>
     private bool _hasPendingAngles;
     /// <summary>是否已经排入一次 UI 队列，避免同一帧重复排队。</summary>
@@ -83,7 +84,7 @@ public partial class RobotViewer : UserControl, IDisposable
     internal RobotViewer(Func<ViewportPanel, IRobotSceneService> sceneFactory)
     {
         _sceneFactory = sceneFactory;
-        ZoomAllCommand = new RelayCommand(() => _scene?.ZoomAll(), () => _loaded && !_disposed);
+        _zoomAllCommand = new DelegateCommand(() => _scene?.ZoomAll(), () => _loaded && !_disposed);
         // ViewportPanel 依赖 Macad 全局交互上下文，必须在 XAML 创建视口之前准备好。
         MacadViewportBootstrap.EnsureContext();
         InitializeComponent();
@@ -187,10 +188,22 @@ public partial class RobotViewer : UserControl, IDisposable
         set => SetValue(ModelProperty, value);
     }
 
-    // 公开操作
+    // 公开操作与内部测试只读视图
 
     /// <summary>保持当前观察方向，将完整模型居中并适配窗口；仅加载完成后可用。</summary>
-    public IRelayCommand ZoomAllCommand { get; }
+    public ICommand ZoomAllCommand => _zoomAllCommand;
+
+    /// <summary>暴露只读关节状态供宿主集成测试检查，不再依赖私有字段反射。</summary>
+    internal IReadOnlyList<RobotJointState> ActiveJoints => _joints;
+
+    /// <summary>暴露最近一次装配完成的选项快照供测试断言。</summary>
+    internal RobotViewerOptions? LoadedOptions => _loadedOptions;
+
+    /// <summary>暴露当前场景服务供视口与通信回归测试检查。</summary>
+    internal IRobotSceneService? ActiveScene => _scene;
+
+    /// <summary>保持当前观察方向，将完整模型居中并适配窗口。</summary>
+    public void ZoomAll() => _scene?.ZoomAll();
 
     /// <summary>按 Model.Options 加载固定组合；只能在 UI 线程调用一次。</summary>
     public Task LoadAsync()
@@ -238,6 +251,7 @@ public partial class RobotViewer : UserControl, IDisposable
             _loaded = false;
             _loadedOptions = null;
             _joints = [];
+            _zoomAllCommand.RaiseCanExecuteChanged();
             if (_scene is RobotSceneService failedLiveScene)
                 failedLiveScene.AdjustingStateChanged -= OnSceneAdjustingStateChanged;
             _scene?.Dispose();
@@ -342,7 +356,7 @@ public partial class RobotViewer : UserControl, IDisposable
         var robot = RobotConfigurationStore.LoadBuiltIn(robotId);
         await scene.LoadRobotAsync(robot, robotId);
         ObjectDisposedException.ThrowIf(_disposed, this);
-        _joints = robot.Joints.Select((joint, index) => new JointViewModel(index, joint)).ToArray();
+        _joints = robot.Joints.Select((joint, index) => new RobotJointState(index, joint)).ToArray();
         // 先用初始角完成机器人装配，避免加载 Tool/工装期间显示散开的 STEP 零件。
         scene.ApplyAll(_joints);
     }
@@ -384,7 +398,11 @@ public partial class RobotViewer : UserControl, IDisposable
             for (var index = 0; index < home.Length; index++)
                 if (!_pendingAxes[index]) _pendingAngles[index] = home[index];
             _hasPendingAngles = false;
-            if (markLoaded) _loaded = true;
+            if (markLoaded)
+            {
+                _loaded = true;
+                _zoomAllCommand.RaiseCanExecuteChanged();
+            }
             angles = CaptureJointTargetsLocked();
         }
         _smoother.Snap(angles);
@@ -450,6 +468,7 @@ public partial class RobotViewer : UserControl, IDisposable
     {
         if (_disposed) return;
         lock (_updateSync) _disposed = true;
+        _zoomAllCommand.RaiseCanExecuteChanged();
         StopSmoothing();
         _viewerReady.TrySetCanceled();
         Loaded -= OnControlLoaded;
@@ -479,10 +498,7 @@ public partial class RobotViewer : UserControl, IDisposable
         if (eventArgs.NewValue is IRobotViewerModel newModel)
         {
             newModel.PropertyChanged += viewer.OnModelPropertyChanged;
-            if (newModel is Digital_Simulation newSimulation)
-            {
-                newSimulation.AssemblyCommitRequested += viewer.OnAssemblyCommitRequested;
-            }
+            newModel.AssemblyCommitRequested += viewer.OnAssemblyCommitRequested;
             viewer.ApplyBoundJoints(newModel.Joints);
             viewer.StartLoadIfReady();
         }
@@ -494,10 +510,7 @@ public partial class RobotViewer : UserControl, IDisposable
     {
         if (model is null) return;
         model.PropertyChanged -= OnModelPropertyChanged;
-        if (model is Digital_Simulation simulation)
-        {
-            simulation.AssemblyCommitRequested -= OnAssemblyCommitRequested;
-        }
+        model.AssemblyCommitRequested -= OnAssemblyCommitRequested;
     }
 
     /// <summary>响应宿主提交的装配更改事件，在 UI 线程触发增量模型刷新。</summary>
@@ -608,6 +621,7 @@ public partial class RobotViewer : UserControl, IDisposable
             _updateQueued = false;
             _hasAppliedAngles = false;
         }
+        _zoomAllCommand.RaiseCanExecuteChanged();
         RefreshOverlayState();
     }
 
@@ -831,52 +845,86 @@ public partial class RobotViewer : UserControl, IDisposable
         _overlayState.Update(status, weldAndOrbit, jointSummary, _loaded, adjusting, viewportVisible);
     }
 
-    /// <summary>三维视口内浮层条绑定的单一状态视图模型，消除控件内部多层局部依赖属性。</summary>
-    private sealed partial class SimulationOverlayState : ObservableObject
+    /// <summary>轻量化同步命令实现，供库内控件暴露 <see cref="ICommand"/> 而无需引入外部 MVVM 包。</summary>
+    private sealed class DelegateCommand(Action execute, Func<bool>? canExecute = null) : ICommand
     {
-        /// <summary>初始化浮层状态文本为空字符串。</summary>
-        public SimulationOverlayState()
-        {
-            StatusMessage = string.Empty;
-            WeldAndOrbitSummary = string.Empty;
-            JointAnglesSummary = string.Empty;
-        }
+        public event EventHandler? CanExecuteChanged;
+
+        public bool CanExecute(object? parameter) => canExecute?.Invoke() ?? true;
+
+        public void Execute(object? parameter) => execute();
+
+        public void RaiseCanExecuteChanged() => CanExecuteChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>三维视口内浮层条绑定的单一状态视图模型，消除控件内部多层局部依赖属性。</summary>
+    private sealed class SimulationOverlayState : INotifyPropertyChanged
+    {
+        /// <summary>属性变更通知事件。</summary>
+        public event PropertyChangedEventHandler? PropertyChanged;
 
         /// <summary>浮层左侧加载与提示状态文本。</summary>
-        [ObservableProperty]
-        public partial string StatusMessage { get; private set; }
+        public string StatusMessage
+        {
+            get;
+            private set => SetField(ref field, value);
+        } = string.Empty;
 
         /// <summary>焊接光与相机自转组合摘要文本。</summary>
-        [ObservableProperty]
-        public partial string WeldAndOrbitSummary { get; private set; }
+        public string WeldAndOrbitSummary
+        {
+            get;
+            private set => SetField(ref field, value);
+        } = string.Empty;
 
         /// <summary>六轴当前实时角度摘要文本。</summary>
-        [ObservableProperty]
-        public partial string JointAnglesSummary { get; private set; }
+        public string JointAnglesSummary
+        {
+            get;
+            private set => SetField(ref field, value);
+        } = string.Empty;
 
         /// <summary>是否显示加载状态提示条。</summary>
-        [ObservableProperty]
-        public partial bool HasStatus { get; private set; }
+        public bool HasStatus
+        {
+            get;
+            private set => SetField(ref field, value);
+        }
 
         /// <summary>是否显示焊接光与自转状态摘要。</summary>
-        [ObservableProperty]
-        public partial bool HasWeldAndOrbit { get; private set; }
+        public bool HasWeldAndOrbit
+        {
+            get;
+            private set => SetField(ref field, value);
+        }
 
         /// <summary>是否显示六轴角度实时读数条。</summary>
-        [ObservableProperty]
-        public partial bool HasJointAngles { get; private set; }
+        public bool HasJointAngles
+        {
+            get;
+            private set => SetField(ref field, value);
+        }
 
         /// <summary>当前模型是否已完成加载。</summary>
-        [ObservableProperty]
-        public partial bool IsLoaded { get; private set; }
+        public bool IsLoaded
+        {
+            get;
+            private set => SetField(ref field, value);
+        }
 
         /// <summary>相机是否处于交互调整中，用于显示提示角标。</summary>
-        [ObservableProperty]
-        public partial bool IsAdjusting { get; private set; }
+        public bool IsAdjusting
+        {
+            get;
+            private set => SetField(ref field, value);
+        }
 
         /// <summary>视口宿主控件当前是否处于可见区域内。</summary>
-        [ObservableProperty]
-        public partial bool IsViewportVisible { get; private set; }
+        public bool IsViewportVisible
+        {
+            get;
+            private set => SetField(ref field, value);
+        }
 
         /// <summary>一次性更新浮层展示的全部状态字段与可见性。</summary>
         public void Update(
@@ -896,6 +944,14 @@ public partial class RobotViewer : UserControl, IDisposable
             IsLoaded = isLoaded;
             IsAdjusting = isAdjusting;
             IsViewportVisible = isViewportVisible;
+        }
+
+        private bool SetField<T>(ref T storage, T value, [CallerMemberName] string? propertyName = null)
+        {
+            if (EqualityComparer<T>.Default.Equals(storage, value)) return false;
+            storage = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
+            return true;
         }
     }
 }

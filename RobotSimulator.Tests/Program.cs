@@ -444,12 +444,12 @@ internal static class Program
             LastWorkPose = pose;
             WorkPoseUpdates++;
         }
-        public void ApplyAll(IEnumerable<JointViewModel> joints)
+        public void ApplyAll(IEnumerable<RobotJointState> joints)
         {
             ObjectDisposedException.ThrowIf(Disposed, this);
             ApplyAllCount++;
         }
-        public void ApplyJoint(JointViewModel joint) => ObjectDisposedException.ThrowIf(Disposed, this);
+        public void ApplyJoint(RobotJointState joint) => ObjectDisposedException.ThrowIf(Disposed, this);
         public void SetCoordinateVisibility(bool showBase, bool showFlange, bool showTcp) => Visibility = (showBase, showFlange, showTcp);
         public bool WeldBeamVisible { get; private set; } = true;
         public void SetWeldBeamVisible(bool show) => WeldBeamVisible = show;

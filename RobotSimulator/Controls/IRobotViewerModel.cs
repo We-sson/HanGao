@@ -14,4 +14,7 @@ public interface IRobotViewerModel : INotifyPropertyChanged
 
     /// <summary>加载状态文本，由控件更新。</summary>
     string StatusMessage { get; set; }
+
+    /// <summary>提交装配切换时触发，通知已挂载控件执行增量更新而无需替换整个 Model。</summary>
+    event EventHandler<RobotViewerOptions>? AssemblyCommitRequested;
 }

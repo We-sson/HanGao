@@ -3,7 +3,6 @@ using System.Reflection;
 using Macad.Occt;
 using RobotSimulator.Models;
 using RobotSimulator.Services;
-using RobotSimulator.ViewModels;
 
 /// <summary>检查内嵌 CAD 显示缓存（.cad）、逐面颜色索引与关节/位姿变换，不打开真实三维视口。</summary>
 internal static class CadResourceChecks
@@ -128,7 +127,7 @@ internal static class CadResourceChecks
     {
         var configuration = RobotConfigurationStore.LoadBuiltIn("KR_10_R1440-2");
         var jointConfig = configuration.Joints[0];
-        var joint = new JointViewModel(0, jointConfig);
+        var joint = new RobotJointState(0, jointConfig);
         CheckIdentity(RobotSceneContent.JointTransform(joint), "关节处于模型参考角时变换不是单位矩阵。");
 
         joint.Angle = jointConfig.ModelReferenceAngle + 90;
@@ -156,8 +155,8 @@ internal static class CadResourceChecks
         // 示教器 J2=+30°、J3=0° 时，小臂方向仍应保持水平 (1, 0, 0)；再把 J3 置为 +20° 时小臂沿 J3 正方向抬升 20°。
         var fanucConfig = RobotConfigurationStore.LoadBuiltIn("M_20iB_25");
         Check(Near(fanucConfig.J23CouplingFactor, 1.0), "FANUC M-20iB/25 的 J2/J3 耦合系数应为 1。");
-        var fanucJ2 = new JointViewModel(1, fanucConfig.Joints[1]) { Angle = 30.0 };
-        var fanucJ3 = new JointViewModel(2, fanucConfig.Joints[2]) { Angle = 0.0 };
+        var fanucJ2 = new RobotJointState(1, fanucConfig.Joints[1]) { Angle = 30.0 };
+        var fanucJ3 = new RobotJointState(2, fanucConfig.Joints[2]) { Angle = 0.0 };
         var coupledExtra = fanucConfig.J23CouplingFactor * (fanucJ2.Angle - fanucJ2.ModelReferenceAngle);
         var worldAfterJ3 = RobotSceneContent.JointTransform(fanucJ2)
             .Multiplied(RobotSceneContent.JointTransform(fanucJ3, coupledExtra));
@@ -194,7 +193,7 @@ internal static class CadResourceChecks
                 $"BA013N_AC01 J{i + 1} 默认启动角应为 {expectedBa013Homes[i]}°。");
         }
 
-        var ba013HomeJ3 = new JointViewModel(2, ba013Config.Joints[2]);
+        var ba013HomeJ3 = new RobotJointState(2, ba013Config.Joints[2]);
         var ba013FlangePose = RobotSceneContent.PoseTransform(new PoseConfiguration
         {
             X = ba013Config.FlangeOrigin.X,
@@ -216,9 +215,9 @@ internal static class CadResourceChecks
             && Near(homeZ.X, 1) && Near(homeZ.Y, 0) && Near(homeZ.Z, 0),
             $"BA013N_AC01 默认 L 型姿态法兰方向错误：X=({homeX.X:F3},{homeX.Y:F3},{homeX.Z:F3}), Y=({homeY.X:F3},{homeY.Y:F3},{homeY.Z:F3}), Z=({homeZ.X:F3},{homeZ.Y:F3},{homeZ.Z:F3})。");
 
-        var ba013HoistJ2 = new JointViewModel(1, ba013Config.Joints[1]) { Angle = -95.0 };
-        var ba013HoistJ3 = new JointViewModel(2, ba013Config.Joints[2]) { Angle = -185.0 };
-        var ba013HoistJ5 = new JointViewModel(4, ba013Config.Joints[4]) { Angle = -90.0 };
+        var ba013HoistJ2 = new RobotJointState(1, ba013Config.Joints[1]) { Angle = -95.0 };
+        var ba013HoistJ3 = new RobotJointState(2, ba013Config.Joints[2]) { Angle = -185.0 };
+        var ba013HoistJ5 = new RobotJointState(4, ba013Config.Joints[4]) { Angle = -90.0 };
         var hoistedAfterJ3 = RobotSceneContent.JointTransform(ba013HoistJ2)
             .Multiplied(RobotSceneContent.JointTransform(ba013HoistJ3));
         var hoistedArmDir = new Vec(0, 0, 1).Transformed(hoistedAfterJ3);

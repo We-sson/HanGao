@@ -1,0 +1,82 @@
+<UserControl
+    x:Class="RobotSimulator.Views.ExampleMotionTabView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:vm="clr-namespace:RobotSimulator.ViewModels"
+    d:DataContext="{d:DesignInstance Type=vm:ExampleMotionFeature}"
+    mc:Ignorable="d">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="10">
+            <TextBlock FontWeight="SemiBold" Text="多点示例 / 通信平滑" />
+            <TextBlock
+                Margin="0,4,0,12"
+                Foreground="{StaticResource MutedBrush}"
+                Text="示例动作按“通信帧间隔”切换目标点，再用同一套速度/加速度控制逼近。修改后立即生效，可边播放边调。"
+                TextWrapping="Wrap" />
+
+            <TextBlock Text="响应频率 / Hz" />
+            <Slider
+                Margin="0,4,0,2"
+                IsSnapToTickEnabled="True"
+                Maximum="5.0"
+                Minimum="0.5"
+                TickFrequency="0.1"
+                Value="{Binding ResponseFrequencyHz, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+            <TextBlock
+                Margin="0,0,0,12"
+                Foreground="{StaticResource MutedBrush}"
+                Text="{Binding ResponseFrequencyHz, StringFormat={}{0:F1} Hz}" />
+
+            <TextBlock Text="最大速度 / °/s" />
+            <Slider
+                Margin="0,4,0,2"
+                IsSnapToTickEnabled="True"
+                Maximum="720"
+                Minimum="30"
+                TickFrequency="10"
+                Value="{Binding MaxSpeedDegreesPerSecond, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+            <TextBlock
+                Margin="0,0,0,12"
+                Foreground="{StaticResource MutedBrush}"
+                Text="{Binding MaxSpeedDegreesPerSecond, StringFormat={}{0:F0} °/s}" />
+
+            <TextBlock Text="最大加速度 / °/s²" />
+            <Slider
+                Margin="0,4,0,2"
+                IsSnapToTickEnabled="True"
+                Maximum="5000"
+                Minimum="100"
+                TickFrequency="50"
+                Value="{Binding MaxAccelerationDegreesPerSecondSquared, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+            <TextBlock
+                Margin="0,0,0,12"
+                Foreground="{StaticResource MutedBrush}"
+                Text="{Binding MaxAccelerationDegreesPerSecondSquared, StringFormat={}{0:F0} °/s²}" />
+
+            <TextBlock Text="模拟通信帧间隔 / ms" />
+            <Slider
+                Margin="0,4,0,2"
+                IsSnapToTickEnabled="True"
+                Maximum="500"
+                Minimum="50"
+                TickFrequency="10"
+                Value="{Binding FrameIntervalMilliseconds, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+            <TextBlock
+                Margin="0,0,0,12"
+                Foreground="{StaticResource MutedBrush}"
+                Text="{Binding FrameIntervalMilliseconds, StringFormat={}{0:F0} ms}" />
+
+            <Button
+                Margin="0,4,0,0"
+                Command="{Binding ResetParametersCommand}"
+                Content="恢复默认" />
+            <TextBlock
+                Margin="0,10,0,0"
+                Foreground="{StaticResource MutedBrush}"
+                Text="这些参数只影响示例动作。调到合适值后，把响应频率、最大速度、最大加速度填到 Configs_Data.Xml 的 Mes_Digital_Simulation 即可。"
+                TextWrapping="Wrap" />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

@@ -1,0 +1,151 @@
+<UserControl
+    x:Class="RobotSimulator.Views.ViewportControlsHeaderView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ctrl="clr-namespace:RobotSimulator.Controls;assembly=RobotSimulator"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:vm="clr-namespace:RobotSimulator.ViewModels"
+    d:DataContext="{d:DesignInstance Type=vm:MainViewModel}"
+    mc:Ignorable="d">
+    <UserControl.Resources>
+        <ctrl:EnumDescriptionConverter x:Key="EnumDescription" />
+    </UserControl.Resources>
+    <StackPanel Margin="16,16,16,10">
+        <Button
+            x:Name="RobotSetupButton"
+            Margin="0,0,0,12"
+            HorizontalAlignment="Left"
+            Command="{Binding OpenRobotSetupCommand}"
+            Content="新机器人配置向导（开发）"
+            IsEnabled="{Binding CanSelectRobot}"
+            Visibility="{Binding IsDeveloperToolsAvailable, Converter={StaticResource BooleanToVisibilityConverter}, FallbackValue=Collapsed}" />
+        <TextBlock
+            FontSize="15"
+            FontWeight="SemiBold"
+            Text="运动控制" />
+        <TextBlock
+            Margin="0,5,0,0"
+            Foreground="{StaticResource MutedBrush}"
+            Text="Base → J1 → J2 → J3 → J4 → J5 → J6 → Tool" />
+        <!--  三个开关各自双向绑定；Click 命令再把最新值同步到场景，彼此独立。  -->
+        <WrapPanel Margin="0,10,0,0" IsEnabled="{Binding CanOperate}">
+            <WrapPanel.Resources>
+                <Style TargetType="CheckBox">
+                    <Setter Property="Foreground" Value="White" />
+                    <Setter Property="Margin" Value="0,0,14,0" />
+                    <Setter Property="Padding" Value="4,7" />
+                    <Setter Property="MinHeight" Value="32" />
+                    <Setter Property="VerticalContentAlignment" Value="Center" />
+                    <Setter Property="Cursor" Value="Hand" />
+                </Style>
+            </WrapPanel.Resources>
+            <CheckBox
+                Command="{Binding Viewport.UpdateCoordinateVisibilityCommand}"
+                Content="基坐标"
+                IsChecked="{Binding Viewport.ShowBaseCoordinates, Mode=TwoWay}"
+                ToolTip="显示或隐藏固定在机器人底座的 XYZ 坐标轴" />
+            <CheckBox
+                Command="{Binding Viewport.UpdateCoordinateVisibilityCommand}"
+                Content="法兰"
+                IsChecked="{Binding Viewport.ShowFlangeCoordinates, Mode=TwoWay}"
+                ToolTip="显示或隐藏随末端法兰运动的 XYZ 坐标轴" />
+            <CheckBox
+                Command="{Binding Viewport.UpdateCoordinateVisibilityCommand}"
+                Content="TCP"
+                IsChecked="{Binding Viewport.ShowTcpCoordinates, Mode=TwoWay}"
+                ToolTip="显示或隐藏工具中心的 XYZ 坐标轴；位置和方向由 Tool 坐标参数决定" />
+            <CheckBox
+                Command="{Binding Viewport.UpdateCoordinateVisibilityCommand}"
+                Content="焊接光"
+                IsChecked="{Binding Viewport.ShowWeldBeam, Mode=TwoWay}"
+                ToolTip="显示或隐藏从 TCP 沿工具 Z 轴射出的焊接光" />
+            <CheckBox
+                Command="{Binding Viewport.UpdateCoordinateVisibilityCommand}"
+                Content="焊痕"
+                IsChecked="{Binding Viewport.ShowWeldTrail, Mode=TwoWay}"
+                ToolTip="在激光焦点处保留 3D 余温冷却焊接痕迹" />
+        </WrapPanel>
+        <TextBlock FontSize="12" Foreground="{StaticResource MutedBrush}">
+            <Run Text="XYZ 方向：" />
+            <Run Foreground="#FF8585" Text="X 红" />
+            <Run Text=" · " />
+            <Run Foreground="#8EDB96" Text="Y 绿" />
+            <Run Text=" · " />
+            <Run Foreground="#83BDFF" Text="Z 蓝" />
+        </TextBlock>
+        <!--  画质档切换抗锯齿、灯光着色、物理材质与超采样，模型不重新加载；现场低配机先看性能档。  -->
+        <Grid Margin="0,10,0,0" IsEnabled="{Binding CanOperate}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <TextBlock
+                VerticalAlignment="Center"
+                Foreground="#C7CEDA"
+                Text="渲染画质" />
+            <ComboBox
+                Grid.Column="1"
+                MinHeight="30"
+                Margin="10,0,0,0"
+                AutomationProperties.Name="渲染画质"
+                ItemsSource="{Binding Viewport.RenderQualities}"
+                SelectedItem="{Binding Viewport.RenderQuality, Mode=TwoWay}">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding Converter={StaticResource EnumDescription}}" />
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
+        </Grid>
+        <!--  相机环绕调试：速度 0 停止；角度为绕模型中心的起始方位角。  -->
+        <Grid Margin="0,10,0,0" IsEnabled="{Binding CanOperate}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="56" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <TextBlock
+                VerticalAlignment="Center"
+                Foreground="#C7CEDA"
+                Text="环绕速度" />
+            <Slider
+                Grid.Column="1"
+                Margin="10,0"
+                IsSnapToTickEnabled="True"
+                Maximum="60"
+                Minimum="0"
+                TickFrequency="1"
+                Value="{Binding Viewport.OrbitSpeed, Mode=TwoWay}" />
+            <TextBlock
+                Grid.Column="2"
+                VerticalAlignment="Center"
+                Foreground="#C7CEDA"
+                Text="{Binding Viewport.OrbitSpeed, StringFormat={}{0:F0}°/s}" />
+            <TextBlock
+                Grid.Row="1"
+                VerticalAlignment="Center"
+                Foreground="#C7CEDA"
+                Text="起始角度" />
+            <Slider
+                Grid.Row="1"
+                Grid.Column="1"
+                Margin="10,0"
+                IsSnapToTickEnabled="True"
+                Maximum="180"
+                Minimum="-180"
+                TickFrequency="1"
+                Value="{Binding Viewport.OrbitAngle, Mode=TwoWay}" />
+            <TextBlock
+                Grid.Row="1"
+                Grid.Column="2"
+                VerticalAlignment="Center"
+                Foreground="#C7CEDA"
+                Text="{Binding Viewport.OrbitAngle, StringFormat={}{0:F0}°}" />
+        </Grid>
+    </StackPanel>
+</UserControl>

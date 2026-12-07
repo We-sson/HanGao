@@ -58,7 +58,7 @@
     <ProjectReference Include="..\Roboto_Socket_Library\Roboto_Socket_Library.csproj" />
     <!-- Modbus TCP 功能库：配置、服务端、状态和命令。 -->
     <ProjectReference Include="..\HanGao.RobotInfo.Modbus\HanGao.RobotInfo.Modbus.csproj" />
-    <!-- 三维模型控件固定在主页面下方显示；控件与模型都在 RobotSimulator 内。 -->
+    <!-- 三维模型控件与纯领域模型在 RobotSimulator 内，宿主仿真配置与视图状态由 Robot_Info_Mes 持有。 -->
     <ProjectReference Include="..\RobotSimulator\RobotSimulator.csproj" />
   </ItemGroup>
 

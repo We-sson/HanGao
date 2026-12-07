@@ -1,4 +1,4 @@
-using RobotSimulator.ViewModels;
+using RobotSimulator.Models;
 
 namespace RobotSimulator.Services;
 
@@ -21,7 +21,7 @@ internal sealed class JointMotionSmoother(int axisCount = 6)
     }
 
     /// <summary>从当前关节状态初始化平滑起点并清零速度。</summary>
-    internal void ResetFromJoints(IReadOnlyList<JointViewModel> joints)
+    internal void ResetFromJoints(IReadOnlyList<RobotJointState> joints)
     {
         for (var index = 0; index < _angles.Length; index++)
         {
@@ -33,7 +33,7 @@ internal sealed class JointMotionSmoother(int axisCount = 6)
     /// <summary>推进一帧临界阻尼插值并按关节行程限幅，返回全部轴是否已稳定到达目标。</summary>
     internal bool Step(
         ReadOnlySpan<double> targets,
-        IReadOnlyList<JointViewModel> joints,
+        IReadOnlyList<RobotJointState> joints,
         double deltaSeconds,
         double frequencyHz = JointMotion.DefaultResponseFrequencyHz,
         double maxSpeed = JointMotion.DefaultMaxSpeedDegreesPerSecond,
@@ -76,7 +76,7 @@ internal sealed class JointMotionSmoother(int axisCount = 6)
     }
 
     /// <summary>将平滑后的角度写回关节状态模型。</summary>
-    internal void CopyToJoints(IReadOnlyList<JointViewModel> joints)
+    internal void CopyToJoints(IReadOnlyList<RobotJointState> joints)
     {
         for (var index = 0; index < _angles.Length; index++)
         {

@@ -4,7 +4,7 @@ using System.Reflection;
 using System.Windows.Data;
 using RobotSimulator.Models;
 
-namespace RobotSimulator.ViewModels;
+namespace RobotSimulator.Controls;
 
 /// <summary>用 [Description] 或内置模型目录名称显示枚举中文名；没有描述时退回枚举名。</summary>
 public sealed class EnumDescriptionConverter : IValueConverter

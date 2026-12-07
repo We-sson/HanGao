@@ -262,7 +262,7 @@ internal static class Program
             (ToolKind.LaserCuttingHead, "激光切割头"),
         })
         {
-            Check(RobotSimulator.ViewModels.EnumDescriptionConverter.GetDescription(tool) == expectedName,
+            Check(RobotSimulator.Controls.EnumDescriptionConverter.GetDescription(tool) == expectedName,
                 $"ToolKind.{tool} 显示名称应为 {expectedName}。");
             config.Mes_Digital_Simulation.Tool_Model = tool;
             using var saved = new StringWriter();
@@ -277,7 +277,7 @@ internal static class Program
                 $"重新读取 MES 配置时，应恢复已保存的 Tool 型号 {tool}。");
         }
 
-        Check(RobotSimulator.ViewModels.EnumDescriptionConverter.GetDescription(RenderQuality.Realistic)
+        Check(RobotSimulator.Controls.EnumDescriptionConverter.GetDescription(RenderQuality.Realistic)
               == "写实机械（PBR 材质/阴影）",
             "RenderQuality.Realistic 中文描述不符合预期。");
         config.Mes_Digital_Simulation.Render_Quality = RenderQuality.Realistic;
@@ -307,7 +307,7 @@ internal static class Program
             (WorkKind.PanelWelding, "面板焊接工装"),
         })
         {
-            Check(RobotSimulator.ViewModels.EnumDescriptionConverter.GetDescription(work) == expectedName,
+            Check(RobotSimulator.Controls.EnumDescriptionConverter.GetDescription(work) == expectedName,
                 $"WorkKind.{work} 显示名称应为 {expectedName}。");
             config.Mes_Digital_Simulation.Work_Model = work;
             config.Mes_Digital_Simulation.Work_Offset_X = 150.5;
@@ -332,6 +332,25 @@ internal static class Program
                   && restored.Mes_Digital_Simulation.Work_Offset_C == 3.2,
                 $"重新读取 MES 配置时，应完整恢复工装偏移参数（工装 {work}）。");
         }
+
+        // 验证迁移至 MES 宿主的 DigitalSimulationConfiguration 与 Digital_Simulation 运行行为。
+        var simConfig = new DigitalSimulationConfiguration { Robot_Model = RobotModelKind.KR_10_R1440_2 };
+        simConfig.Tool_Model = (ToolKind)999;
+        Check(simConfig.Tool_Model == ModelCatalog.FirstTool,
+            "DigitalSimulationConfiguration 写入未定义 Tool 枚举时未回退到第一项。");
+
+        var simulation = new Digital_Simulation(simConfig);
+        simulation.SetJoints([1, 2, 3, 4, 5, 6]);
+        Check(simulation.Joints.SequenceEqual(new double[] { 1, 2, 3, 4, 5, 6 }),
+            "Digital_Simulation.SetJoints 没有保存 J1～J6。");
+        simulation.SetJoints([double.NaN, 2, 3, 4, 5, 6]);
+        simulation.Joints = [1, 2, 3, double.PositiveInfinity, 5, 6];
+        simulation.Joints = [1, 2, 3, 4, 5];
+        Check(simulation.Joints.SequenceEqual(new double[] { 1, 2, 3, 4, 5, 6 }),
+            "异常或不完整六轴帧覆盖了 Digital_Simulation 的有效模型角度。");
+        simulation.ResetJointsToHome();
+        Check(simulation.Joints.SequenceEqual(new double[] { 0, -90, 90, 0, 0, 0 }),
+            "Digital_Simulation.ResetJointsToHome 没有回到内置初始角。");
     }
 
     private static void Check_ListenerStart_FailureIsReported()

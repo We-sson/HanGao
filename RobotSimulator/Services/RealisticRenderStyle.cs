@@ -194,7 +194,7 @@ internal static class RealisticRenderStyle
         var iblAmbient = new Graphic3d_CLight(Graphic3d_TypeOfLightSource.Ambient);
         iblAmbient.SetName(new TCollection_AsciiString("realistic_ibl"));
         iblAmbient.SetColor(new Quantity_Color(1.0, 1.0, 1.0, Quantity_TypeOfColor.RGB));
-        iblAmbient.SetIntensity(0.28f);
+        iblAmbient.SetIntensity(0.31f);
 
         var key = CreateDirectionalLight(
             KeyLightName,
@@ -210,7 +210,7 @@ internal static class RealisticRenderStyle
             headlight: true,
             new Dir(-0.82, 0.14, -0.55),
             0.70, 0.82, 1.0,
-            intensity: 0.13f);
+            intensity: 0.16f);
 
         var rim = CreateDirectionalLight(
             "realistic_rim",
@@ -251,7 +251,7 @@ internal static class RealisticRenderStyle
     }
 
     /// <summary>
-    /// 获取写实机械档专用的 3D 物体空间细粒喷砂磨砂 + 4×4 Tent 双线性柔化阴影 PBR 着色器程序。
+    /// 获取写实机械档专用的 3D 物体空间细粒喷砂磨砂 + 5×5 双线性柔化阴影 PBR 着色器程序。
     /// 仅挂载在各颜色分组的 CustomAspects 上，切回经典 CAD 档时由 ClearCustomAspects 自动剥离。
     /// </summary>
     internal static Graphic3d_ShaderProgram GetFrostedPbrShaderProgram() => FrostedPbrShader.Value;
@@ -330,7 +330,7 @@ float grainBandWeight(float cyclesPerPx, float lowFadeStart, float lowFadeEnd)
   return smoothstep(lowFadeStart, lowFadeEnd, cyclesPerPx) * (1.0 - smoothstep(0.32, 0.78, cyclesPerPx));
 }
 
-float evalTentShadow(sampler2D shadowTex, int lightId, vec3 geomNormal)
+float evalSoftShadow(sampler2D shadowTex, int lightId, vec3 geomNormal)
 {
   vec3 lightDir = occLight_Position(lightId);
   float ndotl = dot(geomNormal, lightDir);
@@ -349,26 +349,44 @@ float evalTentShadow(sampler2D shadowTex, int lightId, vec3 geomNormal)
   float bias = max(occShadowMapSizeBias.y * (1.0 - ndotl), occShadowMapSizeBias.y * 0.12);
   float cmpDepth = curDepth - bias;
 
-  vec2 texPos = proj.xy / texel - vec2(0.5);
+  float stepUv = texel * 2.0;
+  vec2 texPos = proj.xy / stepUv - vec2(0.5);
   vec2 baseCell = floor(texPos);
   vec2 f = texPos - baseCell;
-  vec2 originUv = (baseCell - vec2(0.5)) * texel;
-  float wx[4]; wx[0] = 1.0 - f.x; wx[1] = 1.0; wx[2] = 1.0; wx[3] = f.x;
-  float wy[4]; wy[0] = 1.0 - f.y; wy[1] = 1.0; wy[2] = 1.0; wy[3] = f.y;
+  vec2 originUv = (baseCell - vec2(1.5)) * stepUv;
+
+  float wx[5];
+  wx[0] = (1.0 - f.x) * 0.65;
+  wx[1] = 1.0 + (1.0 - f.x) * 0.35;
+  wx[2] = 1.6;
+  wx[3] = 1.0 + f.x * 0.35;
+  wx[4] = f.x * 0.65;
+
+  float wy[5];
+  wy[0] = (1.0 - f.y) * 0.65;
+  wy[1] = 1.0 + (1.0 - f.y) * 0.35;
+  wy[2] = 1.6;
+  wy[3] = 1.0 + f.y * 0.35;
+  wy[4] = f.y * 0.65;
 
   float lit = 0.0;
-  for (int y = 0; y < 4; ++y)
+  float wSum = 0.0;
+  for (int y = 0; y < 5; ++y)
   {
     float rowLit = 0.0;
-    float v = originUv.y + float(y) * texel;
-    for (int x = 0; x < 4; ++x)
+    float rowW = 0.0;
+    float v = originUv.y + float(y) * stepUv;
+    for (int x = 0; x < 5; ++x)
     {
-      float d = occTexture2D(shadowTex, vec2(originUv.x + float(x) * texel, v)).r;
+      float d = occTexture2D(shadowTex, vec2(originUv.x + float(x) * stepUv, v)).r;
       rowLit += (cmpDepth > d ? 0.0 : 1.0) * wx[x];
+      rowW += wx[x];
     }
     lit += rowLit * wy[y];
+    wSum += rowW * wy[y];
   }
-  return lit / 9.0;
+  float visibility = lit / wSum;
+  return mix(0.38, 1.0, visibility);
 }
 
 vec3 pbrFresnel0(vec3 baseColor, float metallic, float ior)
@@ -480,7 +498,7 @@ void main()
     if (occLight_Type(i) == OccLightType_Direct)
     {
       vec3 L = occLight_Position(i);
-      float shadow = (i == 0) ? evalTentShadow(occShadowMapSamplers[0], i, geomN) : 1.0;
+      float shadow = (i == 0) ? evalSoftShadow(occShadowMapSamplers[0], i, geomN) : 1.0;
       directLighting += pbrDirect(V, L, N, baseColor, metallic, rough, ior,
                                   occLight_Specular(i), occLight_Intensity(i)) * shadow;
     }

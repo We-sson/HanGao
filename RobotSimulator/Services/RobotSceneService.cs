@@ -11,7 +11,6 @@ using Macad.Interaction;
 using Macad.Interaction.Panels;
 using Macad.Occt;
 using RobotSimulator.Models;
-using RobotSimulator.ViewModels;
 
 namespace RobotSimulator.Services;
 
@@ -38,7 +37,7 @@ public sealed class RobotSceneService : IRobotSceneService
 
     readonly ViewportPanel _panel;
     RobotSceneContent? _content;
-    IReadOnlyList<JointViewModel>? _joints;
+    IReadOnlyList<RobotJointState>? _joints;
     V3d_View? _configuredView;
     V3d_View? _pbrEnvView;
     RenderQuality _quality = RenderQuality.High;
@@ -258,17 +257,17 @@ public sealed class RobotSceneService : IRobotSceneService
     }
 
     /// <summary>批量更新全部关节角度并标记场景需要重绘。</summary>
-    public void ApplyAll(IEnumerable<JointViewModel> joints)
+    public void ApplyAll(IEnumerable<RobotJointState> joints)
     {
         ArgumentNullException.ThrowIfNull(joints);
-        _joints = joints as IReadOnlyList<JointViewModel> ?? joints.ToList();
+        _joints = joints as IReadOnlyList<RobotJointState> ?? joints.ToList();
         _content?.SetJoints(_joints);
         // 合并到渲染节拍统一刷新，避免与 TickOrbit 同帧重复触发两遍三维重绘而拖慢上位机 UI 绑定。
         _sceneDirty = true;
     }
 
     /// <summary>单轴调节后触发运动链重算并请求视口重绘。</summary>
-    public void ApplyJoint(JointViewModel joint)
+    public void ApplyJoint(RobotJointState joint)
     {
         ArgumentNullException.ThrowIfNull(joint);
         if (_content is null || _joints is null) return;

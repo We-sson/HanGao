@@ -1,16 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- 以 x64 Windows 桌面程序运行，WPF 承载 Macad（OpenCascade）三维视口。 -->
+  <!-- 以 x64 类库提供内嵌机器人模型资产、Macad（OpenCascade）三维视口与只读控件。 -->
   <PropertyGroup>
-    <OutputType>WinExe</OutputType>
-    <!-- 与宿主 Robot_Info_Mes 保持同一 Windows SDK 目标版本，确保 CommunityToolkit.Mvvm 与 WinRT.Runtime 在 deps.json 中一致。 -->
+    <!-- 与宿主 Robot_Info_Mes 保持同一 Windows SDK 目标版本，确保 WinRT.Runtime 等资产在 deps.json 中一致。 -->
     <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
     <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
     <PlatformTarget>x64</PlatformTarget>
-    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <RootNamespace>RobotSimulator</RootNamespace>
     <AssemblyName>RobotSimulator</AssemblyName>
     <Platforms>AnyCPU;x64</Platforms>
@@ -32,10 +30,8 @@
     <StepDependencyStamp>$(StepDependencies)\requirements.ready</StepDependencyStamp>
     <CadModelsDir>$([System.IO.Path]::Combine('$(StepIntermediateDir)', 'CadModels'))\</CadModelsDir>
   </PropertyGroup>
-  <!-- MVVM 属性/命令工具，以及 XAML 事件转命令行为。 -->
+  <!-- 第三方开源许可声明随库输出并传递给引用方。 -->
   <ItemGroup>
-    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
-    <PackageReference Include="Microsoft.Xaml.Behaviors.Wpf" Version="1.1.161" />
     <None Update="THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
@@ -65,9 +61,11 @@
     </None>
   </ItemGroup>
 
-  <!-- 回归测试可替换场景服务，验证真实控件的通信线程与加载时序。 -->
+  <!-- 独立演示应用与回归测试可访问内部渲染状态与诊断成员。 -->
   <ItemGroup>
+    <InternalsVisibleTo Include="RobotSimulator.Demo" />
     <InternalsVisibleTo Include="RobotSimulator.Tests" />
+    <InternalsVisibleTo Include="Robot_Info_Mes.Tests" />
   </ItemGroup>
 
   <!-- 机器人模型与固定参数全部内嵌，不生成外部 robot.json。 -->
@@ -122,19 +120,10 @@
 
   <!-- 每次都从现有 STEP 清单注册资源，包括跳过转换的缓存，排除已删除的旧模型。 -->
   <Target Name="EmbedStepDisplayModels" BeforeTargets="AssignTargetPaths" DependsOnTargets="ConvertStepDisplayModels" Condition="'$(DesignTimeBuild)' != 'true' and '@(_StepSource)' != ''">
-    <ItemGroup>
-      <EmbeddedResource Include="%(_StepDisplayModel.CadPath)" LogicalName="%(_StepDisplayModel.ResourceName)" WithCulture="false" />
-      <FileWrites Include="@(_StepDisplayModel->'%(CadPath)');$(StepJobFile)" />
-    </ItemGroup>
+  <ItemGroup Condition="'$(DesignTimeBuild)' != 'true' and '@(_StepSource)' != ''">
+    <EmbeddedResource Include="%(_StepDisplayModel.CadPath)" LogicalName="%(_StepDisplayModel.ResourceName)" WithCulture="false" />
+    <FileWrites Include="@(_StepDisplayModel->'%(CadPath)');$(StepJobFile)" />
+  </ItemGroup>
   </Target>
-
-  <!-- 配置向导只用于开发阶段，Release 不包含源模型导入和机器人参数写入功能。 -->
-  <ItemGroup Condition="'$(Configuration)' == 'Debug'">
-    <Resource Include="Resources\SetupGuide\**\*.png" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(Configuration)' != 'Debug'">
-    <Page Remove="Views\RobotSetupWindow.xaml" />
-    <Compile Remove="Views\RobotSetupWindow.xaml.cs;ViewModels\RobotSetupViewModel.cs;Services\RobotImportService.cs" />
-  </ItemGroup>
 
 </Project>

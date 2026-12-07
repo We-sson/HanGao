@@ -17,11 +17,11 @@ public static class SimulationDefaults
     /// <summary>默认三维抗锯齿渲染档位。</summary>
     public const RenderQuality RenderQuality = Models.RenderQuality.High;
     /// <summary>默认显示机器人基坐标轴。</summary>
-    public const bool ShowBaseCoordinates = true;
+    public const bool ShowBaseCoordinates = false;
     /// <summary>默认显示末端法兰坐标轴。</summary>
-    public const bool ShowFlangeCoordinates = true;
+    public const bool ShowFlangeCoordinates = false;
     /// <summary>默认显示工具中心点（TCP）坐标轴。</summary>
-    public const bool ShowTcpCoordinates = true;
+    public const bool ShowTcpCoordinates = false;
     /// <summary>默认显示焊接痕迹。</summary>
     public const bool ShowWeldTrail = true;
     /// <summary>默认相机自动环绕角速度（度/秒）。</summary>
@@ -254,7 +254,7 @@ public enum WorkKind
 }
 
 /// <summary>把枚举成员映射到内嵌资源目录标识，避免宿主手写字符串。</summary>
-internal static class ModelCatalog
+public static class ModelCatalog
 {
     /// <summary>内置 Tool 枚举的第一项，作为缺失或无效工具值时的默认项。</summary>
     public static ToolKind FirstTool { get; } = Enum.GetValues<ToolKind>()[0];

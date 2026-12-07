@@ -1,12 +1,15 @@
 using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using PropertyChanged;
+using Robot_Info_Mes.Model;
 using RobotSimulator.Controls;
 using RobotSimulator.Models;
 
-namespace RobotSimulator.ViewModels
+namespace Robot_Info_Mes.ViewModel
 {
     /// <summary>三维模型控件的全部状态；宿主主 VM 只暴露这一个属性。</summary>
-    public sealed partial class Digital_Simulation : ObservableObject, IRobotViewerModel
+    [DoNotNotify]
+    public sealed class Digital_Simulation : ObservableObject, IRobotViewerModel
     {
         private readonly DigitalSimulationConfiguration _simulation;
         private RobotViewerOptions _loadOptions;
@@ -38,8 +41,11 @@ namespace RobotSimulator.ViewModels
         public event EventHandler<RobotViewerOptions>? AssemblyCommitRequested;
 
         /// <summary>固定机器人、Tool 和工装组合。</summary>
-        [ObservableProperty]
-        public partial RobotViewerOptions Options { get; private set; }
+        public RobotViewerOptions Options
+        {
+            get => field;
+            private set => SetProperty(ref field, value);
+        } = null!;
 
         /// <summary>机器人激光输出状态；未收到报文前保持显示，收到后由通信实时驱动，并与配置中的显示开关共同决定焊接光是否可见。</summary>
         public bool WeldActive
@@ -103,7 +109,7 @@ namespace RobotSimulator.ViewModels
         public void ResetJointsToHome() => Publish((double[])_homeJoints.Clone());
 
         /// <summary>
-        /// 更新最新有限关节目标并在变化时直接通知绑定方；<see cref="Controls.RobotViewer"/> 已会在
+        /// 更新最新有限关节目标并在变化时直接通知绑定方；<see cref="RobotViewer"/> 已会在
         /// 后台优先级上节流/合并，无需在此再排队一次 Dispatcher，通信线程也不阻塞在 UI 上。
         /// </summary>
         private void Publish(double[] joints)
@@ -143,7 +149,10 @@ namespace RobotSimulator.ViewModels
         }
 
         /// <summary>加载状态文本，由控件更新。</summary>
-        [ObservableProperty]
-        public partial string StatusMessage { get; set; }
+        public string StatusMessage
+        {
+            get => field;
+            set => SetProperty(ref field, value);
+        } = string.Empty;
     }
 }

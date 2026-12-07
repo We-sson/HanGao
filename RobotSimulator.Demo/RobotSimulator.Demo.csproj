@@ -1,0 +1,61 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- 独立演示桌面应用；引用 RobotSimulator 纯三维控件库，并在 Debug 下包含开发向导工具。 -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <PlatformTarget>x64</PlatformTarget>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <RootNamespace>RobotSimulator</RootNamespace>
+    <AssemblyName>RobotSimulator.Demo</AssemblyName>
+    <Platforms>AnyCPU;x64</Platforms>
+    <NoWarn>1701;1702;1416;CA1416</NoWarn>
+    <MSBuildWarningsAsMessages>$(MSBuildWarningsAsMessages);MSB3277</MSBuildWarningsAsMessages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="Microsoft.Xaml.Behaviors.Wpf" Version="1.1.161" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\RobotSimulator\RobotSimulator.csproj" />
+  </ItemGroup>
+
+  <!-- 显式声明 Macad（Open CASCADE）托管程序集引用，确保发布包及 deps.json 完整包含视口依赖。 -->
+  <ItemGroup>
+    <Reference Include="Macad.Common"><HintPath>..\RobotSimulator\ThirdParty\Macad\Macad.Common.dll</HintPath></Reference>
+    <Reference Include="Macad.Core"><HintPath>..\RobotSimulator\ThirdParty\Macad\Macad.Core.dll</HintPath></Reference>
+    <Reference Include="Macad.Exchange"><HintPath>..\RobotSimulator\ThirdParty\Macad\Macad.Exchange.dll</HintPath></Reference>
+    <Reference Include="Macad.Interaction"><HintPath>..\RobotSimulator\ThirdParty\Macad\Macad.Interaction.dll</HintPath></Reference>
+    <Reference Include="Macad.Managed"><HintPath>..\RobotSimulator\ThirdParty\Macad\Macad.Managed.dll</HintPath></Reference>
+    <Reference Include="Macad.Occt"><HintPath>..\RobotSimulator\ThirdParty\Macad\Macad.Occt.dll</HintPath></Reference>
+    <Reference Include="Macad.Presentation"><HintPath>..\RobotSimulator\ThirdParty\Macad\Macad.Presentation.dll</HintPath></Reference>
+    <Reference Include="Macad.Resources"><HintPath>..\RobotSimulator\ThirdParty\Macad\Macad.Resources.dll</HintPath></Reference>
+    <Reference Include="AvalonDock"><HintPath>..\RobotSimulator\ThirdParty\Macad\AvalonDock.dll</HintPath></Reference>
+    <Reference Include="AvalonDock.Themes.VS2013"><HintPath>..\RobotSimulator\ThirdParty\Macad\AvalonDock.Themes.VS2013.dll</HintPath></Reference>
+    <Reference Include="ControlzEx"><HintPath>..\RobotSimulator\ThirdParty\Macad\ControlzEx.dll</HintPath></Reference>
+    <Reference Include="Fluent"><HintPath>..\RobotSimulator\ThirdParty\Macad\Fluent.dll</HintPath></Reference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="RobotSimulator.Tests" />
+  </ItemGroup>
+
+  <!-- 机器人配置向导及其图解只编入 Debug 内部工具包，Release 发行版本不携带开发入口。 -->
+  <ItemGroup Condition="'$(Configuration)' == 'Debug'">
+    <Resource Include="Resources\SetupGuide\*.png" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(Configuration)' != 'Debug'">
+    <Compile Remove="Services\RobotImportService.cs;ViewModels\RobotSetupViewModel.cs;Views\RobotSetupWindow.xaml.cs" />
+    <Page Remove="Views\RobotSetupWindow.xaml" />
+    <Resource Remove="Resources\SetupGuide\**" />
+    <None Remove="Resources\SetupGuide\**" />
+  </ItemGroup>
+
+</Project>

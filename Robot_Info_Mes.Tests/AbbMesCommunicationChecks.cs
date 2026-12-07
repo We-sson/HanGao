@@ -14,7 +14,6 @@ using Robot_Info_Mes.ViewModel;
 using RobotSimulator.Controls;
 using RobotSimulator.Models;
 using RobotSimulator.Services;
-using RobotSimulator.ViewModels;
 using Roboto_Socket_Library;
 using Roboto_Socket_Library.Model;
 using static Roboto_Socket_Library.Model.Roboto_Socket_Model;
@@ -185,10 +184,6 @@ internal static class AbbMesCommunicationChecks
             Check(RobotModelCatalog.GetBrand(kind) == expectedBrand, $"机型 {kind} 配置品牌应为 {expectedBrand}。");
         }
 
-        var jointTransformMethod = typeof(RobotViewer).Assembly
-            .GetType("RobotSimulator.Services.RobotSceneContent", throwOnError: true)!
-            .GetMethod("JointTransform", BindingFlags.Static | BindingFlags.NonPublic, [typeof(JointViewModel)])
-            ?? throw new InvalidOperationException("未找到 RobotSceneContent.JointTransform。");
         var irb2600Config = RobotConfigurationStore.LoadBuiltIn("IRB2600_20_165");
         var kr20Config = RobotConfigurationStore.LoadBuiltIn("KR_20_R1810_2");
         Check(irb2600Config.Brand == "ABB" && kr20Config.Brand == "KUKA", "内置 .robot.json 配置未正确声明品牌。");
@@ -199,13 +194,13 @@ internal static class AbbMesCommunicationChecks
         {
             for (int idx = 0; idx < 6; idx++)
             {
-                var jvm = new JointViewModel(idx, cfg.Joints[idx]);
-                var trsf = (Trsf)jointTransformMethod.Invoke(null, [jvm])!;
+                var joint = new RobotJointState(idx, cfg.Joints[idx]);
+                var trsf = RobotSceneContent.JointTransform(joint);
                 foreach (var pt in new[] { Pnt.Origin, new Pnt(1, 0, 0), new Pnt(0, 1, 0), new Pnt(0, 0, 1) })
                 {
                     var moved = pt.Transformed(trsf);
                     Check(Math.Abs(moved.X - pt.X) < 1e-6 && Math.Abs(moved.Y - pt.Y) < 1e-6 && Math.Abs(moved.Z - pt.Z) < 1e-6,
-                        $"{cfg.ModelName} 的 {jvm.Name} 在各自参考零位下应为单位变换。");
+                        $"{cfg.ModelName} 的 {joint.Name} 在各自参考零位下应为单位变换。");
                 }
             }
         }
@@ -504,10 +499,7 @@ internal static class AbbMesCommunicationChecks
         var simulation = vm.Simulation.Model
             ?? throw new InvalidOperationException("MES 采集端未初始化三维仿真。");
         var model = vm.Production.Mes_Robot_Info_Model_Data;
-        var joints = viewer is null
-            ? null
-            : (IReadOnlyList<JointViewModel>)typeof(RobotViewer)
-                .GetField("_joints", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(viewer)!;
+        var joints = viewer?.ActiveJoints;
         bool MatchesJoints(double j1, double j6) => joints is not null
             ? Near(joints[0].Angle, j1) && Near(joints[5].Angle, j6)
             : simulation.Joints.Length == 6 && Near(simulation.Joints[0], j1) && Near(simulation.Joints[5], j6);
@@ -666,10 +658,7 @@ internal static class AbbMesCommunicationChecks
         var simulation = vm.Simulation.Model
             ?? throw new InvalidOperationException("MES 采集端未初始化三维仿真。");
         var model = vm.Production.Mes_Robot_Info_Model_Data;
-        var joints = viewer is null
-            ? null
-            : (IReadOnlyList<JointViewModel>)typeof(RobotViewer)
-                .GetField("_joints", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(viewer)!;
+        var joints = viewer?.ActiveJoints;
         bool MatchesJ1(double expected) => joints is not null
             ? Near(joints[0].Angle, expected)
             : simulation.Joints.Length == 6 && Near(simulation.Joints[0], expected);
@@ -724,8 +713,8 @@ internal static class AbbMesCommunicationChecks
             {
                 await WaitAsync(() => Near(simulation.Joints[0], 195), token);
                 var abbConfig = RobotConfigurationStore.LoadBuiltIn("IRB2600_20_165");
-                var j1Vm = new JointViewModel(0, abbConfig.Joints[0]) { Angle = simulation.Joints[0] };
-                Check(Near(j1Vm.Angle, abbConfig.Joints[0].Maximum), "IRB2600 模型 J1 未按行程上限限位。");
+                var j1State = new RobotJointState(0, abbConfig.Joints[0]) { Angle = simulation.Joints[0] };
+                Check(Near(j1State.Angle, abbConfig.Joints[0].Maximum), "IRB2600 模型 J1 未按行程上限限位。");
             }
 
             Check(await SendAbbAsync(stream, token, weldState: true, joints: [0f, 0f, 0f, 0f, 0f, 0f]), "ABB 合法零角度被错误拒绝。");

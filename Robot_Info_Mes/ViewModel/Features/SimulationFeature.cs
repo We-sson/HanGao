@@ -5,7 +5,6 @@ using CommunityToolkit.Mvvm.Input;
 using PropertyChanged;
 using Robot_Info_Mes.Model;
 using RobotSimulator.Models;
-using RobotSimulator.ViewModels;
 using Roboto_Socket_Library.Model;
 
 namespace Robot_Info_Mes.ViewModel

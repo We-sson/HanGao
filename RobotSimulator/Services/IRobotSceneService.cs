@@ -1,5 +1,4 @@
 using RobotSimulator.Models;
-using RobotSimulator.ViewModels;
 
 namespace RobotSimulator.Services;
 
@@ -28,9 +27,9 @@ public interface IRobotSceneService : IDisposable
     /// <summary>独立替换基坐标下的工装，保留机器人及 Tool。</summary>
     Task LoadWorkAsync(string workId, WorkConfiguration configuration, IProgress<RobotLoadProgress>? progress = null);
     /// <summary>批量应用全部关节角度，最后统一刷新一帧，供复位和动画使用。</summary>
-    void ApplyAll(IEnumerable<JointViewModel> joints);
+    void ApplyAll(IEnumerable<RobotJointState> joints);
     /// <summary>应用单个关节的角度或轴参数变化，同时让所有下游零件随动。</summary>
-    void ApplyJoint(JointViewModel joint);
+    void ApplyJoint(RobotJointState joint);
     /// <summary>独立控制基坐标、法兰和 TCP 箭头的显示，不改变模型位置。</summary>
     void SetCoordinateVisibility(bool showBase, bool showFlange, bool showTcp);
     /// <summary>独立控制 TCP 焊接光的显示，不改变 Tool 或坐标轴。</summary>

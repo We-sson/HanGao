@@ -1,0 +1,139 @@
+<UserControl
+    x:Class="RobotSimulator.Views.ResourceToolbarView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:i="http://schemas.microsoft.com/xaml/behaviors"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:vm="clr-namespace:RobotSimulator.ViewModels"
+    d:DataContext="{d:DesignInstance Type=vm:MainViewModel}"
+    mc:Ignorable="d">
+    <!--  顶部工具栏：型号列表来自内置资源配置，视角按钮仅改变相机。  -->
+    <Border
+        x:Name="ResourceToolbar"
+        Background="#171A20"
+        BorderBrush="#2A303A"
+        BorderThickness="0,0,0,1">
+        <Grid Margin="20,10">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel VerticalAlignment="Center">
+                <TextBlock
+                    FontSize="20"
+                    FontWeight="SemiBold"
+                    Text="{Binding ModelName}" />
+                <TextBlock
+                    Margin="0,3,0,0"
+                    Foreground="{StaticResource MutedBrush}"
+                    Text="三维仿真 · Macad 三维视口" />
+            </StackPanel>
+            <StackPanel
+                Grid.Column="1"
+                VerticalAlignment="Center"
+                Orientation="Horizontal">
+                <!--  点击事件统一交给 ViewModel 命令，避免在窗口后台编写业务事件处理器。  -->
+                <Button
+                    Command="{Binding Viewport.IsometricCommand}"
+                    Content="等轴测"
+                    IsEnabled="{Binding CanOperate}" />
+                <Button
+                    Command="{Binding Viewport.FrontCommand}"
+                    Content="正视"
+                    IsEnabled="{Binding CanOperate}" />
+                <Button
+                    Command="{Binding Viewport.TopCommand}"
+                    Content="俯视"
+                    IsEnabled="{Binding CanOperate}" />
+                <Button
+                    Margin="0"
+                    Command="{Binding Viewport.ZoomAllCommand}"
+                    Content="适合窗口"
+                    IsEnabled="{Binding CanOperate}" />
+            </StackPanel>
+            <!--  三类资源使用同一行选择列表，自适应窗口宽度。  -->
+            <Grid
+                Grid.Row="1"
+                Grid.ColumnSpan="2"
+                Margin="0,10,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock
+                    Margin="0,0,8,0"
+                    VerticalAlignment="Center"
+                    Text="机器人" />
+                <ComboBox
+                    x:Name="RobotSelector"
+                    Grid.Column="1"
+                    MinHeight="30"
+                    Margin="0,0,18,0"
+                    AutomationProperties.Name="机器人型号"
+                    DisplayMemberPath="DisplayName"
+                    IsEnabled="{Binding CanSelectRobot}"
+                    ItemsSource="{Binding RobotModels}"
+                    SelectedItem="{Binding SelectedRobot, Mode=TwoWay}"
+                    ToolTip="切换机器人，保留当前 Tool、工装及相机视角">
+                    <i:Interaction.Triggers>
+                        <i:EventTrigger EventName="SelectionChanged">
+                            <i:InvokeCommandAction Command="{Binding SelectRobotCommand}" CommandParameter="{Binding SelectedItem, ElementName=RobotSelector}" />
+                        </i:EventTrigger>
+                    </i:Interaction.Triggers>
+                </ComboBox>
+                <TextBlock
+                    Grid.Column="2"
+                    Margin="0,0,8,0"
+                    VerticalAlignment="Center"
+                    Text="Tool" />
+                <ComboBox
+                    x:Name="ToolSelector"
+                    Grid.Column="3"
+                    MinHeight="30"
+                    Margin="0,0,18,0"
+                    AutomationProperties.Name="Tool 型号"
+                    DisplayMemberPath="DisplayName"
+                    IsEnabled="{Binding Tool.CanSelect}"
+                    ItemsSource="{Binding Tool.Models}"
+                    SelectedItem="{Binding Tool.Selected, Mode=TwoWay}"
+                    ToolTip="只替换 Tool，保留机器人和工装">
+                    <i:Interaction.Triggers>
+                        <i:EventTrigger EventName="SelectionChanged">
+                            <i:InvokeCommandAction Command="{Binding Tool.SelectCommand}" CommandParameter="{Binding SelectedItem, ElementName=ToolSelector}" />
+                        </i:EventTrigger>
+                    </i:Interaction.Triggers>
+                </ComboBox>
+                <TextBlock
+                    Grid.Column="4"
+                    Margin="0,0,8,0"
+                    VerticalAlignment="Center"
+                    Text="工装" />
+                <ComboBox
+                    x:Name="WorkSelector"
+                    Grid.Column="5"
+                    MinHeight="30"
+                    AutomationProperties.Name="工装型号"
+                    DisplayMemberPath="DisplayName"
+                    IsEnabled="{Binding Work.CanSelect}"
+                    ItemsSource="{Binding Work.Models}"
+                    SelectedItem="{Binding Work.Selected, Mode=TwoWay}"
+                    ToolTip="每次显示一套工装，保留机器人姿态和 Tool">
+                    <i:Interaction.Triggers>
+                        <i:EventTrigger EventName="SelectionChanged">
+                            <i:InvokeCommandAction Command="{Binding Work.SelectCommand}" CommandParameter="{Binding SelectedItem, ElementName=WorkSelector}" />
+                        </i:EventTrigger>
+                    </i:Interaction.Triggers>
+                </ComboBox>
+            </Grid>
+        </Grid>
+    </Border>
+</UserControl>

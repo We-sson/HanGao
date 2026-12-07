@@ -64,43 +64,99 @@ public abstract class PoseFeatureBase : ObservableObject
     }
 }
 
-/// <summary>Tool 与工装共用的附件切换、重载、保存与状态通知功能基类。</summary>
-public abstract partial class AttachmentFeatureBase<TModel, TConfig> : PoseFeatureBase
+/// <summary>描述一类附件（Tool / 工装）在状态文案、配置读取与场景装载上的差异。</summary>
+public sealed class AttachmentFeatureDescriptor<TModel, TConfig>
     where TModel : class
     where TConfig : class
 {
-    private readonly Func<bool> _canOperate;
-    private readonly Func<Func<Task>, Action, Task> _runBusyAsync;
-    private readonly Func<IProgress<RobotLoadProgress>> _createProgress;
-    private readonly Action<string> _setStatusMessage;
-    private readonly Action<Exception, string> _reportError;
+    /// <summary>构造时默认的未安装状态文案。</summary>
+    public required string InitialStatus { get; init; }
 
+    /// <summary>尚未选中任何附件时显示的默认名称。</summary>
+    public required string UninstalledName { get; init; }
+
+    /// <summary>重置为未安装时的状态提示。</summary>
+    public required string UninstalledStatus { get; init; }
+
+    /// <summary>初始场景加载失败时的状态提示。</summary>
+    public required string InitialLoadFailedStatus { get; init; }
+
+    /// <summary>初始场景加载失败错误弹窗标题。</summary>
+    public required string InitialLoadFailedTitle { get; init; }
+
+    /// <summary>手动切换成功时的底部状态提示。</summary>
+    public required string SwitchSucceededMessage { get; init; }
+
+    /// <summary>手动切换失败错误弹窗标题。</summary>
+    public required string SwitchFailedTitle { get; init; }
+
+    /// <summary>重新载入失败错误弹窗标题。</summary>
+    public required string ReloadFailedTitle { get; init; }
+
+    /// <summary>保存成功时的状态前缀。</summary>
+    public required string SaveSucceededPrefix { get; init; }
+
+    /// <summary>保存失败错误弹窗标题。</summary>
+    public required string SaveFailedTitle { get; init; }
+
+    /// <summary>读取模型自带的初始配置。</summary>
+    public required Func<TModel, TConfig> GetModelConfiguration { get; init; }
+
+    /// <summary>获取模型稳定标识符。</summary>
+    public required Func<TModel, string> GetModelId { get; init; }
+
+    /// <summary>获取模型磁盘配置文件路径。</summary>
+    public required Func<TModel, string> GetConfigurationPath { get; init; }
+
+    /// <summary>从配置读取显示名称。</summary>
+    public required Func<TConfig, string> GetConfigurationDisplayName { get; init; }
+
+    /// <summary>从配置读取六自由度位姿。</summary>
+    public required Func<TConfig, PoseConfiguration> GetConfigurationPose { get; init; }
+
+    /// <summary>构造已安装状态的提示文案。</summary>
+    public required Func<string, string> FormatInstalledStatus { get; init; }
+
+    /// <summary>从磁盘读取并校验附件配置。</summary>
+    public required Func<string, TConfig> LoadFromDisk { get; init; }
+
+    /// <summary>将配置原子写入磁盘。</summary>
+    public required Action<string, TConfig> SaveToDisk { get; init; }
+
+    /// <summary>通知三维场景服务加载附件模型。</summary>
+    public required Func<TModel, TConfig, IProgress<RobotLoadProgress>, Task> LoadIntoSceneAsync { get; init; }
+}
+
+/// <summary>Tool 与工装共用的附件切换、重载、保存与状态通知功能基类。</summary>
+public abstract class AttachmentFeatureBase<TModel, TConfig> : PoseFeatureBase
+    where TModel : class
+    where TConfig : class
+{
+    private readonly ISimulatorCoordinator _coordinator;
+    private readonly AttachmentFeatureDescriptor<TModel, TConfig> _descriptor;
     private TModel? _current;
     private TConfig? _configuration;
 
-    /// <summary>初始化附件列表、初始选中项和宿主生命周期委托。</summary>
-    protected AttachmentFeatureBase(
+    /// <summary>初始化附件列表、初始选中项、宿主协调器与附件描述器。</summary>
+    internal AttachmentFeatureBase(
         IReadOnlyList<TModel> models,
-        Func<bool> canOperate,
-        Func<Func<Task>, Action, Task> runBusyAsync,
-        Func<IProgress<RobotLoadProgress>> createProgress,
-        Action<string> setStatusMessage,
-        Action<Exception, string> reportError,
-        string initialStatus)
+        ISimulatorCoordinator coordinator,
+        AttachmentFeatureDescriptor<TModel, TConfig> descriptor)
     {
+        ArgumentNullException.ThrowIfNull(models);
+        ArgumentNullException.ThrowIfNull(coordinator);
+        ArgumentNullException.ThrowIfNull(descriptor);
+
         Models = models;
-        _canOperate = canOperate;
-        _runBusyAsync = runBusyAsync;
-        _createProgress = createProgress;
-        _setStatusMessage = setStatusMessage;
-        _reportError = reportError;
-        Status = initialStatus;
+        _coordinator = coordinator;
+        _descriptor = descriptor;
+        Status = descriptor.InitialStatus;
 
         _current = models.FirstOrDefault();
         Selected = _current;
         if (_current is not null)
         {
-            LoadConfiguration(GetModelConfiguration(_current));
+            LoadConfiguration(descriptor.GetModelConfiguration(_current));
         }
 
         SelectCommand = new AsyncRelayCommand<TModel>(SelectAsync);
@@ -112,8 +168,11 @@ public abstract partial class AttachmentFeatureBase<TModel, TConfig> : PoseFeatu
     public IReadOnlyList<TModel> Models { get; }
 
     /// <summary>下拉框选中项；真正加载通过选择命令触发。</summary>
-    [ObservableProperty]
-    public partial TModel? Selected { get; set; }
+    public TModel? Selected
+    {
+        get => field;
+        set => SetProperty(ref field, value);
+    }
 
     /// <summary>当前已经成功挂接到场景的附件模型，可为空。</summary>
     public TModel? Current => _current;
@@ -122,17 +181,25 @@ public abstract partial class AttachmentFeatureBase<TModel, TConfig> : PoseFeatu
     protected TConfig? Configuration => _configuration;
 
     /// <summary>当前附件显示名称。</summary>
-    public string Name => _configuration is null ? UninstalledName : GetConfigurationDisplayName(_configuration);
+    public string Name => _configuration is null
+        ? _descriptor.UninstalledName
+        : _descriptor.GetConfigurationDisplayName(_configuration);
 
     /// <summary>当前附件安装或异常状态文本。</summary>
-    [ObservableProperty]
-    public partial string Status { get; protected set; }
+    public string Status
+    {
+        get => field;
+        protected set => SetProperty(ref field, value);
+    } = string.Empty;
 
     /// <summary>宿主允许操作且存在候选附件时允许切换。</summary>
-    public bool CanSelect => _canOperate() && Models.Count > 0;
+    public bool CanSelect => _coordinator.CanOperate && Models.Count > 0;
 
     /// <summary>宿主允许操作且当前已挂接附件时允许编辑位姿与保存/重载。</summary>
-    public bool CanEdit => _canOperate() && _current is not null;
+    public bool CanEdit => _coordinator.CanOperate && _current is not null;
+
+    /// <summary>获取外部宿主是否允许立即同步位姿到三维引擎。</summary>
+    protected bool CanOperateHost => _coordinator.CanOperate;
 
     /// <summary>切换下拉选中附件命令。</summary>
     public IAsyncRelayCommand<TModel> SelectCommand { get; }
@@ -143,25 +210,6 @@ public abstract partial class AttachmentFeatureBase<TModel, TConfig> : PoseFeatu
     /// <summary>将当前位姿配置原子写入附件 JSON 文件。</summary>
     public IRelayCommand SaveCommand { get; }
 
-    /// <summary>未安装时的默认名称。</summary>
-    protected abstract string UninstalledName { get; }
-    /// <summary>重置为未安装时的状态提示。</summary>
-    protected abstract string UninstalledStatus { get; }
-    /// <summary>初始场景加载失败时的状态提示。</summary>
-    protected abstract string InitialLoadFailedStatus { get; }
-    /// <summary>初始场景加载失败错误弹窗标题。</summary>
-    protected abstract string InitialLoadFailedTitle { get; }
-    /// <summary>手动切换成功时的底部状态提示。</summary>
-    protected abstract string SwitchSucceededMessage { get; }
-    /// <summary>手动切换失败错误弹窗标题。</summary>
-    protected abstract string SwitchFailedTitle { get; }
-    /// <summary>重新载入失败错误弹窗标题。</summary>
-    protected abstract string ReloadFailedTitle { get; }
-    /// <summary>保存成功时的状态前缀。</summary>
-    protected abstract string SaveSucceededPrefix { get; }
-    /// <summary>保存失败错误弹窗标题。</summary>
-    protected abstract string SaveFailedTitle { get; }
-
     /// <summary>导出当前可编辑配置。</summary>
     public abstract TConfig ToConfiguration();
 
@@ -169,7 +217,7 @@ public abstract partial class AttachmentFeatureBase<TModel, TConfig> : PoseFeatu
     public void LoadConfiguration(TConfig configuration)
     {
         _configuration = configuration;
-        LoadPose(GetConfigurationPose(configuration));
+        LoadPose(_descriptor.GetConfigurationPose(configuration));
     }
 
     /// <summary>通知附件切换与编辑可用性属性发生变化。</summary>
@@ -180,7 +228,7 @@ public abstract partial class AttachmentFeatureBase<TModel, TConfig> : PoseFeatu
     }
 
     /// <summary>首次安装场景前将状态复位为未安装。</summary>
-    public void ResetStatus() => Status = UninstalledStatus;
+    public void ResetStatus() => Status = _descriptor.UninstalledStatus;
 
     /// <summary>在首次装配机器人场景时安装当前选中的附件。</summary>
     internal async Task<bool> InitializeInSceneAsync()
@@ -192,46 +240,26 @@ public abstract partial class AttachmentFeatureBase<TModel, TConfig> : PoseFeatu
 
         try
         {
-            await LoadIntoSceneAsync(_current, ToConfiguration(), _createProgress());
-            Status = FormatInstalledStatus(Name);
+            await _descriptor.LoadIntoSceneAsync(_current, ToConfiguration(), _coordinator.CreateProgress());
+            Status = _descriptor.FormatInstalledStatus(Name);
             return true;
         }
         catch (Exception exception)
         {
-            Status = InitialLoadFailedStatus;
-            _reportError(exception, InitialLoadFailedTitle);
+            Status = _descriptor.InitialLoadFailedStatus;
+            _coordinator.ReportError(exception, _descriptor.InitialLoadFailedTitle);
             return false;
         }
     }
 
-    /// <summary>获取外部宿主是否允许立即同步位姿到三维引擎。</summary>
-    protected bool CanOperateHost => _canOperate();
-
-    /// <summary>读取模型自带的初始配置。</summary>
-    protected abstract TConfig GetModelConfiguration(TModel model);
-    /// <summary>获取模型稳定标识符。</summary>
-    protected abstract string GetModelId(TModel model);
-    /// <summary>获取模型磁盘配置文件路径。</summary>
-    protected abstract string GetConfigurationPath(TModel model);
-    /// <summary>从配置读取显示名称。</summary>
-    protected abstract string GetConfigurationDisplayName(TConfig configuration);
-    /// <summary>从配置读取六自由度位姿。</summary>
-    protected abstract PoseConfiguration GetConfigurationPose(TConfig configuration);
-    /// <summary>构造已安装状态的提示文案。</summary>
-    protected abstract string FormatInstalledStatus(string displayName);
-    /// <summary>从磁盘读取并校验附件配置。</summary>
-    protected abstract TConfig LoadFromDisk(string path);
-    /// <summary>将配置原子写入磁盘。</summary>
-    protected abstract void SaveToDisk(string path, TConfig configuration);
-    /// <summary>通知三维场景服务加载附件模型。</summary>
-    protected abstract Task LoadIntoSceneAsync(TModel model, TConfig configuration, IProgress<RobotLoadProgress> progress);
     /// <summary>加载完成后同步位姿与附属显示。</summary>
-    protected abstract void OnLoaded();
+    protected virtual void OnLoaded() => ApplyPose();
 
     /// <summary>响应用户下拉切换附件：验证允许操作后异步替换场景部件，失败则回滚选中项。</summary>
     private async Task SelectAsync(TModel? selected)
     {
-        if (selected is null || (_current is not null && GetModelId(selected) == GetModelId(_current)))
+        if (selected is null
+            || (_current is not null && _descriptor.GetModelId(selected) == _descriptor.GetModelId(_current)))
         {
             return;
         }
@@ -244,12 +272,13 @@ public abstract partial class AttachmentFeatureBase<TModel, TConfig> : PoseFeatu
 
         try
         {
-            await ApplyLoadedAsync(selected, LoadFromDisk(GetConfigurationPath(selected)));
+            var path = _descriptor.GetConfigurationPath(selected);
+            await ApplyLoadedAsync(selected, _descriptor.LoadFromDisk(path));
         }
         catch (Exception exception)
         {
             Selected = _current;
-            _reportError(exception, SwitchFailedTitle);
+            _coordinator.ReportError(exception, _descriptor.SwitchFailedTitle);
         }
     }
 
@@ -263,11 +292,12 @@ public abstract partial class AttachmentFeatureBase<TModel, TConfig> : PoseFeatu
 
         try
         {
-            await ApplyLoadedAsync(_current, LoadFromDisk(GetConfigurationPath(_current)));
+            var path = _descriptor.GetConfigurationPath(_current);
+            await ApplyLoadedAsync(_current, _descriptor.LoadFromDisk(path));
         }
         catch (Exception exception)
         {
-            _reportError(exception, ReloadFailedTitle);
+            _coordinator.ReportError(exception, _descriptor.ReloadFailedTitle);
         }
     }
 
@@ -279,29 +309,29 @@ public abstract partial class AttachmentFeatureBase<TModel, TConfig> : PoseFeatu
             return;
         }
 
-        var path = GetConfigurationPath(_current);
+        var path = _descriptor.GetConfigurationPath(_current);
         try
         {
-            SaveToDisk(path, ToConfiguration());
-            _setStatusMessage($"{SaveSucceededPrefix}：{path}");
+            _descriptor.SaveToDisk(path, ToConfiguration());
+            _coordinator.SetStatusMessage($"{_descriptor.SaveSucceededPrefix}：{path}");
         }
         catch (Exception exception)
         {
-            _reportError(exception, SaveFailedTitle);
+            _coordinator.ReportError(exception, _descriptor.SaveFailedTitle);
         }
     }
 
     /// <summary>在宿主忙碌态保护下装配附件模型、更新配置副本并同步三维位姿。</summary>
     private Task ApplyLoadedAsync(TModel model, TConfig configuration) =>
-        _runBusyAsync(
+        _coordinator.RunBusyAsync(
             async () =>
             {
-                await LoadIntoSceneAsync(model, configuration, _createProgress());
+                await _descriptor.LoadIntoSceneAsync(model, configuration, _coordinator.CreateProgress());
                 _current = model;
                 Selected = model;
                 LoadConfiguration(configuration);
-                Status = FormatInstalledStatus(Name);
-                _setStatusMessage(SwitchSucceededMessage);
+                Status = _descriptor.FormatInstalledStatus(Name);
+                _coordinator.SetStatusMessage(_descriptor.SwitchSucceededMessage);
             },
             OnLoaded);
 }

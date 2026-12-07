@@ -7,7 +7,6 @@ using System.Xml.Linq;
 using Robot_Info_Mes.Model;
 using Robot_Info_Mes.ViewModel;
 using RobotSimulator.Controls;
-using RobotSimulator.ViewModels;
 using Roboto_Socket_Library;
 using Roboto_Socket_Library.Model;
 using static Roboto_Socket_Library.Model.Roboto_Socket_Model;
@@ -19,8 +18,7 @@ internal static class MesClientEdgeChecks
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(120));
         var token = timeout.Token;
-        var joints = (IReadOnlyList<JointViewModel>)typeof(RobotViewer)
-            .GetField("_joints", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(viewer)!;
+        var joints = viewer.ActiveJoints;
         var simulation = vm.Simulation.Model!;
         var server = new Socket_Receive
         {

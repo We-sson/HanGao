@@ -13,6 +13,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\RobotSimulator\RobotSimulator.csproj" />
+    <ProjectReference Include="..\RobotSimulator.Demo\RobotSimulator.Demo.csproj" />
   </ItemGroup>
   <!-- 测试直接断言 Macad 几何类型；项目引用的 HintPath 依赖不会传递到编译引用。 -->
   <ItemGroup>

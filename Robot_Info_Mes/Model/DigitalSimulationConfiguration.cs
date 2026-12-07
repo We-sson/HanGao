@@ -2,15 +2,18 @@ using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Xml.Serialization;
 using CommunityToolkit.Mvvm.ComponentModel;
+using PropertyChanged;
+using RobotSimulator.Models;
 using RobotSimulator.Services;
 
-namespace RobotSimulator.Models
+namespace Robot_Info_Mes.Model
 {
     /// <summary>
     /// 数字仿真模型的固定搭配；随宿主配置保存，软件启动时据此初始化三维控件。
     /// </summary>
     [Serializable]
-    public partial class DigitalSimulationConfiguration : ObservableObject
+    [DoNotNotify]
+    public class DigitalSimulationConfiguration : ObservableObject
     {
         /// <summary>初始化具有默认装配与视口参数的配置实例。</summary>
         public DigitalSimulationConfiguration()
@@ -33,8 +36,11 @@ namespace RobotSimulator.Models
         }
 
         /// <summary>机器人型号，对应控件内的枚举。</summary>
-        [ObservableProperty]
-        public partial RobotModelKind Robot_Model { get; set; }
+        public RobotModelKind Robot_Model
+        {
+            get => field;
+            set => SetProperty(ref field, value);
+        }
 
         /// <summary>Tool 型号；未配置或枚举值无效时默认使用第一项。</summary>
         [XmlIgnore]
@@ -54,8 +60,11 @@ namespace RobotSimulator.Models
         }
 
         /// <summary>工装型号；未配置时使用第一个。</summary>
-        [ObservableProperty]
-        public partial WorkKind Work_Model { get; set; }
+        public WorkKind Work_Model
+        {
+            get => field;
+            set => SetProperty(ref field, value);
+        }
 
         /// <summary>MES 画质默认为高清档，支持切换至写实机械（PBR 材质/阴影）档；极致档只在独立窗口使用。</summary>
         public RenderQuality Render_Quality
@@ -65,52 +74,88 @@ namespace RobotSimulator.Models
         } = SimulationDefaults.RenderQuality;
 
         /// <summary>是否显示机器人基坐标箭头。</summary>
-        [ObservableProperty]
-        public partial bool Show_Base_Axes { get; set; }
+        public bool Show_Base_Axes
+        {
+            get => field;
+            set => SetProperty(ref field, value);
+        }
 
         /// <summary>是否显示法兰坐标箭头。</summary>
-        [ObservableProperty]
-        public partial bool Show_Flange_Axes { get; set; }
+        public bool Show_Flange_Axes
+        {
+            get => field;
+            set => SetProperty(ref field, value);
+        }
 
         /// <summary>是否显示 TCP 坐标箭头。</summary>
-        [ObservableProperty]
-        public partial bool Show_Tcp_Axes { get; set; }
+        public bool Show_Tcp_Axes
+        {
+            get => field;
+            set => SetProperty(ref field, value);
+        }
 
         /// <summary>焊接光显示总开关；开启后跟随机器人 $OUT[1] 状态，关闭时始终不显示。</summary>
-        [ObservableProperty]
-        public partial bool Show_Weld_Beam { get; set; }
+        public bool Show_Weld_Beam
+        {
+            get => field;
+            set => SetProperty(ref field, value);
+        }
 
         /// <summary>焊接痕迹显示开关；开启后在激光焦点留下余温冷却 3D 焊道，关闭时隐藏并停止记录。</summary>
-        [ObservableProperty]
-        public partial bool Show_Weld_Trail { get; set; }
+        public bool Show_Weld_Trail
+        {
+            get => field;
+            set => SetProperty(ref field, value);
+        }
 
         /// <summary>相机环绕速度，度/秒；0 表示不旋转，默认加载完成后缓慢旋转。</summary>
-        [ObservableProperty]
-        public partial double Orbit_Speed { get; set; }
+        public double Orbit_Speed
+        {
+            get => field;
+            set => SetProperty(ref field, value);
+        }
 
         /// <summary>相机环绕起始方位角，单位度；-45 对应标准等轴测方向。</summary>
-        [ObservableProperty]
-        public partial double Orbit_Angle { get; set; }
+        public double Orbit_Angle
+        {
+            get => field;
+            set => SetProperty(ref field, value);
+        }
 
         /// <summary>相机环绕仰角，单位度；默认值对应标准等轴测方向。</summary>
-        [ObservableProperty]
-        public partial double Orbit_Elevation { get; set; }
+        public double Orbit_Elevation
+        {
+            get => field;
+            set => SetProperty(ref field, value);
+        }
 
         /// <summary>关节跟随响应频率，单位 Hz；通过 RobotViewerOptions 传给控件。</summary>
-        [ObservableProperty]
-        public partial double Joint_Response_Frequency { get; set; }
+        public double Joint_Response_Frequency
+        {
+            get => field;
+            set => SetProperty(ref field, value);
+        }
 
         /// <summary>关节跟随最大显示速度，单位度/秒；通过 RobotViewerOptions 传给控件。</summary>
-        [ObservableProperty]
-        public partial double Joint_Max_Speed { get; set; }
+        public double Joint_Max_Speed
+        {
+            get => field;
+            set => SetProperty(ref field, value);
+        }
 
         /// <summary>关节跟随最大显示加速度，单位度/秒²；通过 RobotViewerOptions 传给控件。</summary>
-        [ObservableProperty]
-        public partial double Joint_Max_Acceleration { get; set; }
+        public double Joint_Max_Acceleration
+        {
+            get => field;
+            set => SetProperty(ref field, value);
+        }
 
         /// <summary>三维关节位置刷新频率，单位 Hz；降低可减轻现场低配电脑的 UI 压力。</summary>
-        [ObservableProperty]
-        public partial double Joint_Apply_Rate { get; set; }
+        public double Joint_Apply_Rate
+        {
+            get => field;
+            set => SetProperty(ref field, value);
+        }
 
         /// <summary>工装相对机器人基坐标系的 X 轴偏移，单位 mm；切换任意工装时均自动应用。</summary>
         public double Work_Offset_X
