@@ -183,6 +183,9 @@
                     <TabItem Header="示例参数">
                         <views:ExampleMotionTabView DataContext="{Binding ExampleMotion}" />
                     </TabItem>
+                    <TabItem Header="光影材质">
+                        <views:RenderTuningTabView DataContext="{Binding RenderTuning}" />
+                    </TabItem>
                 </TabControl>
 
                 <!--  保存和重载只作用于独立 tool.json，不输出或改写机器人参数。  -->

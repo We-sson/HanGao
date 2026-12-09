@@ -31,7 +31,7 @@ internal sealed class WeldSparkEffect : IDisposable
     readonly AIS_Shape _arcOuterHalo;
     readonly AIS_Shape[] _sparkDisplays = new AIS_Shape[TotalSparkCount];
     readonly SparkParticle[] _sparks = new SparkParticle[TotalSparkCount];
-    readonly List<AIS_InteractiveObject> _allObjects = [];
+    readonly List<GlowItem> _glowItems = [];
 
     Trsf _tcpWorld = Trsf.Identity;
     Pnt _focusPoint = new(0, 0, WeldFocusZ);
@@ -39,8 +39,18 @@ internal sealed class WeldSparkEffect : IDisposable
     Pnt _lastFocusPoint = new(0, 0, WeldFocusZ);
     bool _hasLastFocus;
     bool _visible;
+    bool _realisticAppearance;
     bool _disposed;
     double _elapsedTime;
+
+    enum GlowKind
+    {
+        SolidCore,
+        ArcHalo,
+        SparkTrail,
+    }
+
+    readonly record struct GlowItem(AIS_Shape Display, Quantity_Color Color, double Transparency, GlowKind Kind);
 
     /// <summary>单个飞溅火星的世界空间运动学状态。</summary>
     internal struct SparkParticle
@@ -59,38 +69,44 @@ internal sealed class WeldSparkEffect : IDisposable
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _effectZLayer = RealisticRenderStyle.EnsureWeldEffectZLayer(_context.CurrentViewer());
 
+        var beamCoreColor = CadColors.Srgb(255, 252, 232);
+        var beamSheathColor = CadColors.Srgb(255, 118, 24);
+        var arcCoreColor = CadColors.Srgb(255, 253, 242);
+        var arcInnerColor = CadColors.Srgb(255, 200, 55);
+        var arcOuterColor = CadColors.Srgb(255, 102, 18);
+
         _beamCore = CreateGlowingShape(
             new BRepPrimAPI_MakeCone(1.1, 0.5, WeldFocusZ).Shape(),
-            CadColors.Srgb(255, 252, 232),
+            beamCoreColor,
             0.06);
         _beamSheath = CreateGlowingShape(
             new BRepPrimAPI_MakeCone(2.6, 1.4, WeldFocusZ).Shape(),
-            CadColors.Srgb(255, 118, 24),
+            beamSheathColor,
             0.58);
         _arcCore = CreateGlowingShape(
             new BRepPrimAPI_MakeSphere(Pnt.Origin, 4.6).Shape(),
-            CadColors.Srgb(255, 253, 242),
+            arcCoreColor,
             0.0);
         _arcInnerHalo = CreateGlowingShape(
             new BRepPrimAPI_MakeSphere(Pnt.Origin, 10.5).Shape(),
-            CadColors.Srgb(255, 200, 55),
+            arcInnerColor,
             0.52);
         _arcOuterHalo = CreateGlowingShape(
             new BRepPrimAPI_MakeSphere(Pnt.Origin, 19.5).Shape(),
-            CadColors.Srgb(255, 102, 18),
+            arcOuterColor,
             0.82);
 
-        _allObjects.Add(_beamCore);
-        _allObjects.Add(_beamSheath);
-        _allObjects.Add(_arcCore);
-        _allObjects.Add(_arcInnerHalo);
-        _allObjects.Add(_arcOuterHalo);
+        _glowItems.Add(new GlowItem(_beamCore, beamCoreColor, 0.06, GlowKind.SolidCore));
+        _glowItems.Add(new GlowItem(_beamSheath, beamSheathColor, 0.58, GlowKind.ArcHalo));
+        _glowItems.Add(new GlowItem(_arcCore, arcCoreColor, 0.0, GlowKind.SolidCore));
+        _glowItems.Add(new GlowItem(_arcInnerHalo, arcInnerColor, 0.52, GlowKind.ArcHalo));
+        _glowItems.Add(new GlowItem(_arcOuterHalo, arcOuterColor, 0.82, GlowKind.ArcHalo));
 
-        // 三档火星共享各自锥体网格；锥尖朝局部 -Z，这样对齐飞行方向后粗头在前、细尾拖在后。
+        // 三档火星共享各自锥体网格；锥尖朝局部 -Z，这样对齐飞行方向后细锐光头在前、长拖尾在后。
         var coneAxis = new Ax2(Pnt.Origin, new Dir(0, 0, -1));
-        var tier0Shape = new BRepPrimAPI_MakeCone(coneAxis, 2.0, 0.0, 38.0).Shape();
-        var tier1Shape = new BRepPrimAPI_MakeCone(coneAxis, 2.3, 0.0, 52.0).Shape();
-        var tier2Shape = new BRepPrimAPI_MakeCone(coneAxis, 2.5, 0.0, 28.0).Shape();
+        var tier0Shape = new BRepPrimAPI_MakeCone(coneAxis, 1.35, 0.0, 34.0).Shape();
+        var tier1Shape = new BRepPrimAPI_MakeCone(coneAxis, 1.55, 0.0, 48.0).Shape();
+        var tier2Shape = new BRepPrimAPI_MakeCone(coneAxis, 1.75, 0.0, 26.0).Shape();
 
         var tier0Color = CadColors.Srgb(255, 250, 200);
         var tier1Color = CadColors.Srgb(255, 185, 25);
@@ -108,22 +124,70 @@ internal sealed class WeldSparkEffect : IDisposable
 
             var display = CreateGlowingShape(shape, color, transparency);
             _sparkDisplays[i] = display;
-            _allObjects.Add(display);
+            _glowItems.Add(new GlowItem(display, color, transparency, GlowKind.SparkTrail));
         }
 
-        foreach (var obj in _allObjects)
+        foreach (var item in _glowItems)
         {
-            obj.SetInfiniteState(true);
-            _context.Display(obj, 1, -1, false);
-            _context.SetZLayer(obj, _effectZLayer);
-            _context.Erase(obj, false);
+            // 关键：OCCT AIS_Shape::Compute 在 IsInfinite()==true 时会退化成线框(StdPrs_WFShape)！
+            // 必须先以非无限状态完成 Shaded 实体三角化呈现，再标记 Infinite 隔离阴影与 FitAll 包围盒。
+            item.Display.SetInfiniteState(false);
+            _context.Display(item.Display, 1, -1, false);
+            item.Display.SetInfiniteState(true);
+            _context.SetZLayer(item.Display, _effectZLayer);
+            _context.Erase(item.Display, false);
         }
 
         ResetSparks();
+        SyncDynamicArcLight();
     }
 
     /// <summary>当前焊接电弧与飞溅火星是否处于显示状态。</summary>
     public bool IsVisible => _visible;
+
+    /// <summary>暴露内部电弧与飞溅火星显示对象集合，供回归测试校验图层、无限状态与着色器绑定。</summary>
+    internal IReadOnlyList<AIS_Shape> DisplayObjects => _glowItems.ConvertAll(static item => item.Display);
+
+    /// <summary>在写实（Fresnel 柔边电弧光晕 + 拖尾发光火星 + 局部暖光反射）与经典 CAD 纯色实体之间切换。</summary>
+    internal void SetRealisticAppearance(bool realistic)
+    {
+        if (_disposed || _realisticAppearance == realistic) return;
+        _realisticAppearance = realistic;
+
+        var haloShader = realistic ? RealisticRenderStyle.GetWeldArcHaloShaderProgram() : null;
+        var sparkShader = realistic ? RealisticRenderStyle.GetWeldSparkShaderProgram() : null;
+
+        foreach (var item in _glowItems)
+        {
+            var shader = item.Kind switch
+            {
+                GlowKind.ArcHalo => haloShader is { } hs && hs.IsDone() ? hs : null,
+                GlowKind.SparkTrail => sparkShader is { } ss && ss.IsDone() ? ss : null,
+                _ => null,
+            };
+
+            // 写实档给火星赋予微小透明度以启用 GL_BLEND 拖尾羽化；经典档恢复原始纯色参数，确保切回像素一致。
+            var effectiveTransparency = realistic && item.Kind == GlowKind.SparkTrail
+                ? Math.Max(item.Transparency, 0.02)
+                : item.Transparency;
+
+            ApplyShadingAspect(item.Display, item.Color, effectiveTransparency, shader);
+
+            item.Display.SetInfiniteState(false);
+            if (_visible)
+            {
+                _context.Redisplay(item.Display, false);
+                _context.SetZLayer(item.Display, _effectZLayer);
+            }
+            else
+            {
+                item.Display.SetToUpdate(1);
+            }
+            item.Display.SetInfiniteState(true);
+        }
+
+        SyncDynamicArcLight();
+    }
 
     /// <summary>切换电弧与飞溅火星显隐；每次重新开启时用错开寿命预热首帧飞溅形态。</summary>
     public void SetVisible(bool visible)
@@ -134,18 +198,21 @@ internal sealed class WeldSparkEffect : IDisposable
         if (visible)
         {
             ResetSparks();
-            foreach (var obj in _allObjects)
+            foreach (var item in _glowItems)
             {
-                obj.SetInfiniteState(true);
-                _context.Display(obj, 1, -1, false);
-                _context.SetZLayer(obj, _effectZLayer);
+                item.Display.SetInfiniteState(false);
+                _context.Display(item.Display, 1, -1, false);
+                item.Display.SetInfiniteState(true);
+                _context.SetZLayer(item.Display, _effectZLayer);
             }
         }
         else
         {
-            foreach (var obj in _allObjects)
-                _context.Erase(obj, false);
+            foreach (var item in _glowItems)
+                _context.Erase(item.Display, false);
         }
+
+        SyncDynamicArcLight();
     }
 
     /// <summary>同步最新 TCP 世界矩阵；若焊点大幅跳变则原地重生成火星，避免残留在旧位置。</summary>
@@ -158,6 +225,7 @@ internal sealed class WeldSparkEffect : IDisposable
         _sprayAxis = new Dir(0, 0, -1).Transformed(tcpWorld);
 
         ApplyArcAndBeamTransforms();
+        SyncDynamicArcLight();
 
         if (!_hasLastFocus || _lastFocusPoint.Distance(_focusPoint) > TeleportThresholdMm)
         {
@@ -177,6 +245,7 @@ internal sealed class WeldSparkEffect : IDisposable
 
         _elapsedTime += deltaSeconds;
         ApplyArcAndBeamTransforms();
+        SyncDynamicArcLight();
 
         for (var i = 0; i < _sparks.Length; i++)
         {
@@ -314,22 +383,75 @@ internal sealed class WeldSparkEffect : IDisposable
         _sparkDisplays[index].SetLocalTransformation(BuildSparkTransform(position, velocity, scale));
     }
 
-    /// <summary>构造无边框、无光照发暗（Unlit）的纯自发光显示图元。</summary>
+    /// <summary>在写实档焊接出光时向机械着色器推送焊点柔和暖光反照，隐藏或离开写实档时立即清零。</summary>
+    void SyncDynamicArcLight()
+    {
+        if (_disposed || !_visible || !_realisticAppearance)
+        {
+            RealisticRenderStyle.UpdateDynamicWeldArcLight(0f, 0f, 0f, 0f, 1.0f, 0.84f, 0.56f);
+            return;
+        }
+
+        var flicker = 0.88f
+            + 0.18f * MathF.Sin((float)(_elapsedTime * 53.0))
+            + 0.10f * MathF.Cos((float)(_elapsedTime * 89.0));
+        RealisticRenderStyle.UpdateDynamicWeldArcLight(
+            (float)_focusPoint.X,
+            (float)_focusPoint.Y,
+            (float)_focusPoint.Z,
+            Math.Max(0.25f, flicker * 1.15f),
+            1.0f,
+            0.84f,
+            0.56f);
+    }
+
+    /// <summary>构造无边框、无光照发暗（Unlit）的纯自发光实体显示图元。</summary>
     static AIS_Shape CreateGlowingShape(TopoDS_Shape shape, Quantity_Color color, double transparency)
     {
         var display = new AIS_Shape(shape);
+        display.SetDisplayMode(1);
+        ApplyShadingAspect(display, color, transparency, shader: null);
+        return display;
+    }
+
+    /// <summary>使用全新的 Prs3d_ShadingAspect 原地替换图元着色配置，避免对 Macad 句柄调用 SetShaderProgram(null)。</summary>
+    static void ApplyShadingAspect(
+        AIS_Shape display,
+        Quantity_Color color,
+        double transparency,
+        Graphic3d_ShaderProgram? shader)
+    {
         display.SetColor(color);
         if (transparency > 0.0)
             display.SetTransparency(transparency);
+        else
+            display.UnsetTransparency();
 
-        var drawer = display.Attributes();
-        drawer.SetupOwnShadingAspect();
-        drawer.SetFaceBoundaryDraw(false);
-        var aspect = drawer.ShadingAspect().Aspect();
+        var material = new Graphic3d_MaterialAspect(Graphic3d_NameOfMaterial.Plastified);
+        if (transparency > 0.0)
+            material.SetTransparency((float)transparency);
+
+        var shadingAspect = new Prs3d_ShadingAspect();
+        shadingAspect.SetMaterial(material);
+        shadingAspect.SetColor(color);
+        if (transparency > 0.0)
+            shadingAspect.SetTransparency(transparency);
+
+        var aspect = shadingAspect.Aspect();
+        aspect.SetInteriorStyle(Aspect_InteriorStyle.SOLID);
+        aspect.SetDrawEdges(false);
+        aspect.SetSuppressBackFaces(false);
         aspect.SetShadingModel(Graphic3d_TypeOfShadingModel.Unlit);
         aspect.SetInteriorColor(color);
-        display.SetInfiniteState(true);
-        return display;
+        aspect.SetBackInteriorColor(color);
+        if (transparency > 0.0 || shader is not null)
+            aspect.SetAlphaMode(Graphic3d_AlphaMode.Blend);
+        if (shader is not null)
+            aspect.SetShaderProgram(shader);
+
+        var drawer = display.Attributes();
+        drawer.SetFaceBoundaryDraw(false);
+        drawer.SetShadingAspect(shadingAspect);
     }
 
     static int GetTierForIndex(int index) => index < Tier0Count
@@ -353,14 +475,15 @@ internal sealed class WeldSparkEffect : IDisposable
         return trsf;
     }
 
-    /// <summary>从上下文移除全部电弧与火星图元。</summary>
+    /// <summary>从上下文移除全部电弧与火星图元，并归零动态焊弧光照。</summary>
     public void Dispose()
     {
         if (_disposed) return;
         _disposed = true;
         _visible = false;
+        RealisticRenderStyle.UpdateDynamicWeldArcLight(0f, 0f, 0f, 0f, 1.0f, 0.84f, 0.56f);
 
-        foreach (var obj in _allObjects)
-            _context.Remove(obj, false);
+        foreach (var item in _glowItems)
+            _context.Remove(item.Display, false);
     }
 }

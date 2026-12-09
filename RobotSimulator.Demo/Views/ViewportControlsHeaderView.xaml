@@ -65,6 +65,10 @@
                 Content="焊痕"
                 IsChecked="{Binding Viewport.ShowWeldTrail, Mode=TwoWay}"
                 ToolTip="在激光焦点处保留 3D 余温冷却焊接痕迹" />
+            <CheckBox
+                Content="透视视角"
+                IsChecked="{Binding Viewport.UsePerspectiveCamera, Mode=TwoWay}"
+                ToolTip="切换 26° 长焦透视投影（柔和近大远小空间纵深）与经典工程正交投影" />
         </WrapPanel>
         <TextBlock FontSize="12" Foreground="{StaticResource MutedBrush}">
             <Run Text="XYZ 方向：" />

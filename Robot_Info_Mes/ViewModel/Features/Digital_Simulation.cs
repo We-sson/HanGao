@@ -28,7 +28,10 @@ namespace Robot_Info_Mes.ViewModel
             StatusMessage = "正在加载三维模型…";
             _homeJoints = LoadHomeJoints(simulation.Robot_Model);
             // 配置变化即时通知控件；模型类变化由宿主保存时通过 CommitAssembly 增量同步。
-            simulation.PropertyChanged += OnSimulationChanged;
+            if (simulation is INotifyPropertyChanged notify)
+            {
+                notify.PropertyChanged += OnSimulationChanged;
+            }
         }
 
         /// <summary>最近一次已提交给控件加载的模型组合；实时选择变化时不改写它，供宿主判断是否有待保存的装配切换。</summary>
@@ -98,7 +101,13 @@ namespace Robot_Info_Mes.ViewModel
         }
 
         /// <summary>解除配置订阅；宿主替换模型前调用，避免旧对象继续响应。</summary>
-        public void Detach() => _simulation.PropertyChanged -= OnSimulationChanged;
+        public void Detach()
+        {
+            if (_simulation is INotifyPropertyChanged notify)
+            {
+                notify.PropertyChanged -= OnSimulationChanged;
+            }
+        }
 
         /// <summary>配置变化时刷新参数快照；控件直接读取 Options，不再逐项转发。</summary>
         private void OnSimulationChanged(object? sender, PropertyChangedEventArgs e)

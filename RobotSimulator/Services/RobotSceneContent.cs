@@ -36,6 +36,7 @@ internal sealed class RobotSceneContent : IDisposable
     readonly AIS_Trihedron _tcpAxes;
     readonly WeldSparkEffect _weldEffect;
     readonly WeldTrailEffect _weldTrail;
+    readonly ShadowCatcherEffect _shadowCatcher;
     readonly Graphic3d_Structure _shadowBoundsAnchor;
     readonly Trsf _flangePose;
     readonly double _j23CouplingFactor;
@@ -97,11 +98,14 @@ internal sealed class RobotSceneContent : IDisposable
             _context.Display(_partDisplays[i]!, 1, -1, false);
         }
 
-        _baseAxes = CreateAxes(BaseAxisLength);
-        _flangeAxes = CreateAxes(FlangeAxisLength);
-        _tcpAxes = CreateAxes(TcpAxisLength);
+        _baseAxes = CreateAxes(BaseAxisLength, _realisticAppearance);
+        _flangeAxes = CreateAxes(FlangeAxisLength, _realisticAppearance);
+        _tcpAxes = CreateAxes(TcpAxisLength, _realisticAppearance);
         _weldEffect = new WeldSparkEffect(_context);
+        _weldEffect.SetRealisticAppearance(_realisticAppearance);
         _weldTrail = new WeldTrailEffect(_context);
+        _shadowCatcher = new ShadowCatcherEffect(_context);
+        _shadowCatcher.SetVisible(_realisticAppearance);
         _shadowBoundsAnchor = new Graphic3d_Structure(_context.CurrentViewer().StructureManager());
         (_robotBaseReachRadius, _robotBaseReachHeight) = ComputeRobotReachProfile(configuration, _parts);
 
@@ -111,6 +115,7 @@ internal sealed class RobotSceneContent : IDisposable
 
         ApplyTransforms();
         UpdateShadowBoundsAnchor();
+        UpdateShadowCatcher();
     }
 
     /// <summary>后台线程：读取 Base + J1～J6 的 .cad 显示缓存。</summary>
@@ -193,6 +198,7 @@ internal sealed class RobotSceneContent : IDisposable
     {
         ReplaceAttachment(ref _workPart, ref _workDisplay, ref _workColorGroups, part, _workPose);
         UpdateShadowBoundsAnchor();
+        UpdateShadowCatcher();
     }
 
     /// <summary>Tool 与 Work 共用的场景部件替换辅助方法，先注销旧图元再挂接新部件。</summary>
@@ -245,6 +251,7 @@ internal sealed class RobotSceneContent : IDisposable
         }
         ApplyTransforms();
         UpdateShadowBoundsAnchor();
+        UpdateShadowCatcher();
     }
 
     /// <summary>在写实机械（PBR 无边线）与经典 CAD（缎面带边线）外观之间原地切换，不重载几何模型。</summary>
@@ -255,26 +262,35 @@ internal sealed class RobotSceneContent : IDisposable
 
         for (var i = 0; i < _partDisplays.Length; i++)
         {
-            if (_partDisplays[i] is { } display && _partColorGroups[i] is { } groups)
+            if (_parts[i] is { } part && _partDisplays[i] is { } display && _partColorGroups[i] is { } groups)
             {
-                ApplyPartAppearance(display, groups, isRobotBody: true, realistic);
+                ApplyPartAppearance(display, part, groups, isRobotBody: true, realistic);
                 _context.Redisplay(display, false);
             }
         }
 
-        if (_toolDisplay is not null && _toolColorGroups is not null)
+        if (_toolPart is not null && _toolDisplay is not null && _toolColorGroups is not null)
         {
-            ApplyPartAppearance(_toolDisplay, _toolColorGroups, isRobotBody: false, realistic);
+            ApplyPartAppearance(_toolDisplay, _toolPart, _toolColorGroups, isRobotBody: false, realistic);
             _context.Redisplay(_toolDisplay, false);
         }
 
-        if (_workDisplay is not null && _workColorGroups is not null)
+        if (_workPart is not null && _workDisplay is not null && _workColorGroups is not null)
         {
-            ApplyPartAppearance(_workDisplay, _workColorGroups, isRobotBody: false, realistic);
+            ApplyPartAppearance(_workDisplay, _workPart, _workColorGroups, isRobotBody: false, realistic);
             _context.Redisplay(_workDisplay, false);
         }
 
+        _weldEffect.SetRealisticAppearance(realistic);
+        _shadowCatcher.SetVisible(realistic);
+        ApplyAxesAppearance(_baseAxes, realistic);
+        ApplyAxesAppearance(_flangeAxes, realistic);
+        ApplyAxesAppearance(_tcpAxes, realistic);
+        RefreshAxesPresentation(_baseAxes, _baseAxesVisible);
+        RefreshAxesPresentation(_flangeAxes, _flangeAxesVisible);
+        RefreshAxesPresentation(_tcpAxes, _tcpAxesVisible);
         UpdateShadowBoundsAnchor();
+        UpdateShadowCatcher();
     }
 
     /// <summary>设置工具中心点（TCP）相对法兰的局部偏移并更新坐标变换。</summary>
@@ -291,6 +307,7 @@ internal sealed class RobotSceneContent : IDisposable
         _workPose = PoseTransform(pose);
         ApplyTransforms();
         UpdateShadowBoundsAnchor();
+        UpdateShadowCatcher();
     }
 
     /// <summary>分别控制基座、法兰与 TCP 三组参考坐标轴的显示状态。</summary>
@@ -554,18 +571,19 @@ internal sealed class RobotSceneContent : IDisposable
             groups.Add(new PartColorGroup(pair.Value, r, g, b));
         }
 
-        ApplyPartAppearance(display, groups, isRobotBody, realisticAppearance);
+        ApplyPartAppearance(display, part, groups, isRobotBody, realisticAppearance);
         return (display, groups);
     }
 
-    /// <summary>按当前外观模式为部件应用经典 CAD 材质边线或写实 PBR 材质。</summary>
+    /// <summary>按当前外观模式为部件应用经典 CAD 材质边线或写实分材质 PBR + 3D 体素缝隙 AO 纹理。</summary>
     static void ApplyPartAppearance(
         AIS_ColoredShape display,
+        CadModelPart part,
         IReadOnlyList<PartColorGroup> groups,
         bool isRobotBody,
         bool realisticAppearance)
     {
-        // 先清空旧子面自定义 Drawer，避免写实模式创建的独立 ShadingAspect 在切回 CAD 档后残留覆盖材质。
+        // 先清空旧子面自定义 Drawer，避免写实模式创建的独立 ShadingAspect 与纹理在切回 CAD 档后残留覆盖材质。
         display.ClearCustomAspects();
 
         if (!realisticAppearance)
@@ -588,13 +606,12 @@ internal sealed class RobotSceneContent : IDisposable
 
         display.SetMaterial(RealisticRenderStyle.CreateBasePbrMaterial());
         display.Attributes().SetFaceBoundaryDraw(false);
-        var frostedShader = RealisticRenderStyle.GetFrostedPbrShaderProgram();
-        var useFrostedShader = frostedShader.IsDone();
+        var aoTexture = part.Package.AoVolume?.CreateTexture() ?? RealisticRenderStyle.CreateFallbackAoTexture();
 
         for (var i = 0; i < groups.Count; i++)
         {
             var group = groups[i];
-            var (material, color) = RealisticRenderStyle.CreatePartGroupMaterial(
+            var (material, color, surfaceKind) = RealisticRenderStyle.CreatePartGroupMaterial(
                 group.R,
                 group.G,
                 group.B,
@@ -606,9 +623,13 @@ internal sealed class RobotSceneContent : IDisposable
             drawer.SetOwnMaterial();
             drawer.ShadingAspect().SetMaterial(material);
             drawer.ShadingAspect().SetColor(color);
-            // 仅把自定义磨砂着色器挂到子面 CustomAspects，保证 ClearCustomAspects() 原地剥离并避免 SetShaderProgram(null) 空引用异常。
-            if (useFrostedShader)
-                drawer.ShadingAspect().Aspect().SetShaderProgram(frostedShader);
+            var aspect = drawer.ShadingAspect().Aspect();
+            var shader = RealisticRenderStyle.GetMaterialShaderProgram(surfaceKind);
+            // 仅把分材质 PBR 着色器与 3D 烘焙 AO 纹理挂到子面 CustomAspects，保证 ClearCustomAspects() 原地剥离且零残留。
+            if (shader.IsDone())
+                aspect.SetShaderProgram(shader);
+            aspect.SetTextureMap(aoTexture);
+            aspect.SetTextureMapOn();
         }
     }
 
@@ -698,8 +719,53 @@ internal sealed class RobotSceneContent : IDisposable
             _shadowBoundsAnchor.Display();
     }
 
+    /// <summary>按静态底座与当前工装的世界底面范围刷新写实档透明纯接影地面，不受六轴摆动影响。</summary>
+    void UpdateShadowCatcher()
+    {
+        if (_disposed) return;
+
+        var minX = double.PositiveInfinity;
+        var minY = double.PositiveInfinity;
+        var minZ = double.PositiveInfinity;
+        var maxX = double.NegativeInfinity;
+        var maxY = double.NegativeInfinity;
+        var hasStaticPart = false;
+
+        void Accumulate(Bnd_Box bounds, Trsf world)
+        {
+            AddWorldCorners(bounds, world, corner =>
+            {
+                hasStaticPart = true;
+                if (corner.X < minX) minX = corner.X;
+                if (corner.Y < minY) minY = corner.Y;
+                if (corner.Z < minZ) minZ = corner.Z;
+                if (corner.X > maxX) maxX = corner.X;
+                if (corner.Y > maxY) maxY = corner.Y;
+            });
+        }
+
+        if (_parts[0] is not null)
+            Accumulate(_parts[0]!.Bounds, _partWorlds[0]);
+        if (_workPart is not null)
+            Accumulate(_workPart.Bounds, _workPose);
+
+        if (hasStaticPart)
+            _shadowCatcher.UpdateFootprint(minX, minY, maxX, maxY, minZ);
+        else
+            _shadowCatcher.UpdateFootprint(0, 0, 0, 0, 0);
+    }
+
+    /// <summary>同步单组坐标轴的显示呈现；已显示时原地重绘，隐藏时标记失效以便下次开启即采用最新着色模式。</summary>
+    void RefreshAxesPresentation(AIS_Trihedron axes, bool visible)
+    {
+        if (visible)
+            _context.Redisplay(axes, false);
+        else
+            axes.SetToUpdate(TrihedronDisplayMode);
+    }
+
     /// <summary>构造红/绿/蓝正交 XYZ 参考坐标轴图元。</summary>
-    static AIS_Trihedron CreateAxes(double size)
+    static AIS_Trihedron CreateAxes(double size, bool realisticAppearance)
     {
         var trihedron = new AIS_Trihedron(new Geom_Axis2Placement(Pnt.Origin, new Dir(0, 0, 1), new Dir(1, 0, 0)));
         trihedron.SetDatumDisplayMode(Prs3d_DatumMode.Shaded);
@@ -716,7 +782,39 @@ internal sealed class RobotSceneContent : IDisposable
         trihedron.SetArrowColor(Prs3d_DatumParts.YAxis, yColor);
         trihedron.SetArrowColor(Prs3d_DatumParts.ZAxis, zColor);
         trihedron.SetOriginColor(CadColors.Srgb(230, 230, 230));
+        ApplyAxesAppearance(trihedron, realisticAppearance);
         return trihedron;
+    }
+
+    /// <summary>
+    /// 在写实 PBR 阴影档位将三组指示坐标轴切换为无阴影自发光（Unlit），
+    /// 避免细圆柱箭头被机器人阴影压黑或在掠射方向产生阴影贴图横条；切回经典档后恢复默认着色。
+    /// </summary>
+    static void ApplyAxesAppearance(AIS_Trihedron trihedron, bool realisticAppearance)
+    {
+        var datumAspect = trihedron.Attributes().DatumAspect();
+        var shadingModel = realisticAppearance
+            ? Graphic3d_TypeOfShadingModel.Unlit
+            : Graphic3d_TypeOfShadingModel.DEFAULT;
+
+        Prs3d_DatumParts[] parts =
+        [
+            Prs3d_DatumParts.XAxis,
+            Prs3d_DatumParts.YAxis,
+            Prs3d_DatumParts.ZAxis,
+            Prs3d_DatumAspect.ArrowPartForAxis(Prs3d_DatumParts.XAxis),
+            Prs3d_DatumAspect.ArrowPartForAxis(Prs3d_DatumParts.YAxis),
+            Prs3d_DatumAspect.ArrowPartForAxis(Prs3d_DatumParts.ZAxis),
+            Prs3d_DatumParts.Origin,
+        ];
+
+        for (var i = 0; i < parts.Length; i++)
+        {
+            var aspect = datumAspect.ShadingAspect(parts[i])?.Aspect();
+            if (aspect is null) continue;
+            aspect.SetShadingModel(shadingModel);
+            aspect.SetDrawEdges(false);
+        }
     }
 
     /// <summary>关节旋转变换：绕轴心旋转 (当前角 - 模型参考角)。</summary>
@@ -763,6 +861,7 @@ internal sealed class RobotSceneContent : IDisposable
         if (_shadowBoundsAnchor.IsDisplayed())
             _shadowBoundsAnchor.Erase();
         _shadowBoundsAnchor.Remove();
+        _shadowCatcher.Dispose();
         _weldEffect.Dispose();
         _weldTrail.Dispose();
     }

@@ -141,7 +141,17 @@ internal static class CameraViewChecks
         Check(tallMinY >= RobotSceneService.BottomFitMargin - 1e-4 && tallMaxY <= 1.0 - RobotSceneService.TopFitMargin + 1e-4,
             $"竖屏垂直构图超出安全留白：Y=[{tallMinY:F4}, {tallMaxY:F4}]。");
 
-        Console.WriteLine("PASS: per-part orthographic framing keeps model clear of bottom overlay at low elevation");
+        // 3. 正交尺度 <-> 26° 长焦透视视距无损往返换算（横屏与竖屏宽高比均成立）。
+        foreach (var testAspect in new[] { 2.4, 1.3333, 1.0, 0.75 })
+        {
+            const double sampleScale = 1850.0;
+            var dist = RobotSceneService.ComputePerspectiveDistance(sampleScale, testAspect);
+            var roundtrip = RobotSceneService.ComputeEquivalentOrthoScale(dist, testAspect);
+            Check(dist > sampleScale && Math.Abs(roundtrip - sampleScale) < 1e-9,
+                $"长焦透视与正交尺度往返换算失败：aspect={testAspect}, dist={dist:F3}, roundtrip={roundtrip:F6}。");
+        }
+
+        Console.WriteLine("PASS: per-part orthographic framing and lossless 26° perspective distance conversion");
     }
 
     static void AddBoxCorners(List<Pnt> target, double minX, double maxX, double minY, double maxY, double minZ, double maxZ)

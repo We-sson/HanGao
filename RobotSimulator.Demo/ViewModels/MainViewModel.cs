@@ -41,6 +41,7 @@ public sealed class MainViewModel : ObservableObject, ISimulatorCoordinator
         Tool = new ToolAttachmentFeature(toolModels, _sceneService, this);
         Work = new WorkAttachmentFeature(workModels, _sceneService, this);
         ExampleMotion = new ExampleMotionFeature(_sceneService, this);
+        RenderTuning = new RenderTuningFeature(_sceneService, this, EnsureRealisticQuality);
 
         LoadRobotConfiguration();
 
@@ -71,6 +72,9 @@ public sealed class MainViewModel : ObservableObject, ISimulatorCoordinator
 
     /// <summary>多点示例运动播放、速度平滑参数调优功能。</summary>
     public ExampleMotionFeature ExampleMotion { get; }
+
+    /// <summary>写实机械（PBR）多组光源、表面反射、粗糙度与曝光实时微调功能。</summary>
+    public RenderTuningFeature RenderTuning { get; }
 
     /// <summary>机器人下拉框的数据源，只包含内置固定参数。</summary>
     public IReadOnlyList<RobotModelDefinition> RobotModels { get; }
@@ -217,6 +221,8 @@ public sealed class MainViewModel : ObservableObject, ISimulatorCoordinator
             _sceneService.InitializeViewport();
             _viewerReady = true;
             Viewport.ApplyRenderQualityIfReady();
+            Viewport.ApplyCameraProjectionIfReady();
+            RenderTuning.ApplyParametersIfReady();
             NotifyAvailability();
             await LoadSceneAsync();
         }
@@ -381,6 +387,15 @@ public sealed class MainViewModel : ObservableObject, ISimulatorCoordinator
         }
         _sceneService.ApplyAll(_jointStates);
         StatusMessage = "机器人已回到配置初始位。";
+    }
+
+    /// <summary>在演示端微调写实光影参数时自动切到写实机械档，保证用户拖动滑块立即看到画面变化。</summary>
+    private void EnsureRealisticQuality()
+    {
+        if (Viewport.RenderQuality != RenderQuality.Realistic)
+        {
+            Viewport.RenderQuality = RenderQuality.Realistic;
+        }
     }
 
     /// <summary>打开机器人配置向导前停止正在播放的示例动作。</summary>

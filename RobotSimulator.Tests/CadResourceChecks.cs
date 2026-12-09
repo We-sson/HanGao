@@ -121,6 +121,21 @@ internal static class CadResourceChecks
                     : slot >= 0 && slot < part.Package.ColorCount,
                 $"{name} 第 {face} 个面的颜色槽位越界。");
         }
+
+        Check(part.Package.AoVolume is { GridSize: BakedAoVolume.ExpectedGridSize } ao
+              && ao.Voxels.Length == BakedAoVolume.ExpectedGridSize * BakedAoVolume.ExpectedGridSize * BakedAoVolume.ExpectedGridSize * 3
+              && ao.MaxX > ao.MinX && ao.MaxY > ao.MinY && ao.MaxZ > ao.MinZ,
+            $"{name} 缺少有效的 v2 32³ 烘焙体素 AO 场。");
+        var minAo = byte.MaxValue;
+        var maxAo = byte.MinValue;
+        var voxels = part.Package.AoVolume!.Voxels;
+        for (var i = 0; i < voxels.Length; i++)
+        {
+            if (voxels[i] < minAo) minAo = voxels[i];
+            if (voxels[i] > maxAo) maxAo = voxels[i];
+        }
+        Check(maxAo >= 240 && minAo <= 235,
+            $"{name} 的 32³ 烘焙体素 AO 动态范围异常：[{minAo}..{maxAo}]。");
     }
 
     static void CheckTransforms()

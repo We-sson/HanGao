@@ -205,6 +205,7 @@ internal static class ViewportSmokeChecks
             Console.WriteLine("PASS: CameraViewState save/restore (parameter + pixel parity) and SetOrbitSpeed preservation on live V3d_View");
 
             CheckQualityLighting(scene, view, joints, outputDirectory);
+            await CheckKawasakiCurvedFilletAsync(scene, view, outputDirectory);
         }
         finally
         {
@@ -382,32 +383,44 @@ internal static class ViewportSmokeChecks
     static void CheckRealisticRenderStyle()
     {
         var kukaOrange = RealisticRenderStyle.ClassifyMaterial(255, 102, 0, isRobotBody: true);
-        Check(kukaOrange.Metallic <= 0.10f && kukaOrange.Roughness is >= 0.50f and <= 0.68f,
-            $"机器人磨砂烤漆材质参数异常：{kukaOrange}。");
+        Check(kukaOrange.Metallic <= 0.10f && kukaOrange.Roughness is >= 0.50f and <= 0.68f
+              && kukaOrange.SurfaceKind == RealisticRenderStyle.MaterialSurfaceKind.BakedPaint,
+            $"机器人工业烤漆材质参数异常：{kukaOrange}。");
 
         var kawasakiWhite = RealisticRenderStyle.ClassifyMaterial(228, 234, 229, isRobotBody: true);
         Check(kawasakiWhite.Metallic <= 0.10f
               && kawasakiWhite.Roughness is >= 0.50f and <= 0.70f
-              && kawasakiWhite.AlbedoScale < 1.0,
-            $"机器人磨砂亮白烤漆参数异常：{kawasakiWhite}。");
+              && kawasakiWhite.AlbedoScale < 1.0
+              && kawasakiWhite.SurfaceKind == RealisticRenderStyle.MaterialSurfaceKind.BakedPaint,
+            $"机器人亮白烤漆参数异常：{kawasakiWhite}。");
 
         var brushedSteel = RealisticRenderStyle.ClassifyMaterial(151, 170, 174, isRobotBody: false);
         Check(brushedSteel.Metallic is >= 0.20f and <= 0.45f
-              && brushedSteel.Roughness is >= 0.50f and <= 0.68f,
-            $"工装喷砂金属材质参数异常：{brushedSteel}。");
+              && brushedSteel.Roughness is >= 0.50f and <= 0.68f
+              && brushedSteel.SurfaceKind == RealisticRenderStyle.MaterialSurfaceKind.MachinedMetal,
+            $"工装机加工金属材质参数异常：{brushedSteel}。");
 
         var brass = RealisticRenderStyle.ClassifyMaterial(204, 153, 51, isRobotBody: false);
-        Check(brass.Metallic >= 0.45f && brass.Roughness is >= 0.48f and <= 0.68f,
-            $"工装喷砂黄铜部件材质参数异常：{brass}。");
+        Check(brass.Metallic >= 0.45f && brass.Roughness is >= 0.48f and <= 0.68f
+              && brass.SurfaceKind == RealisticRenderStyle.MaterialSurfaceKind.BrushedBrass,
+            $"工装拉丝黄铜部件材质参数异常：{brass}。");
 
         var darkLaserHead = RealisticRenderStyle.ClassifyMaterial(76, 76, 76, isRobotBody: false);
-        Check(darkLaserHead.Metallic >= 0.20f && darkLaserHead.Roughness is >= 0.52f and <= 0.72f,
-            $"深色喷砂阳极氧化工具材质参数异常：{darkLaserHead}。");
+        Check(darkLaserHead.Metallic >= 0.30f && darkLaserHead.Roughness is >= 0.42f and <= 0.62f
+              && darkLaserHead.AlbedoScale >= 1.0
+              && darkLaserHead.SurfaceKind == RealisticRenderStyle.MaterialSurfaceKind.AnodizedDark,
+            $"深色阳极氧化焊把工具材质参数异常：{darkLaserHead}。");
 
-        var frostedShader = RealisticRenderStyle.GetFrostedPbrShaderProgram();
-        Check(frostedShader.IsDone()
-              && frostedShader.GetId().ToCString() == RealisticRenderStyle.FrostedShaderId,
-            "写实机械磨砂 PBR 着色器未能正常构建。");
+        foreach (var kind in Enum.GetValues<RealisticRenderStyle.MaterialSurfaceKind>())
+        {
+            var matShader = RealisticRenderStyle.GetMaterialShaderProgram(kind);
+            Check(matShader.IsDone() && RealisticRenderStyle.IsRealisticShaderId(matShader.GetId().ToCString()),
+                $"写实机械分材质 PBR 着色器 {kind} 未能正常构建。");
+        }
+        Check(RealisticRenderStyle.GetShadowCatcherShaderProgram().IsDone()
+              && RealisticRenderStyle.GetWeldArcHaloShaderProgram().IsDone()
+              && RealisticRenderStyle.GetWeldSparkShaderProgram().IsDone(),
+            "透明接影地面或焊弧/火星发光着色器未能正常构建。");
 
         var (topR, topG, topB) = RealisticRenderStyle.EvaluateStudioRadiance(0.62, -0.36, 0.70);
         var (floorR, floorG, floorB) = RealisticRenderStyle.EvaluateStudioRadiance(0.0, 0.0, -1.0);
@@ -492,6 +505,7 @@ internal static class ViewportSmokeChecks
         CheckBackgroundCornersMatch(highBeforePath, realisticPath, maxChannelDelta: 1);
 
         CheckRealisticShadowStability(scene, view, joints, outputDirectory);
+        CheckRealisticLiveTuning(scene, view, outputDirectory);
 
         scene.InitializeViewport();
         CheckRealisticRig(viewer, view, "写实机械档重复 InitializeViewport");
@@ -516,16 +530,62 @@ internal static class ViewportSmokeChecks
         Console.WriteLine($"PASS: render quality switches cleanly across default, High/Ultra, and Realistic PBR ({realisticPath})");
     }
 
+    static async Task CheckKawasakiCurvedFilletAsync(
+        RobotSceneService scene,
+        V3d_View view,
+        string outputDirectory)
+    {
+        var ba013 = RobotConfigurationStore.LoadBuiltIn("BA013N_AC01");
+        await scene.LoadRobotAsync(ba013, "BA013N_AC01");
+        var baJoints = ba013.Joints.Select((joint, index) => new RobotJointState(index, joint)).ToArray();
+        foreach (var joint in baJoints) joint.Angle = joint.HomeAngle;
+        scene.ApplyAll(baJoints);
+
+        scene.SetCoordinateVisibility(false, false, false);
+        scene.SetWeldBeamVisible(false);
+        scene.SetRenderQuality(RenderQuality.Realistic);
+        scene.SetRealisticParameters(RealisticRenderParameters.Default);
+
+        // 将缝隙 AO 拉至极限 1.00 拍摄川崎白色底座背面弯弧圆角（用户截图位置），
+        // 核验显式 textureLod(..., 0.0) 与法向偏移已彻底消除 Z 切片白色横线及曲面自阴影横点。
+        scene.SetRealisticParameters(RealisticRenderParameters.Default with { CavityAoStrength = 1.0f });
+        var cam = view.Camera();
+        var filletTarget = new Pnt(-120, 0, 220);
+        var dir = new Vec(-0.42, -0.82, 0.38).ToDir().ToVec();
+        cam.SetProjectionType(Graphic3d_Camera.Projection.Orthographic);
+        cam.SetEyeAndCenter(filletTarget.Translated(dir.Multiplied(2400.0)), filletTarget);
+        cam.SetUp(new Dir(0, 0, 1));
+        cam.SetScale(460.0);
+        view.SetCamera(cam);
+        view.ZFitAll();
+        view.Redraw();
+        var filletPath = Path.Combine(outputDirectory, "viewport-smoke-realistic-kawasaki-fillet.png");
+        Check(view.Dump(filletPath) && new FileInfo(filletPath).Length > 10_000, "川崎白色底座圆角特写截图生成失败。");
+        scene.SetRealisticParameters(RealisticRenderParameters.Default);
+
+        // 开启基坐标、法兰与 TCP 坐标轴并切回全览，核验写实档下指示箭头保持明亮无阴影条纹。
+        scene.SetCoordinateVisibility(true, true, true);
+        scene.SetWeldBeamVisible(true);
+        scene.SetOrbit(0, -45, 35.264);
+        view.Redraw();
+        var axesPath = Path.Combine(outputDirectory, "viewport-smoke-realistic-axes.png");
+        Check(view.Dump(axesPath) && new FileInfo(axesPath).Length > 10_000, "写实档坐标轴全览截图生成失败。");
+        scene.SetWeldBeamVisible(false);
+        Console.WriteLine($"PASS: Kawasaki curved base fillet & unlit RGB coordinate axes rendered cleanly ({filletPath}, {axesPath})");
+    }
+
     static void CheckRealisticRig(V3d_Viewer viewer, V3d_View view, string stage)
     {
         Check(view.ShadingModel() == Graphic3d_TypeOfShadingModel.Pbr,
             $"{stage} 应启用 PBR 着色模型，实际为 {view.ShadingModel()}。");
-        Check(viewer.DefinedLights().Size() == 4 && view.ActiveLights().Size() == 4,
-            $"{stage} 应激活 4 盏写实棚拍灯，实际已定义 {viewer.DefinedLights().Size()} / 激活 {view.ActiveLights().Size()}。");
+        Check(viewer.DefinedLights().Size() == RealisticRenderStyle.LightCount
+              && view.ActiveLights().Size() == RealisticRenderStyle.LightCount,
+            $"{stage} 应激活 {RealisticRenderStyle.LightCount} 盏写实棚拍灯，实际已定义 {viewer.DefinedLights().Size()} / 激活 {view.ActiveLights().Size()}。");
 
         var ambientCount = 0;
         var worldShadowKeyCount = 0;
-        var headlightFillCount = 0;
+        var worldFillCount = 0;
+        var headlightCount = 0;
         for (viewer.InitDefinedLights(); viewer.MoreDefinedLights(); viewer.NextDefinedLights())
         {
             var light = viewer.DefinedLight();
@@ -535,15 +595,193 @@ internal static class ViewportSmokeChecks
             }
             else if (light.Type() == Graphic3d_TypeOfLightSource.Directional)
             {
-                if (!light.IsHeadlight() && light.ToCastShadows())
+                if (light.IsHeadlight())
+                    headlightCount++;
+                else if (light.ToCastShadows())
                     worldShadowKeyCount++;
-                else if (light.IsHeadlight() && !light.ToCastShadows())
-                    headlightFillCount++;
+                else
+                    worldFillCount++;
             }
         }
 
-        Check(ambientCount == 1 && worldShadowKeyCount == 1 && headlightFillCount == 2,
-            $"{stage} 应包含 1 盏环境光、1 盏世界阴影主光与 2 盏跟随补光，实际 Ambient={ambientCount}, ShadowKey={worldShadowKeyCount}, HeadlightFill={headlightFillCount}。");
+        Check(ambientCount == 1 && worldShadowKeyCount == 1 && worldFillCount == 4 && headlightCount == 0,
+            $"{stage} 应包含 1 盏环境光、1 盏世界阴影主光与 4 盏世界固定补光且无跟随镜头灯，实际 Ambient={ambientCount}, ShadowKey={worldShadowKeyCount}, WorldFill={worldFillCount}, Headlight={headlightCount}。");
+    }
+
+    static void CheckRealisticLiveTuning(RobotSceneService scene, V3d_View view, string outputDirectory)
+    {
+        scene.SetOrbit(0, -45, 35.264);
+        view.Redraw();
+        var defaultPath = Path.Combine(outputDirectory, "viewport-smoke-realistic-tune-default.png");
+        Check(view.Dump(defaultPath) && File.Exists(defaultPath), "写实默认参数基线截图失败。");
+
+        scene.SetRealisticParameters(RealisticRenderParameters.MetallicStudio);
+        var metallicPath = Path.Combine(outputDirectory, "viewport-smoke-realistic-tune-metallic.png");
+        Check(view.Dump(metallicPath) && File.Exists(metallicPath), "高亮金属预设截图失败。");
+        Check(!File.ReadAllBytes(defaultPath).AsSpan().SequenceEqual(File.ReadAllBytes(metallicPath)),
+            "切换高亮金属写实参数预设后视口画面未发生实时变化。");
+
+        scene.SetRealisticParameters(RealisticRenderParameters.Default);
+        var restoredPath = Path.Combine(outputDirectory, "viewport-smoke-realistic-tune-restored.png");
+        Check(view.Dump(restoredPath) && File.Exists(restoredPath), "恢复默认写实参数截图失败。");
+        AssertMaxPixelDiff(defaultPath, restoredPath, maxChannelDelta: 1, "恢复默认写实参数后画面未还原");
+
+        // 聚焦焊把（Tool）特写截图，便于肉眼核验深色阳极氧化焊把在多组光源下的立体层次与防死黑效果。
+        const BindingFlags fields = BindingFlags.Instance | BindingFlags.NonPublic;
+        var content = typeof(RobotSceneService).GetField("_content", fields)!.GetValue(scene)!;
+        var toolDisplay = (AIS_ColoredShape)content.GetType().GetField("_toolDisplay", fields)!.GetValue(content)!;
+        var torchCenter = new Pnt(120, 0, 120).Transformed(toolDisplay.LocalTransformation());
+        var cam = view.Camera();
+        var dir = new Vec(0.65, -0.75, 0.35).ToDir().ToVec();
+        cam.SetProjectionType(Graphic3d_Camera.Projection.Orthographic);
+        cam.SetEyeAndCenter(torchCenter.Translated(dir.Multiplied(2400.0)), torchCenter);
+        cam.SetUp(new Dir(0, 0, 1));
+        cam.SetScale(420.0);
+        view.SetCamera(cam);
+        view.ZFitAll();
+        view.Redraw();
+        var torchPath = Path.Combine(outputDirectory, "viewport-smoke-realistic-torch.png");
+        Check(view.Dump(torchPath) && new FileInfo(torchPath).Length > 10_000, "焊把特写截图生成失败。");
+
+        // 开启焊接光束并在真实 TCP 焊点焦点处特写截图，校验电弧与飞溅火星均为实心自发光体（非线框锥/圈）。
+        scene.SetWeldBeamVisible(true);
+        var tcpWorld = (Trsf)content.GetType().GetField("_tcpWorld", fields)!.GetValue(content)!;
+        var focusTarget = new Pnt(0, 0, WeldSparkEffect.WeldFocusZ).Transformed(tcpWorld);
+        cam.SetEyeAndCenter(focusTarget.Translated(new Vec(0.62, -0.72, 0.32).ToDir().ToVec().Multiplied(1800.0)), focusTarget);
+        cam.SetUp(new Dir(0, 0, 1));
+        cam.SetScale(260.0);
+        view.SetCamera(cam);
+        view.ZFitAll();
+        view.Redraw();
+        var sparksPath = Path.Combine(outputDirectory, "viewport-smoke-realistic-sparks.png");
+        Check(view.Dump(sparksPath) && new FileInfo(sparksPath).Length > 10_000, "焊花实心自发光特写截图生成失败。");
+        var sparkStats = Inspect(sparksPath);
+        Check(sparkStats.OrangePixels >= 120,
+            $"焊花特写画面中未检测到足够的实心橙黄自发光火星像素（实际 {sparkStats.OrangePixels} px）。");
+        scene.SetWeldBeamVisible(false);
+
+        // 使用斜向掠射主光（方位角 -137°）拍摄工装立面特写，校验接收面斜率偏置已消除阴影贴图斜纹。
+        var grazingParams = new RealisticRenderParameters
+        {
+            IblIntensity = 0.24f,
+            KeyLightIntensity = 4.03f,
+            KeyLightAzimuth = -137f,
+            KeyLightElevation = 44f,
+            FillLightIntensity = 0.13f,
+            RimLightIntensity = 0.08f,
+            FrontAccentIntensity = 0.32f,
+            CrossBounceIntensity = 0.40f,
+            ShadowFloor = 0.48f,
+            RoughnessOffset = -0.21f,
+            MetallicBoost = -0.08f,
+            SpecularReflectance = 0.97f,
+            ClearcoatStrength = 0.10f,
+            ClearcoatRoughness = 0.24f,
+            DarkPartLift = 0.16f,
+            GrainStrength = 0.18f,
+            Exposure = 0.14f,
+            WhitePoint = 1.65f,
+        };
+        scene.SetRealisticParameters(grazingParams);
+        var workPart = content.GetType().GetField("_workPart", fields)!.GetValue(content)!;
+        var workBounds = (Bnd_Box)workPart.GetType().GetProperty("Bounds")!.GetValue(workPart)!;
+        var workPose = (Trsf)content.GetType().GetField("_workPose", fields)!.GetValue(content)!;
+        var bMin = workBounds.CornerMin().Transformed(workPose);
+        var bMax = workBounds.CornerMax().Transformed(workPose);
+        var wallTarget = new Pnt(
+            bMin.X + (bMax.X - bMin.X) * 0.28,
+            bMin.Y + (bMax.Y - bMin.Y) * 0.32,
+            bMin.Z + (bMax.Z - bMin.Z) * 0.72);
+        cam.SetEyeAndCenter(wallTarget.Translated(new Vec(0.75, -0.78, 0.55).ToDir().ToVec().Multiplied(2600.0)), wallTarget);
+        cam.SetUp(new Dir(0, 0, 1));
+        cam.SetScale(260.0);
+        view.SetCamera(cam);
+        view.ZFitAll();
+        view.Redraw();
+        var grazingPath = Path.Combine(outputDirectory, "viewport-smoke-realistic-grazing.png");
+        Check(view.Dump(grazingPath) && new FileInfo(grazingPath).Length > 10_000, "掠射主光立面特写截图生成失败。");
+
+        // 遍历含主光正镜像角(-30°, 仰角 44°)在内的五个环绕方位角，校验 360° 旋转时平桌既不死白也不突然闪亮再变暗。
+        scene.SetRealisticParameters(RealisticRenderParameters.Default);
+        double[] orbitAzimuths = [-30.0, -45.0, 45.0, 135.0, -135.0];
+        var angleMeans = new List<double>();
+        var maxClippedWhite = 0;
+        var glarePath = Path.Combine(outputDirectory, "viewport-smoke-realistic-glare-angle.png");
+        var oppositePath = Path.Combine(outputDirectory, "viewport-smoke-realistic-opposite-angle.png");
+
+        foreach (var az in orbitAzimuths)
+        {
+            scene.SetOrbit(0, az, az == -30.0 ? 44.0 : 38.0);
+            view.Redraw();
+            var shotPath = az == -30.0 ? glarePath
+                : az == -45.0 ? oppositePath
+                : Path.Combine(outputDirectory, $"viewport-smoke-realistic-az-{(int)az}.png");
+            Check(view.Dump(shotPath) && new FileInfo(shotPath).Length > 10_000, $"环绕方位角 {az}° 截图生成失败。");
+
+            var (gw, gh, gStride, gPixels) = LoadBgra32Pixels(shotPath);
+            var clippedWhite = 0;
+            double lumSum = 0;
+            var modelPx = 0;
+            for (var y = 0; y < gh; y++)
+            {
+                var row = y * gStride;
+                // 取每行左右边角的渐变背景色作为对照，只统计非背景模型像素亮度。
+                var bgB = gPixels[row + 8];
+                var bgG = gPixels[row + 9];
+                var bgR = gPixels[row + 10];
+                for (var x = 0; x < gw; x++)
+                {
+                    var o = row + x * 4;
+                    var b = gPixels[o];
+                    var g = gPixels[o + 1];
+                    var r = gPixels[o + 2];
+                    if (r >= 250 && g >= 250 && b >= 250) clippedWhite++;
+                    if (Math.Abs(r - bgR) + Math.Abs(g - bgG) + Math.Abs(b - bgB) > 18)
+                    {
+                        lumSum += 0.2126 * r + 0.7152 * g + 0.0722 * b;
+                        modelPx++;
+                    }
+                }
+            }
+
+            if (clippedWhite > maxClippedWhite) maxClippedWhite = clippedWhite;
+            var whiteRatio = clippedWhite / (double)(gw * gh);
+            Check(whiteRatio < 0.02,
+                $"方位角 {az}° 出现大面积过曝死白像素：{clippedWhite} px（{whiteRatio * 100:F2}%）。");
+            Check(modelPx > 20_000, $"方位角 {az}° 有效模型像素过少：{modelPx}。");
+            angleMeans.Add(lumSum / modelPx);
+        }
+
+        var minMean = angleMeans.Min();
+        var maxMean = angleMeans.Max();
+        var swingRatio = maxMean / Math.Max(1.0, minMean);
+        Check(swingRatio <= 1.18 && minMean >= 105.0 && maxMean <= 195.0,
+            $"360° 环绕旋转（含主光 -30° 镜像角）时模型整体亮度波动过大：min={minMean:F1}, max={maxMean:F1}, ratio={swingRatio:F2}。");
+
+        scene.SetOrbit(0, -45, 35.264);
+        Console.WriteLine($"PASS: Realistic 360° orbit brightness stability (mean {minMean:F1}~{maxMean:F1}, ratio {swingRatio:F2}, maxClipped {maxClippedWhite} px, {glarePath})");
+
+        // 校验 26° 长焦透视投影切换、CameraViewState 无损保存恢复与切回正交投影。
+        scene.SetCameraProjection(CameraProjectionMode.Perspective);
+        var perspCam = view.Camera();
+        Check(!perspCam.IsOrthographic()
+              && Math.Abs(perspCam.FOVy() - RobotSceneService.PerspectiveFovDegrees) < 1e-4,
+            $"切换长焦透视后相机未进入 26° 透视模式：IsOrtho={perspCam.IsOrthographic()}, FOVy={perspCam.FOVy():F2}。");
+        view.Redraw();
+        var perspectivePath = Path.Combine(outputDirectory, "viewport-smoke-realistic-perspective.png");
+        Check(view.Dump(perspectivePath) && new FileInfo(perspectivePath).Length > 10_000, "26° 长焦透视截图生成失败。");
+        var perspCaptured = scene.CaptureCameraView()
+            ?? throw new InvalidOperationException("长焦透视下 CaptureCameraView 返回 null。");
+        scene.OrbitByPointer(35, -10);
+        scene.SetCameraView(perspCaptured);
+        var perspRestored = scene.CaptureCameraView()!;
+        Check(Math.Abs(perspRestored.Scale - perspCaptured.Scale) < 1e-3
+              && Math.Abs(perspRestored.CenterX - perspCaptured.CenterX) < 1e-3,
+            "26° 长焦透视下恢复 CameraViewState 后焦点或等价尺度发生漂移。");
+        scene.SetCameraProjection(CameraProjectionMode.Orthographic);
+        Check(view.Camera().IsOrthographic(), "切回正交投影后相机未恢复 Orthographic。");
+        scene.SetOrbit(0, -45, 35.264);
+        Console.WriteLine($"PASS: 26° telephoto perspective toggle and CameraViewState roundtrip ({perspectivePath})");
     }
 
     static void CheckPartFaceBoundaryState(RobotSceneService scene, bool expectedDraw, string stage)
@@ -575,6 +813,12 @@ internal static class ViewportSmokeChecks
         var workDisplay = (AIS_ColoredShape?)contentType.GetField("_workDisplay", fields)!.GetValue(content);
         var workGroups = contentType.GetField("_workColorGroups", fields)!.GetValue(content);
 
+        var shadowCatcher = (ShadowCatcherEffect)contentType.GetField("_shadowCatcher", fields)!.GetValue(content)!;
+        Check(shadowCatcher.IsVisible == expectedAttached,
+            $"{stage} 透明接影地面可见性应为 {expectedAttached}，实际为 {shadowCatcher.IsVisible}。");
+
+        var seenShaderIds = new HashSet<string>(StringComparer.Ordinal);
+
         void AssertDisplayShader(AIS_ColoredShape? display, object? groupsObj, string partName)
         {
             if (display is null || groupsObj is not System.Collections.IEnumerable groups) return;
@@ -584,15 +828,21 @@ internal static class ViewportSmokeChecks
             foreach (var group in groups)
             {
                 var compound = (TopoDS_Compound)group.GetType().GetProperty("Compound")!.GetValue(group)!;
-                var shader = display.CustomAspects(compound).ShadingAspect().Aspect().ShaderProgram();
+                var aspect = display.CustomAspects(compound).ShadingAspect().Aspect();
+                var shader = aspect.ShaderProgram();
                 if (expectedAttached)
                 {
-                    Check(shader is not null && shader.GetId().ToCString() == RealisticRenderStyle.FrostedShaderId,
-                        $"{stage} {partName} 子面材质未挂载磨砂 PBR 着色器。");
+                    var shaderId = shader?.GetId().ToCString();
+                    Check(RealisticRenderStyle.IsRealisticShaderId(shaderId),
+                        $"{stage} {partName} 子面材质未挂载分材质写实 PBR 着色器（实际={shaderId ?? "<null>"}）。");
+                    Check(aspect.ToMapTexture(),
+                        $"{stage} {partName} 子面材质未绑定 3D 烘焙体素 AO 纹理。");
+                    seenShaderIds.Add(shaderId!);
                 }
                 else
                 {
-                    Check(shader is null, $"{stage} {partName} 切回后仍残留自定义着色器。");
+                    Check(shader is null && !aspect.ToMapTexture(),
+                        $"{stage} {partName} 切回后仍残留自定义着色器或 AO 纹理。");
                 }
             }
         }
@@ -601,6 +851,12 @@ internal static class ViewportSmokeChecks
             AssertDisplayShader(partDisplays[i], partGroups.GetValue(i), $"RobotPart[{i}]");
         AssertDisplayShader(toolDisplay, toolGroups, "Tool");
         AssertDisplayShader(workDisplay, workGroups, "Work");
+
+        if (expectedAttached)
+        {
+            Check(seenShaderIds.Count >= 3,
+                $"{stage} 整个装配体应按材质分流到至少 3 种写实 PBR 着色器，实际仅 {seenShaderIds.Count} 种：{string.Join(", ", seenShaderIds)}。");
+        }
     }
 
     static void CheckRealisticShadowStability(
@@ -612,16 +868,18 @@ internal static class ViewportSmokeChecks
         const BindingFlags fields = BindingFlags.Instance | BindingFlags.NonPublic;
         var content = typeof(RobotSceneService).GetField("_content", fields)!.GetValue(scene)!;
         var contentType = content.GetType();
-        var weldEffect = contentType.GetField("_weldEffect", fields)!.GetValue(content)!;
-        var sparkObjects = (List<AIS_InteractiveObject>)weldEffect.GetType().GetField("_allObjects", fields)!.GetValue(weldEffect)!;
+        var weldEffect = (WeldSparkEffect)contentType.GetField("_weldEffect", fields)!.GetValue(content)!;
         var advanceWeld = contentType.GetMethod("AdvanceWeldEffect", fields)!;
 
-        // 开启焊接光束与火星飞溅，验证全部火星图元已迁出阴影深度预通道并标记为无限包围状态。
+        // 开启焊接光束与火星飞溅，验证全部火星图元已迁出阴影深度预通道、标记为无限包围状态且采用实心 Shaded 模式。
         scene.SetWeldBeamVisible(true);
-        foreach (var obj in sparkObjects)
+        foreach (var obj in weldEffect.DisplayObjects)
         {
-            Check(obj.ZLayer() == RealisticRenderStyle.WeldEffectZLayer && obj.IsInfinite(),
-                $"焊接火星图元应位于非阴影图层 {RealisticRenderStyle.WeldEffectZLayer} 且标记为 Infinite。");
+            Check(obj.ZLayer() == RealisticRenderStyle.WeldEffectZLayer
+                  && obj.IsInfinite()
+                  && obj.DisplayMode() == 1
+                  && !obj.Presentations().IsEmpty(),
+                $"焊接火星图元应位于非阴影图层 {RealisticRenderStyle.WeldEffectZLayer}、标记为 Infinite 且具备实体 Shaded 呈现。");
         }
 
         // 聚焦到工装受光侧的静物夹具与底板接缝区域，避开机器人与火星轨迹本身，专门校验阴影正交视锥是否抖动。
@@ -631,8 +889,8 @@ internal static class ViewportSmokeChecks
         var bMin = workBounds.CornerMin().Transformed(workPose);
         var bMax = workBounds.CornerMax().Transformed(workPose);
         var target = new Pnt(
-            bMin.X + (bMax.X - bMin.X) * 0.24,
-            bMin.Y + (bMax.Y - bMin.Y) * 0.30,
+            bMin.X + (bMax.X - bMin.X) * 0.20,
+            bMin.Y + (bMax.Y - bMin.Y) * 0.16,
             bMin.Z + (bMax.Z - bMin.Z) * 0.78);
 
         var cam = view.Camera();
@@ -640,7 +898,7 @@ internal static class ViewportSmokeChecks
         cam.SetProjectionType(Graphic3d_Camera.Projection.Orthographic);
         cam.SetEyeAndCenter(target.Translated(dir.Multiplied(3500.0)), target);
         cam.SetUp(new Dir(0, 0, 1));
-        cam.SetScale(220.0);
+        cam.SetScale(200.0);
         view.SetCamera(cam);
         view.ZFitAll();
         view.Redraw();

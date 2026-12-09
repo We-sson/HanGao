@@ -56,4 +56,8 @@ public interface IRobotSceneService : IDisposable
     void SetOrbitSpeed(double speedDegreesPerSecond);
     /// <summary>应用视口的抗锯齿、灯光着色和渲染分辨率档位。</summary>
     void SetRenderQuality(RenderQuality quality);
+    /// <summary>实时更新写实机械（PBR）档位的多组光源、表面反射、粗糙度与曝光微调参数，零重载立即生效。</summary>
+    void SetRealisticParameters(RealisticRenderParameters parameters);
+    /// <summary>在经典工程正交与 26° 长焦透视投影之间无损切换，保持当前视口构图与焦距比例不变。</summary>
+    void SetCameraProjection(CameraProjectionMode projection);
 }

@@ -16,6 +16,8 @@ public static class SimulationDefaults
     public const WorkKind Work = WorkKind.RSideWelding;
     /// <summary>默认三维抗锯齿渲染档位。</summary>
     public const RenderQuality RenderQuality = Models.RenderQuality.High;
+    /// <summary>默认三维相机投影模式（正交工程视角）。</summary>
+    public const CameraProjectionMode CameraProjection = CameraProjectionMode.Orthographic;
     /// <summary>默认显示机器人基坐标轴。</summary>
     public const bool ShowBaseCoordinates = false;
     /// <summary>默认显示末端法兰坐标轴。</summary>
@@ -88,6 +90,9 @@ public sealed class RobotViewerOptions
 
     /// <summary>三维视口抗锯齿档位。</summary>
     public RenderQuality RenderQuality { get; init; } = SimulationDefaults.RenderQuality;
+
+    /// <summary>三维相机投影模式（正交工程视角或 26° 长焦写实透视）。</summary>
+    public CameraProjectionMode CameraProjection { get; init; } = SimulationDefaults.CameraProjection;
 
     /// <summary>覆盖 Tool 配置中的 TCP；为空时使用内置配置。</summary>
     public PoseConfiguration? ToolTcp { get; init; }
@@ -178,6 +183,18 @@ public enum RenderQuality
     /// <summary>八倍多重采样叠加 PBR 物理材质、工业棚拍环境反射、实时方向阴影与 Filmic 色调映射，呈现写实机械质感。</summary>
     [Description("写实机械（PBR 材质/阴影）")]
     Realistic,
+}
+
+/// <summary>三维相机投影模式：支持无畸变工程正交与 26° 长焦工业产品写实透视。</summary>
+public enum CameraProjectionMode
+{
+    /// <summary>标准正交工程视角，尺寸比例严格一致，便于读图与对位。</summary>
+    [Description("正交工程视角")]
+    Orthographic,
+
+    /// <summary>26° 垂直视场角长焦透视，兼具自然纵深立体感与极低边缘畸变。</summary>
+    [Description("长焦透视视角")]
+    Perspective,
 }
 
 /// <summary>内置机器人型号；枚举名用于代码选择，资源标识由特性固定，所属品牌由内嵌机器人配置文件定义。</summary>

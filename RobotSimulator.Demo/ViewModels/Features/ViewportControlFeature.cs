@@ -88,6 +88,19 @@ public sealed class ViewportControlFeature : ObservableObject
         }
     } = -45;
 
+    /// <summary>是否启用 26° 长焦透视投影（关闭时使用经典工程正交投影）。</summary>
+    public bool UsePerspectiveCamera
+    {
+        get => field;
+        set
+        {
+            if (SetProperty(ref field, value))
+            {
+                ApplyCameraProjectionIfReady();
+            }
+        }
+    } = SimulationDefaults.CameraProjection == CameraProjectionMode.Perspective;
+
     /// <summary>渲染画质档位；切换只影响抗锯齿、灯光着色、物理材质与超采样，不重载模型。</summary>
     public RenderQuality RenderQuality
     {
@@ -125,6 +138,16 @@ public sealed class ViewportControlFeature : ObservableObject
         if (_coordinator.IsViewerReady)
         {
             _sceneService.SetRenderQuality(RenderQuality);
+        }
+    }
+
+    /// <summary>在场景就绪时将正交/26° 长焦透视投影模式同步到渲染引擎。</summary>
+    public void ApplyCameraProjectionIfReady()
+    {
+        if (_coordinator.IsViewerReady && !_coordinator.IsClosing)
+        {
+            _sceneService.SetCameraProjection(
+                UsePerspectiveCamera ? CameraProjectionMode.Perspective : CameraProjectionMode.Orthographic);
         }
     }
 

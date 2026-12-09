@@ -551,6 +551,11 @@ internal static class MesViewportChecks
                     int displayToggles = Descendants(panels[2]).OfType<Toggle_Field_Row>().Count();
                     Check(displayToggles == 5, $"画面显示分组开关行为 {displayToggles} 条，期望 5 条。");
                 }
+                if (section == 3)
+                {
+                    int cameraToggles = Descendants(panels[3]).OfType<Toggle_Field_Row>().Count();
+                    Check(cameraToggles == 1, $"相机视角分组开关行为 {cameraToggles} 条，期望 1 条（长焦透视）。");
+                }
             }
 
             int totalSliders = Descendants(view).OfType<Slider_Field_Row>().Count();
@@ -637,13 +642,19 @@ internal static class MesViewportChecks
                   && feature.HasSavedCameraView,
                 "点击保存参数后应写入本地配置并清除视角未保存状态标记。");
 
+            feature.Config.Use_Perspective_Camera = true;
+            Check(viewerModel.Options.CameraProjection == CameraProjectionMode.Perspective,
+                "开启长焦透视开关未实时更新 RobotViewerOptions.CameraProjection。");
+
             var serializer = new System.Xml.Serialization.XmlSerializer(typeof(File_Int_Model));
             using var xmlWriter = new StringWriter();
             serializer.Serialize(xmlWriter, isolatedConfig);
             using var xmlReader = new StringReader(xmlWriter.ToString());
             var roundTripped = (File_Int_Model)serializer.Deserialize(xmlReader)!;
             var restoredState = roundTripped.Mes_Digital_Simulation.Camera_View?.ToState();
-            Check(restoredState == fakeCamera, "SavedCameraViewConfiguration XML 序列化往返后与原视角快照不一致。");
+            Check(restoredState == fakeCamera && roundTripped.Mes_Digital_Simulation.Use_Perspective_Camera,
+                "SavedCameraViewConfiguration 或 Use_Perspective_Camera XML 序列化往返后与原配置不一致。");
+            feature.Config.Use_Perspective_Camera = false;
 
             feature.ResetCameraViewCommand.Execute(null);
             Check(saveCount == 2

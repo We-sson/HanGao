@@ -621,6 +621,9 @@ internal static class RobotViewerChecks
         }
         public RenderQuality Quality { get; private set; }
         public void SetRenderQuality(RenderQuality quality) => Quality = quality;
+        public void SetRealisticParameters(RealisticRenderParameters parameters) { }
+        public CameraProjectionMode LastCameraProjection { get; private set; } = SimulationDefaults.CameraProjection;
+        public void SetCameraProjection(CameraProjectionMode projection) => LastCameraProjection = projection;
         public void Dispose() => Disposed = true;
     }
 }

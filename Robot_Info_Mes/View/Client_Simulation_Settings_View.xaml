@@ -400,6 +400,14 @@
                                 <TextBlock Style="{StaticResource SettingsPopupSectionSubtitleStyle}" Text="在三维画布中调整好视角与缩放后点击“获取当前视角”，再点击右下角“保存参数”写入配置；自转速度实时生效" />
                                 <Border Style="{StaticResource SettingsPopupSectionDividerStyle}" />
 
+                                <ItemsControl ItemsSource="{Binding CameraToggles}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <View:Toggle_Field_Row />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
                                 <ItemsControl ItemsSource="{Binding CameraSliders}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>

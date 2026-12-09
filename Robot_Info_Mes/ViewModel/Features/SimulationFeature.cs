@@ -53,6 +53,11 @@ namespace Robot_Info_Mes.ViewModel
                 new("C 旋转", "°", -180, 180, 0.1, () => Config.Work_Offset_C, v => Config.Work_Offset_C = v, Config, nameof(DigitalSimulationConfiguration.Work_Offset_C), "{0:F1}"),
             ];
 
+            CameraToggles =
+            [
+                new("长焦透视", () => Config.Use_Perspective_Camera, v => Config.Use_Perspective_Camera = v, Config, nameof(DigitalSimulationConfiguration.Use_Perspective_Camera)),
+            ];
+
             CameraSliders =
             [
                 new("自转速度", "°/s", 0, 60, 1, () => Config.Orbit_Speed, v => Config.Orbit_Speed = v, Config, nameof(DigitalSimulationConfiguration.Orbit_Speed)),
@@ -148,6 +153,9 @@ namespace Robot_Info_Mes.ViewModel
 
         /// <summary>工装全局偏移设置行（X/Y/Z 毫米平移与 A/B/C 度旋转）。</summary>
         public IReadOnlyList<SliderSettingField> WorkOffsetSliders { get; }
+
+        /// <summary>相机视角开关行（26° 长焦透视投影开关）。</summary>
+        public IReadOnlyList<ToggleSettingField> CameraToggles { get; }
 
         /// <summary>相机视角设置行（自转速度）。</summary>
         public IReadOnlyList<SliderSettingField> CameraSliders { get; }

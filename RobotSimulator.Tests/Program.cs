@@ -240,6 +240,26 @@ internal static class Program
         vm.Viewport.ShowWeldTrail = true;
         vm.Viewport.UpdateCoordinateVisibilityCommand.Execute(null);
         Check(service.WeldTrailVisible, "Re-enabling the weld trail visibility control did not reach the scene.");
+        vm.Viewport.RenderQuality = RenderQuality.High;
+        vm.RenderTuning.ApplyMetallicPresetCommand.Execute(null);
+        Check(vm.Viewport.RenderQuality == RenderQuality.Realistic
+              && service.LastRealisticParameters == RealisticRenderParameters.MetallicStudio,
+            "RenderTuning preset did not switch to Realistic quality or forward parameters to scene.");
+        vm.RenderTuning.DarkPartLift = 0.35;
+        Check(Math.Abs((service.LastRealisticParameters?.DarkPartLift ?? 0f) - 0.35f) < 1e-4f,
+            "Live RenderTuning slider edit did not forward to scene.");
+        vm.RenderTuning.CavityAoStrength = 0.62;
+        Check(Math.Abs((service.LastRealisticParameters?.CavityAoStrength ?? 0f) - 0.62f) < 1e-4f,
+            "Live CavityAoStrength slider edit did not forward to scene.");
+        vm.RenderTuning.ResetCommand.Execute(null);
+        Check(service.LastRealisticParameters == RealisticRenderParameters.Default,
+            "RenderTuning reset did not restore default parameters.");
+        vm.Viewport.UsePerspectiveCamera = true;
+        Check(service.LastCameraProjection == CameraProjectionMode.Perspective,
+            "UsePerspectiveCamera did not switch scene camera projection to Perspective.");
+        vm.Viewport.UsePerspectiveCamera = false;
+        Check(service.LastCameraProjection == CameraProjectionMode.Orthographic,
+            "Disabling UsePerspectiveCamera did not restore Orthographic camera projection.");
 
         var window = new System.Windows.Window
         {
@@ -476,6 +496,10 @@ internal static class Program
         public void SetOrbitSpeed(double speedDegreesPerSecond) { }
         public void ZoomAll() { }
         public void SetRenderQuality(RenderQuality quality) { }
+        public RealisticRenderParameters? LastRealisticParameters { get; private set; }
+        public void SetRealisticParameters(RealisticRenderParameters parameters) => LastRealisticParameters = parameters;
+        public CameraProjectionMode LastCameraProjection { get; private set; } = SimulationDefaults.CameraProjection;
+        public void SetCameraProjection(CameraProjectionMode projection) => LastCameraProjection = projection;
         public void Dispose() => Disposed = true;
     }
 }

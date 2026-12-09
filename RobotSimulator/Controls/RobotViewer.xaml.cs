@@ -483,6 +483,8 @@ public partial class RobotViewer : UserControl, IDisposable
     /// <summary>同步相机视角、自转速度、参考坐标轴显隐和焊接光状态到三维场景。</summary>
     private void ApplyDisplayOptionsToScene(IRobotSceneService scene, RobotViewerOptions liveOptions)
     {
+        scene.SetCameraProjection(liveOptions.CameraProjection);
+
         var savedCamera = liveOptions.CameraView is { } candidate && candidate.IsValid() ? candidate : null;
         var orbit = (liveOptions.OrbitSpeedDegreesPerSecond, liveOptions.OrbitStartAngleDegrees, liveOptions.OrbitElevationDegrees);
 

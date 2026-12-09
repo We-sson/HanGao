@@ -34,13 +34,18 @@ public sealed class RobotSceneService : IRobotSceneService
     internal const double TopFitMargin = 0.07;
     internal const double BottomFitMargin = 0.14;
     internal const double SideFitMargin = 0.08;
+    internal const double PerspectiveFovDegrees = 26.0;
+    const double PerspectiveFitMarginFactor = 1.06;
 
     readonly ViewportPanel _panel;
     RobotSceneContent? _content;
     IReadOnlyList<RobotJointState>? _joints;
     V3d_View? _configuredView;
     V3d_View? _pbrEnvView;
+    Graphic3d_RenderTransparentMethod? _savedTransparencyMethod;
     RenderQuality _quality = RenderQuality.High;
+    CameraProjectionMode _projection = SimulationDefaults.CameraProjection;
+    RealisticRenderParameters _realisticParameters = RealisticRenderParameters.Default;
     bool _eventsBound;
     bool _disposed;
 
@@ -134,7 +139,7 @@ public sealed class RobotSceneService : IRobotSceneService
             ViewportController = context.ViewportController,
         };
 
-        ApplyLighting(workspace.V3dViewer, ReadyView, _quality);
+        ApplyLighting(workspace.V3dViewer, ReadyView, _quality, _realisticParameters);
         workspace.AisContext.SetAutoActivateSelection(false);
 
         if (!_eventsBound)
@@ -459,6 +464,114 @@ public sealed class RobotSceneService : IRobotSceneService
         view.Redraw();
     }
 
+    /// <summary>实时更新写实机械（PBR）档位的多组棚拍光源、表面反射、粗糙度与曝光微调参数，无需重载模型。</summary>
+    public void SetRealisticParameters(RealisticRenderParameters parameters)
+    {
+        ArgumentNullException.ThrowIfNull(parameters);
+        _realisticParameters = parameters.Clamp();
+        RealisticRenderStyle.ApplyShaderParameters(_realisticParameters);
+
+        var view = ReadyView;
+        if (view is null || !UsesRealisticMechanical(_quality)) return;
+
+        var renderParams = view.ChangeRenderingParams();
+        renderParams.Exposure = _realisticParameters.Exposure;
+        renderParams.WhitePoint = _realisticParameters.WhitePoint;
+
+        var viewer = view.Viewer();
+        if (RealisticRenderStyle.UpdateLights(viewer, _realisticParameters))
+        {
+            viewer.UpdateLights();
+            foreach (var targetView in CollectViews(viewer, view))
+            {
+                targetView.UpdateLights();
+            }
+        }
+        else
+        {
+            ApplyLighting(viewer, view, _quality, _realisticParameters);
+        }
+
+        _sceneDirty = false;
+        view.Redraw();
+        _lastRedrawTimestamp = Stopwatch.GetTimestamp();
+    }
+
+    /// <summary>在正交与 26° 长焦透视投影之间无损切换，保持当前观察方向、焦点与画面覆盖比例不变。</summary>
+    public void SetCameraProjection(CameraProjectionMode projection)
+    {
+        if (_projection == projection) return;
+        _projection = projection;
+
+        var view = ReadyView;
+        if (view is null) return;
+
+        var camera = view.Camera();
+        var aspect = ResolveViewportAspect(view);
+        var equivalentScale = camera.IsOrthographic()
+            ? camera.Scale()
+            : ComputeEquivalentOrthoScale(camera.Distance(), aspect, camera.FOVy());
+
+        ApplyProjectionToCamera(camera, aspect, equivalentScale, _projection);
+        view.SetCamera(camera);
+        view.ZFitAll();
+        UpdateCoordinateScale();
+        _sceneDirty = false;
+        view.Redraw();
+        _lastRedrawTimestamp = Stopwatch.GetTimestamp();
+        RememberCamera(view);
+    }
+
+    /// <summary>将正交尺度换算为 26° 长焦透视相机在焦点平面保持等高构图所需的视距。</summary>
+    internal static double ComputePerspectiveDistance(
+        double orthoScale,
+        double aspect = 1.0,
+        double fovDegrees = PerspectiveFovDegrees)
+    {
+        var safeAspect = double.IsFinite(aspect) && aspect > 1e-4 ? aspect : 1.0;
+        var safeScale = double.IsFinite(orthoScale) && orthoScale > 1e-6 ? orthoScale : 1000.0;
+        var viewHeight = safeAspect >= 1.0 ? safeScale : safeScale / safeAspect;
+        var halfFovRad = Math.Clamp(fovDegrees, 5.0, 120.0) * 0.5 * Math.PI / 180.0;
+        return viewHeight / (2.0 * Math.Tan(halfFovRad));
+    }
+
+    /// <summary>将透视相机视距反算回等价正交尺度，保证 CameraViewState 持久化往返无损。</summary>
+    internal static double ComputeEquivalentOrthoScale(
+        double perspectiveDistance,
+        double aspect = 1.0,
+        double fovDegrees = PerspectiveFovDegrees)
+    {
+        var safeAspect = double.IsFinite(aspect) && aspect > 1e-4 ? aspect : 1.0;
+        var safeDistance = double.IsFinite(perspectiveDistance) && perspectiveDistance > 1e-6 ? perspectiveDistance : 1000.0;
+        var halfFovRad = Math.Clamp(fovDegrees, 5.0, 120.0) * 0.5 * Math.PI / 180.0;
+        var viewHeight = 2.0 * safeDistance * Math.Tan(halfFovRad);
+        return safeAspect >= 1.0 ? viewHeight : viewHeight * safeAspect;
+    }
+
+    static void ApplyProjectionToCamera(
+        Graphic3d_Camera camera,
+        double aspect,
+        double equivalentOrthoScale,
+        CameraProjectionMode projection)
+    {
+        if (projection == CameraProjectionMode.Perspective)
+        {
+            var center = camera.Center();
+            var backVec = new Vec(center, camera.Eye());
+            var backUnit = backVec.Magnitude() > 1e-9
+                ? backVec.ToDir().ToVec()
+                : new Vec(1, -1, 1).ToDir().ToVec();
+            var distance = ComputePerspectiveDistance(equivalentOrthoScale, aspect);
+            camera.SetProjectionType(Graphic3d_Camera.Projection.Perspective);
+            camera.SetFOVy(PerspectiveFovDegrees);
+            camera.SetEyeAndCenter(center.Translated(backUnit.Multiplied(distance)), center);
+            return;
+        }
+
+        camera.SetProjectionType(Graphic3d_Camera.Projection.Orthographic);
+        camera.SetScale(equivalentOrthoScale);
+    }
+
     // ── 内部：原生鼠标操作检测 ─────────────────────────────────────────
 
     /// <summary>记录鼠标按下/释放交互并暂停自动环绕。</summary>
@@ -538,18 +651,21 @@ public sealed class RobotSceneService : IRobotSceneService
             _lastKnownCamera = state;
     }
 
-    /// <summary>从 OCCT 相机读取并校验完整位姿与缩放快照；未构成有效正交视锥时返回 null。</summary>
+    /// <summary>从 OCCT 相机读取并校验完整位姿与等价正交缩放快照；未构成有效视锥时返回 null。</summary>
     static CameraViewState? ReadCameraState(V3d_View view)
     {
         var camera = view.Camera();
         var eye = camera.Eye();
         var center = camera.Center();
         var up = camera.OrthogonalizedUp();
+        var scale = camera.IsOrthographic()
+            ? camera.Scale()
+            : ComputeEquivalentOrthoScale(camera.Distance(), ResolveViewportAspect(view), camera.FOVy());
         var state = new CameraViewState(
             eye.X, eye.Y, eye.Z,
             center.X, center.Y, center.Z,
             up.X, up.Y, up.Z,
-            camera.Scale());
+            scale);
         return state.IsValid() ? state : null;
     }
 
@@ -632,14 +748,22 @@ public sealed class RobotSceneService : IRobotSceneService
         NotifyAdjustingStateIfChanged();
     }
 
-    /// <summary>初始化视图画质档位、对应渐变背景及正交相机。</summary>
+    /// <summary>初始化视图画质档位、对应渐变背景与当前相机投影模式。</summary>
     void ApplyViewSettings(V3d_View view)
     {
         view.SetImmediateUpdate(false);
         ApplyQuality(view, _quality);
 
         var camera = view.Camera();
-        camera.SetProjectionType(Graphic3d_Camera.Projection.Orthographic);
+        if (_projection == CameraProjectionMode.Perspective)
+        {
+            camera.SetProjectionType(Graphic3d_Camera.Projection.Perspective);
+            camera.SetFOVy(PerspectiveFovDegrees);
+        }
+        else
+        {
+            camera.SetProjectionType(Graphic3d_Camera.Projection.Orthographic);
+        }
         view.SetCamera(camera);
         view.Redraw();
         TrackCamera(view);
@@ -703,17 +827,32 @@ public sealed class RobotSceneService : IRobotSceneService
         RememberCamera(view);
     }
 
-    /// <summary>将持久化相机坐标、焦点、正交化上方向与缩放尺度写入正交相机并刷新像素比例。</summary>
+    /// <summary>将持久化相机坐标、焦点、正交化上方向与缩放尺度写入当前投影模式相机并刷新像素比例。</summary>
     void ApplyCameraViewCore(V3d_View view, CameraViewState viewState)
     {
         var eye = new Pnt(viewState.EyeX, viewState.EyeY, viewState.EyeZ);
         var center = new Pnt(viewState.CenterX, viewState.CenterY, viewState.CenterZ);
         var orthogonalUp = OrthogonalizeUp(eye, center, new Vec(viewState.UpX, viewState.UpY, viewState.UpZ));
         var camera = view.Camera();
-        camera.SetProjectionType(Graphic3d_Camera.Projection.Orthographic);
-        camera.SetEyeAndCenter(eye, center);
-        camera.SetUp(orthogonalUp);
-        camera.SetScale(viewState.Scale);
+        if (_projection == CameraProjectionMode.Perspective)
+        {
+            var backVec = new Vec(center, eye);
+            var backUnit = backVec.Magnitude() > 1e-9
+                ? backVec.ToDir().ToVec()
+                : new Vec(1, -1, 1).ToDir().ToVec();
+            var distance = ComputePerspectiveDistance(viewState.Scale, ResolveViewportAspect(view));
+            camera.SetProjectionType(Graphic3d_Camera.Projection.Perspective);
+            camera.SetFOVy(PerspectiveFovDegrees);
+            camera.SetEyeAndCenter(center.Translated(backUnit.Multiplied(distance)), center);
+            camera.SetUp(orthogonalUp);
+        }
+        else
+        {
+            camera.SetProjectionType(Graphic3d_Camera.Projection.Orthographic);
+            camera.SetEyeAndCenter(eye, center);
+            camera.SetUp(orthogonalUp);
+            camera.SetScale(viewState.Scale);
+        }
         view.SetCamera(camera);
         view.ZFitAll();
         _orbitCenter = ComputeModelOrbitPivot();
@@ -769,9 +908,10 @@ public sealed class RobotSceneService : IRobotSceneService
         return new Pnt((minX + maxX) * 0.5, (minY + maxY) * 0.5, (minZ + maxZ) * 0.5);
     }
 
-    /// <summary>基于真实部件包围盒角点做正交相机紧致构图；无部件时回退到默认边距 FitAll。</summary>
+    /// <summary>基于真实部件包围盒角点做紧致构图（支持正交与 26° 长焦透视）；无部件时回退到默认边距 FitAll。</summary>
     void FitCameraToModel(V3d_View view, Vec unitOffsetDirection, Dir up)
     {
+        var aspect = ResolveViewportAspect(view);
         var corners = _content?.GetModelCorners();
         if (corners is { Count: > 0 })
         {
@@ -779,12 +919,24 @@ public sealed class RobotSceneService : IRobotSceneService
                 corners,
                 unitOffsetDirection,
                 up,
-                ResolveViewportAspect(view));
+                aspect);
             var camera = view.Camera();
-            camera.SetProjectionType(Graphic3d_Camera.Projection.Orthographic);
-            camera.SetEyeAndCenter(eye, center);
-            camera.SetUp(screenUp);
-            camera.SetScale(scale);
+            if (_projection == CameraProjectionMode.Perspective)
+            {
+                var backUnit = new Vec(center, eye).ToDir().ToVec();
+                var distance = ComputePerspectiveDistance(scale * PerspectiveFitMarginFactor, aspect);
+                camera.SetProjectionType(Graphic3d_Camera.Projection.Perspective);
+                camera.SetFOVy(PerspectiveFovDegrees);
+                camera.SetEyeAndCenter(center.Translated(backUnit.Multiplied(distance)), center);
+                camera.SetUp(screenUp);
+            }
+            else
+            {
+                camera.SetProjectionType(Graphic3d_Camera.Projection.Orthographic);
+                camera.SetEyeAndCenter(eye, center);
+                camera.SetUp(screenUp);
+                camera.SetScale(scale);
+            }
             view.SetCamera(camera);
             view.ZFitAll();
             _orbitCenter = orbitPivot;
@@ -795,7 +947,15 @@ public sealed class RobotSceneService : IRobotSceneService
         var fallbackBack = unitOffsetDirection.Magnitude() > 1e-9
             ? unitOffsetDirection.ToDir().ToVec()
             : new Vec(1, -1, 1).ToDir().ToVec();
-        fallbackCamera.SetProjectionType(Graphic3d_Camera.Projection.Orthographic);
+        if (_projection == CameraProjectionMode.Perspective)
+        {
+            fallbackCamera.SetProjectionType(Graphic3d_Camera.Projection.Perspective);
+            fallbackCamera.SetFOVy(PerspectiveFovDegrees);
+        }
+        else
+        {
+            fallbackCamera.SetProjectionType(Graphic3d_Camera.Projection.Orthographic);
+        }
         fallbackCamera.SetEyeAndCenter(Pnt.Origin.Translated(fallbackBack.Multiplied(2000.0)), Pnt.Origin);
         fallbackCamera.SetUp(up);
         view.SetCamera(fallbackCamera);
@@ -1017,6 +1177,8 @@ public sealed class RobotSceneService : IRobotSceneService
         camera.SetEyeAndCenter(nextEye, nextCenter);
         camera.SetUp(nextUp);
         view.SetCamera(camera);
+        if (!camera.IsOrthographic())
+            view.ZFitAll();
         UpdateCoordinateScale();
         _sceneDirty = false;
         view.Redraw();
@@ -1152,9 +1314,12 @@ public sealed class RobotSceneService : IRobotSceneService
 
         if (UsesRealisticMechanical(quality))
         {
+            _savedTransparencyMethod ??= parameters.TransparencyMethod;
+            parameters.TransparencyMethod = Graphic3d_RenderTransparentMethod.BLEND_OIT;
+            RealisticRenderStyle.ApplyShaderParameters(_realisticParameters);
             parameters.ToneMappingMethod = Graphic3d_ToneMappingMethod.Filmic;
-            parameters.Exposure = RealisticRenderStyle.Exposure;
-            parameters.WhitePoint = RealisticRenderStyle.WhitePoint;
+            parameters.Exposure = _realisticParameters.Exposure;
+            parameters.WhitePoint = _realisticParameters.WhitePoint;
             parameters.IsShadowEnabled = true;
             parameters.ShadowMapResolution = RealisticRenderStyle.ShadowMapResolution;
             parameters.ShadowMapBias = RealisticRenderStyle.ShadowMapBias;
@@ -1171,6 +1336,11 @@ public sealed class RobotSceneService : IRobotSceneService
         }
         else
         {
+            if (_savedTransparencyMethod is { } savedMethod)
+            {
+                parameters.TransparencyMethod = savedMethod;
+                _savedTransparencyMethod = null;
+            }
             parameters.ToneMappingMethod = Graphic3d_ToneMappingMethod.Disabled;
             parameters.Exposure = 0.0f;
             parameters.WhitePoint = 1.0f;
@@ -1195,7 +1365,7 @@ public sealed class RobotSceneService : IRobotSceneService
             Aspect_GradientFillMethod.Vertical,
             false);
 
-        ApplyLighting(view.Viewer(), view, quality);
+        ApplyLighting(view.Viewer(), view, quality, _realisticParameters);
     }
 
     /// <summary>判断指定渲染画质档位是否启用高清三点棚拍灯光与逐像素 Phong 着色。</summary>
@@ -1207,14 +1377,18 @@ public sealed class RobotSceneService : IRobotSceneService
         => quality == RenderQuality.Realistic;
 
     /// <summary>按画质档位切换视口灯光并同步到全部视图，避免重复切换或重建视口时残留旧光源。</summary>
-    static void ApplyLighting(V3d_Viewer viewer, V3d_View? view, RenderQuality quality)
+    static void ApplyLighting(
+        V3d_Viewer viewer,
+        V3d_View? view,
+        RenderQuality quality,
+        RealisticRenderParameters? realisticParameters = null)
     {
         var views = CollectViews(viewer, view);
         ClearLights(viewer, views);
 
         Graphic3d_CLight[]? customLights = quality switch
         {
-            _ when UsesRealisticMechanical(quality) => RealisticRenderStyle.CreateLights(),
+            _ when UsesRealisticMechanical(quality) => RealisticRenderStyle.CreateLights(realisticParameters),
             _ when UsesStudioLighting(quality) => CreateStudioLights(),
             _ => null,
         };
