@@ -367,18 +367,18 @@ namespace Robot_Info_Mes.Model
         public ObservableCollection<ICartesianAxis> YAxes { get; set; } = new ObservableCollection<ICartesianAxis>
         {
             // 索引 0：两个稼动率共用的百分比轴。
-            CreateValueAxis("达成率", Line_蓝_主颜色, 10, point => $"{point} %", visible: true, maxLimit: 140),
+            CreateValueAxis("达成率", Line_蓝_主颜色, 10, point => $"{point:0.##} %", visible: true, maxLimit: 140),
             // 索引 1：每日产量轴。
-            CreateValueAxis("生产数量", Line_棕红_配颜色, 50, point => $"{point} Psc"),
+            CreateValueAxis("生产数量", Line_棕红_配颜色, 50, point => $"{point:0.##} Psc"),
             // 索引 2：平均节拍秒数轴。
-            CreateValueAxis("平均节拍", Line_浅绿_配颜色, 5, point => $"{point} 秒"),
+            CreateValueAxis("平均节拍", Line_浅绿_配颜色, 5, point => $"{point:0.##} 秒"),
             // 索引 3：每日作业小时数轴。
-            CreateValueAxis("作业时间", Line_黑色_配颜色, 0.5, point => $"{point.ToString("F1")} 小时"),
+            CreateValueAxis("作业时间", Line_黑色_配颜色, 0.5, point => $"{point:F1} 小时"),
             // 索引 4：逐件节拍外秒数轴。
-            CreateValueAxis("节拍外时间", Line_深蓝_配颜色, 5, point => $"{point} 秒"),
+            CreateValueAxis("节拍外时间", Line_深蓝_配颜色, 5, point => $"{point:0.##} 秒"),
         };
 
-        /// <summary>创建统一排版的数值 Y 轴；仅名称、颜色、步长和标签文字不同。</summary>
+        /// <summary>创建统一排版的数值 Y 轴；仅名称、颜色、最小步长和标签文字不同。</summary>
         private static Axis CreateValueAxis(
             string name, SKColor color, double minStep, Func<double, string> labeler,
             bool visible = false, double? maxLimit = null)
@@ -390,7 +390,8 @@ namespace Robot_Info_Mes.Model
                 NameTextSize = 16,
                 MinLimit = 0,
                 MinStep = minStep,
-                ForceStepToMin = true,
+                // 允许随数据跨度与画布高度自动放大步长，避免高低差大时左侧刻度重叠；小跨度仍受 MinStep 下限保护。
+                ForceStepToMin = false,
                 SeparatorsPaint = new SolidColorPaint(Line_灰_配颜色, 2),
                 NamePaint = new SolidColorPaint(color),
                 Labeler = labeler,
@@ -437,7 +438,7 @@ namespace Robot_Info_Mes.Model
             // 索引 0：当月日期轴，集合下标 0 显示为 1 号。
             CreateXAxis(true, point => $"{point + 1}号", forceStepToMin: true, maxLimit: 31),
             // 索引 1：节拍外时间的产品序号轴。
-            CreateXAxis(false, point => $"{point}个", forceStepToMin: false),
+            CreateXAxis(false, point => $"{point:0.##}个", forceStepToMin: false),
         };
 
 

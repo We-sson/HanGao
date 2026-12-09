@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
+using System.Reflection;
 using System.Xml.Serialization;
 using Generic_Extension;
 using HanGao.RobotInfo.Modbus;
@@ -37,6 +38,7 @@ internal static class Program
         Check_UserLog_Rollover_KeepsEntry501();
         Check_MesDateInt_ShrinksExcessDays();
         Check_TrendChart_SeriesSectionsAndAxesStayAligned();
+        Check_TrendChart_YAxisAutoStepsOnWideRange();
         Check_Snapshot_RetainsRobotCycleList();
         Check_ModbusServerHost_PublishesLiveDelegateValues();
         Check_PopupMaxHeightConverter();
@@ -507,6 +509,187 @@ internal static class Program
             Check(double.IsFinite(xBounds.Min) && double.IsFinite(xBounds.Max) && xBounds.Min <= xBounds.Max,
                 $"指标 {index} 的 X 轴数据范围无效：[{xBounds.Min}, {xBounds.Max}]。");
         }
+    }
+
+    /// <summary>高低差很大的样本下 Y 轴应随画布高度自动放大刻度步长、无浮点尾数噪声且真实标签像素无重叠，小跨度仍保留最小步长下限。</summary>
+    private static void Check_TrendChart_YAxisAutoStepsOnWideRange()
+    {
+        static Work_Factor_Seried_Model CreateBaseModel()
+        {
+            var m = new Work_Factor_Seried_Model();
+            m.Mes_Date_Int();
+            m.ApplyStandardTargets(60, 90, 200, 30, 8);
+            return m;
+        }
+
+        static Work_Factor_Seried_Model CreateWideTimeOutsideModel(double? overridePeak53 = null)
+        {
+            var m = CreateBaseModel();
+            int[] spikeIndices = [5, 8, 9, 19, 27, 45, 49, 53, 65, 72, 76, 82, 89, 98, 100, 108, 109, 112, 116, 130];
+            double[] spikeValues = [136, 103, 117, 85, 48, 117, 48, 292, 72, 118, 118, 63, 45, 73, 122, 97, 105, 72, 72, 136];
+            for (int i = 0; i < 144; i++)
+            {
+                int spikePos = Array.IndexOf(spikeIndices, i);
+                double value = spikePos >= 0 ? spikeValues[spikePos] : (i * 7 % 15) + 1;
+                m.Robot_Robot_Time_Outside_List.Add(value);
+            }
+
+            if (overridePeak53 is { } peak)
+            {
+                m.Robot_Robot_Time_Outside_List[53] = peak;
+            }
+
+            m.SetTimeOutsideMean(22);
+            return m;
+        }
+
+        var checkModel = CreateBaseModel();
+        foreach (var yAxis in checkModel.YAxes.OfType<LiveChartsCore.SkiaSharpView.Axis>())
+        {
+            Check(!yAxis.ForceStepToMin && yAxis.MinStep > 0,
+                $"Y 轴 {yAxis.Name} 应启用自适应步长并保留 MinStep 下限（ForceStepToMin={yAxis.ForceStepToMin}, MinStep={yAxis.MinStep}）。");
+        }
+
+        static FieldInfo ResolveActiveSeparatorsField(Type axisType)
+        {
+            for (Type? current = axisType; current is not null; current = current.BaseType)
+            {
+                if (current.GetField("activeSeparators", BindingFlags.Instance | BindingFlags.NonPublic) is { } field)
+                {
+                    return field;
+                }
+            }
+
+            throw new InvalidOperationException($"未在类型 {axisType.FullName} 及其基类上找到 activeSeparators 字段。");
+        }
+
+        static (double Step, List<(double Value, string Text)> Labels) RenderAndCollectLabels(
+            Work_Factor_Seried_Model chartModel,
+            int seriesIndex,
+            int yAxisIndex,
+            int width,
+            int height,
+            string? savePngPath = null)
+        {
+            chartModel.Mes_Data_View_Selected_Index = seriesIndex;
+            var yAxis = (LiveChartsCore.SkiaSharpView.Axis)chartModel.YAxes[yAxisIndex];
+
+            var chart = new SKCartesianChart
+            {
+                Width = width,
+                Height = height,
+                Series = chartModel.Mes_Data_View_List_Series,
+                Sections = chartModel.Mes_Data_View_List_Sections,
+                XAxes = chartModel.XAxes,
+                YAxes = chartModel.YAxes,
+            };
+            using var image = chart.GetImage();
+            Check(image is not null, $"指标 {seriesIndex} ({width}×{height}) 离屏渲染失败。");
+            if (!string.IsNullOrEmpty(savePngPath))
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(savePngPath)!);
+                using var encoded = image!.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
+                using var stream = File.Create(savePngPath);
+                encoded.SaveTo(stream);
+            }
+
+            var activeSeparatorsField = ResolveActiveSeparatorsField(yAxis.GetType());
+            var separatorsByChart = (Dictionary<LiveChartsCore.Chart, Dictionary<string, LiveChartsCore.Kernel.Helpers.AxisVisualSeprator>>)
+                activeSeparatorsField.GetValue(yAxis)!;
+            var getCoreChartMethod = Enumerable
+                .Range(0, 8)
+                .Select((_, depth) =>
+                {
+                    Type? t = chart.GetType();
+                    for (int d = 0; d < depth && t is not null; d++) t = t.BaseType;
+                    return t?.GetMethod("GetCoreChart", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+                })
+                .First(m => m is not null)!;
+            var coreChart = (LiveChartsCore.Chart)getCoreChartMethod.Invoke(chart, null)!;
+            Check(separatorsByChart.TryGetValue(coreChart, out var activeMap),
+                $"指标 {seriesIndex} ({width}×{height}) 未在 Y 轴 activeSeparators 中找到对应图表实例。");
+
+            var rendered = activeMap!.Values
+                .Where(sep => sep.Label is { } label && !label.RemoveOnCompleted && label.Opacity > 0.5f && sep.Value >= 0)
+                .OrderBy(sep => sep.Value)
+                .ToList();
+            Check(rendered.Count >= 2,
+                $"指标 {seriesIndex} ({width}×{height}) 有效非负 Y 轴刻度不足 2 个，实际 {rendered.Count} 个。");
+
+            var byY = rendered.OrderBy(sep => sep.Label!.Y).ToList();
+            for (int i = 1; i < byY.Count; i++)
+            {
+                var prev = byY[i - 1].Label!;
+                var curr = byY[i].Label!;
+                float gap = curr.Y - prev.Y;
+                Check(gap >= curr.TextSize,
+                    $"指标 {seriesIndex} ({width}×{height}) Y 轴标签像素重叠：'{prev.Text}'(Y={prev.Y:F1}) 与 '{curr.Text}'(Y={curr.Y:F1}) 间距 {gap:F1} < TextSize {curr.TextSize:F1}。");
+            }
+
+            double step = rendered[1].Value - rendered[0].Value;
+            var labels = rendered
+                .Select(sep => (sep.Value, sep.Label!.Text ?? string.Empty))
+                .ToList();
+            return (step, labels);
+        }
+
+        // 1. 贴近现场截图的高低差数据（144 个样本，常规 1~15 秒，穿插 72/118/136/292 秒尖峰，均值 22 秒）。
+        string smokeDir = Path.Combine(AppContext.BaseDirectory, "mes-smoke");
+        var (step460, labels460) = RenderAndCollectLabels(
+            CreateWideTimeOutsideModel(), 5, 4, 1200, 460,
+            Path.Combine(smokeDir, "trend-time-outside-460.png"));
+        Check(step460 >= 20 && labels460.Count >= 3 && labels460.Count <= 20,
+            $"292 秒尖峰在 1200×460 下节拍外 Y 轴步长应 >= 20 且刻度数 3~20，实际步长 {step460}、共 {labels460.Count} 个：{string.Join(", ", labels460.Select(l => l.Text))}。");
+        Check(labels460.All(l => l.Text.EndsWith(" 秒", StringComparison.Ordinal) && !l.Text.Contains("0000", StringComparison.Ordinal)),
+            $"292 秒尖峰在 1200×460 下节拍外 Y 轴标签格式异常：{string.Join(", ", labels460.Select(l => l.Text))}。");
+
+        var (step280, labels280) = RenderAndCollectLabels(
+            CreateWideTimeOutsideModel(), 5, 4, 1200, 280,
+            Path.Combine(smokeDir, "trend-time-outside-280.png"));
+        Check(step280 >= 50 && labels280.Count >= 3 && labels280.Count <= 10,
+            $"292 秒尖峰在 1200×280 下节拍外 Y 轴步长应 >= 50 且刻度数 3~10，实际步长 {step280}、共 {labels280.Count} 个：{string.Join(", ", labels280.Select(l => l.Text))}。");
+        Check(labels280.All(l => l.Text.EndsWith(" 秒", StringComparison.Ordinal) && !l.Text.Contains("0000", StringComparison.Ordinal)),
+            $"292 秒尖峰在 1200×280 下节拍外 Y 轴标签格式异常：{string.Join(", ", labels280.Select(l => l.Text))}。");
+
+        // 2. 极端异常峰值场景（3600 秒）与小跨度场景（1~14 秒，应保持 5 的整数倍刻度，不出小数）。
+        var (step3600, labels3600) = RenderAndCollectLabels(CreateWideTimeOutsideModel(3600), 5, 4, 1200, 280);
+        Check(step3600 >= 500 && labels3600.Count >= 3 && labels3600.Count <= 12,
+            $"3600 秒极端峰值在 1200×280 下节拍外 Y 轴步长应 >= 500 且刻度数 3~12，实际步长 {step3600}、共 {labels3600.Count} 个：{string.Join(", ", labels3600.Select(l => l.Text))}。");
+        Check(labels3600.All(l => l.Text.EndsWith(" 秒", StringComparison.Ordinal) && !l.Text.Contains("0000", StringComparison.Ordinal)),
+            $"3600 秒极端峰值下 Y 轴标签格式异常：{string.Join(", ", labels3600.Select(l => l.Text))}。");
+
+        var smallModel = CreateBaseModel();
+        for (int i = 0; i < 20; i++)
+        {
+            smallModel.Robot_Robot_Time_Outside_List.Add((i % 14) + 1);
+        }
+        smallModel.SetTimeOutsideMean(7);
+        var (smallStep, smallLabels) = RenderAndCollectLabels(smallModel, 5, 4, 1200, 460);
+        Check(Math.Abs(smallStep - 5) < 1e-6 && smallLabels.Count >= 3 && smallLabels.Count <= 10,
+            $"小跨度（1~14 秒）节拍外 Y 轴步长应为 5 且刻度数 3~10，实际步长 {smallStep}、共 {smallLabels.Count} 个：{string.Join(", ", smallLabels.Select(l => l.Text))}。");
+        foreach (var (tickValue, text) in smallLabels)
+        {
+            Check(text.EndsWith(" 秒", StringComparison.Ordinal), $"小跨度 Y 轴标签缺少单位：{text}");
+            Check(Math.Abs(tickValue % 5) < 1e-6,
+                $"小跨度（1~14 秒）节拍外 Y 轴刻度应保持 MinStep=5 的整数倍，实际出现：{tickValue} ({text})。");
+        }
+
+        // 3. 生产数量（1500 峰值）与作业时间（22.5 小时峰值）在 1200×280 下也不应过密。
+        var qtyModel = CreateBaseModel();
+        qtyModel.Robot_Work_ABCD_Number_List[0] = 120;
+        qtyModel.Robot_Work_ABCD_Number_List[1] = 1500;
+        var (qtyStep, qtyLabels) = RenderAndCollectLabels(qtyModel, 2, 1, 1200, 280);
+        Check(qtyStep >= 100 && qtyLabels.Count >= 3 && qtyLabels.Count <= 12,
+            $"生产数量（1500 峰值）在 1200×280 下 Y 轴步长应 >= 100 且刻度数 3~12，实际步长 {qtyStep}、共 {qtyLabels.Count} 个：{string.Join(", ", qtyLabels.Select(l => l.Text))}。");
+
+        var hourModel = CreateBaseModel();
+        hourModel.Robot_Work_Time_List[0] = 4.5;
+        hourModel.Robot_Work_Time_List[1] = 22.5;
+        var (hourStep, hourLabels) = RenderAndCollectLabels(hourModel, 4, 3, 1200, 280);
+        Check(hourStep >= 2.0 && hourLabels.Count >= 3 && hourLabels.Count <= 12,
+            $"作业时间（22.5 小时峰值）在 1200×280 下 Y 轴步长应 >= 2.0 且刻度数 3~12，实际步长 {hourStep}、共 {hourLabels.Count} 个：{string.Join(", ", hourLabels.Select(l => l.Text))}。");
+
+        Console.WriteLine("PASS: trend chart Y-axes adapt step size on wide ranges while preserving MinStep on small ranges");
     }
 
     /// <summary>Client 上报快照应携带机器人逐件节拍样本，而不是空的 Work_Factor_Seried 集合。</summary>
