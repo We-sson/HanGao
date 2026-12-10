@@ -471,7 +471,7 @@ internal static class ViewportSmokeChecks
         scene.SetRenderQuality(RenderQuality.Realistic);
         CheckRealisticRig(viewer, view, "写实机械档");
         var realisticParams = view.RenderingParams();
-        Check(realisticParams.NbMsaaSamples == 8
+        Check(realisticParams.NbMsaaSamples == 4
               && Math.Abs(realisticParams.RenderResolutionScale - 1.0f) < 1e-5f
               && realisticParams.IsShadowEnabled
               && realisticParams.ShadowMapResolution == RealisticRenderStyle.ShadowMapResolution

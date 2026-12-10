@@ -151,7 +151,15 @@ internal static class CameraViewChecks
                 $"长焦透视与正交尺度往返换算失败：aspect={testAspect}, dist={dist:F3}, roundtrip={roundtrip:F6}。");
         }
 
-        Console.WriteLine("PASS: per-part orthographic framing and lossless 26° perspective distance conversion");
+        // 4. 动态占空比帧间隔换算：低耗时维持 20 FPS，核显较慢帧按 2.4× 自动拉宽防 GPU 顶满 100%，极端慢帧钳位 8 FPS。
+        Check(Math.Abs(RobotSceneService.ComputeAdaptiveFrameInterval(0.0) - RobotSceneService.BaseAnimationIntervalSeconds) < 1e-9
+              && Math.Abs(RobotSceneService.ComputeAdaptiveFrameInterval(double.NaN) - RobotSceneService.BaseAnimationIntervalSeconds) < 1e-9
+              && Math.Abs(RobotSceneService.ComputeAdaptiveFrameInterval(0.010) - RobotSceneService.BaseAnimationIntervalSeconds) < 1e-9
+              && Math.Abs(RobotSceneService.ComputeAdaptiveFrameInterval(0.030) - 0.030 * RobotSceneService.TargetDutyCycleMultiplier) < 1e-9
+              && Math.Abs(RobotSceneService.ComputeAdaptiveFrameInterval(0.100) - RobotSceneService.MaxAdaptiveIntervalSeconds) < 1e-9,
+            "自适应 GPU 占空比帧间隔计算不符合预期。");
+
+        Console.WriteLine("PASS: per-part orthographic framing, lossless 26° perspective conversion and adaptive GPU duty-cycle pacing");
     }
 
     static void AddBoxCorners(List<Pnt> target, double minX, double maxX, double minY, double maxY, double minZ, double maxZ)

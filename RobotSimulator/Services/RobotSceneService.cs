@@ -27,7 +27,10 @@ public readonly record struct RobotLoadProgress(int Completed, int Total, string
 /// </summary>
 public sealed class RobotSceneService : IRobotSceneService
 {
-    const double OrbitApplyInterval = 1.0 / 24.0;
+    // 统一按现场核显友好的 20 FPS 展示节拍 + 动态占空比上限（单帧耗时的 2.4 倍，下限 8 FPS），防止低配核显 GPU 顶满 100%。
+    internal const double BaseAnimationIntervalSeconds = 1.0 / 20.0;
+    internal const double MaxAdaptiveIntervalSeconds = 0.125;
+    internal const double TargetDutyCycleMultiplier = 2.4;
     const double MinRedrawCooldown = 0.016;
     const double CameraResumeDelay = 2.0;
     const double FitMargin = 0.08;
@@ -77,6 +80,8 @@ public sealed class RobotSceneService : IRobotSceneService
     bool _pendingOrbitPose;
     bool _sceneDirty;
     long _lastRedrawTimestamp;
+    double _avgRenderSeconds;
+    Window? _hostWindow;
     (double Ox, double Oy, double Oz, double Ux, double Uy, double Uz)? _pendingEye;
 
     /// <summary>创建绑定指定视口面板的场景服务实例。</summary>
@@ -165,6 +170,8 @@ public sealed class RobotSceneService : IRobotSceneService
     {
         _configuredView = null;
         _pbrEnvView = null;
+        _hostWindow = null;
+        _avgRenderSeconds = 0;
         _pendingZoomAll = true;
         _cameraTracked = false;
         _userAdjusting = false;
@@ -677,10 +684,46 @@ public sealed class RobotSceneService : IRobotSceneService
 
     // ── 视口/相机 ─────────────────────────────────────────────────────
 
-    /// <summary>每渲染帧推进视图初始化、相机交互检测、自动环绕与节流重绘。</summary>
+    /// <summary>根据近期单帧渲染耗时计算自适应动画刷新间隔，使自动环绕与焊花动画的 GPU 占空比稳定控制在安全余量内。</summary>
+    internal static double ComputeAdaptiveFrameInterval(double averageRenderSeconds)
+    {
+        if (!double.IsFinite(averageRenderSeconds) || averageRenderSeconds <= 0.0)
+            return BaseAnimationIntervalSeconds;
+
+        return Math.Clamp(
+            averageRenderSeconds * TargetDutyCycleMultiplier,
+            BaseAnimationIntervalSeconds,
+            MaxAdaptiveIntervalSeconds);
+    }
+
+    /// <summary>判断宿主窗口是否已最小化；最小化期间暂停所有自动环绕、焊花与视口重绘以实现零 GPU 占用。</summary>
+    bool IsHostWindowMinimized()
+    {
+        _hostWindow ??= Window.GetWindow(_panel);
+        return _hostWindow is { WindowState: WindowState.Minimized };
+    }
+
+    /// <summary>执行一次实测耗时的三维视口重绘并更新指数滑动渲染时间，为现场核显动态占空比节流提供依据。</summary>
+    void RedrawViewMeasured(V3d_View view)
+    {
+        var start = Stopwatch.GetTimestamp();
+        view.Redraw();
+        var end = Stopwatch.GetTimestamp();
+        _lastRedrawTimestamp = end;
+
+        var elapsed = (end - start) / (double)Stopwatch.Frequency;
+        if (double.IsFinite(elapsed) && elapsed > 0.0 && elapsed < 1.0)
+        {
+            _avgRenderSeconds = _avgRenderSeconds <= 0.0
+                ? elapsed
+                : _avgRenderSeconds * 0.75 + elapsed * 0.25;
+        }
+    }
+
+    /// <summary>每渲染帧推进视图初始化、相机交互检测、自动环绕与按占空比自适应节流的重绘。</summary>
     void OnRendering(object? sender, EventArgs args)
     {
-        if (_disposed || !_panel.IsVisible) return;
+        if (_disposed || !_panel.IsVisible || IsHostWindowMinimized()) return;
 
         var view = ReadyView;
         if (view is null) return;
@@ -733,16 +776,16 @@ public sealed class RobotSceneService : IRobotSceneService
             RequestRedraw();
         }
 
-        TickWeldEffect();
-        TickOrbit(view);
+        var frameInterval = ComputeAdaptiveFrameInterval(_avgRenderSeconds);
+        TickWeldEffect(frameInterval);
+        TickOrbit(view, frameInterval);
         if (_sceneDirty)
         {
             var now = Stopwatch.GetTimestamp();
-            if ((now - _lastRedrawTimestamp) / (double)Stopwatch.Frequency >= OrbitApplyInterval)
+            if ((now - _lastRedrawTimestamp) / (double)Stopwatch.Frequency >= frameInterval)
             {
                 _sceneDirty = false;
-                RequestRedraw();
-                _lastRedrawTimestamp = Stopwatch.GetTimestamp();
+                RedrawViewMeasured(view);
             }
         }
         NotifyAdjustingStateIfChanged();
@@ -1071,8 +1114,8 @@ public sealed class RobotSceneService : IRobotSceneService
         return (eye, center, screenUp.ToDir(), scale, orbitPivot);
     }
 
-    /// <summary>按固定渲染节拍推进电弧闪烁、飞溅火星及焊道余温退火动画，休眠时零重绘开销。</summary>
-    void TickWeldEffect()
+    /// <summary>按自适应占空比节拍推进电弧闪烁、飞溅火星及焊道余温退火动画，休眠时零重绘开销。</summary>
+    void TickWeldEffect(double frameInterval)
     {
         if (_content is null || (!_content.IsWeldVisible && !_content.IsWeldTrailAnimating))
         {
@@ -1090,16 +1133,16 @@ public sealed class RobotSceneService : IRobotSceneService
 
         var delta = (now - _lastWeldFrame) / (double)Stopwatch.Frequency;
         _lastWeldFrame = now;
-        _weldElapsed += Math.Clamp(delta, 0.0, 0.1);
-        if (_weldElapsed < OrbitApplyInterval) return;
+        _weldElapsed += Math.Clamp(delta, 0.0, 0.15);
+        if (_weldElapsed < frameInterval) return;
 
         var changed = _content.AdvanceWeldEffect(_weldElapsed);
         _weldElapsed = 0;
         if (changed) _sceneDirty = true;
     }
 
-    /// <summary>按时间步推进相机绕模型中心的自动旋转，在用户操作后延时恢复。</summary>
-    void TickOrbit(V3d_View view)
+    /// <summary>按自适应占空比节拍推进相机绕模型中心的自动旋转，在用户操作后延时恢复。</summary>
+    void TickOrbit(V3d_View view, double frameInterval)
     {
         if (!_orbitActive || _orbitSpeed == 0) return;
 
@@ -1133,10 +1176,10 @@ public sealed class RobotSceneService : IRobotSceneService
 
         var delta = (now - _lastOrbitFrame) / (double)Stopwatch.Frequency;
         _lastOrbitFrame = now;
-        _orbitElapsed += Math.Clamp(delta, 0.0, 0.1);
-        if (_orbitElapsed < OrbitApplyInterval) return;
+        _orbitElapsed += Math.Clamp(delta, 0.0, 0.15);
+        if (_orbitElapsed < frameInterval) return;
         if (_lastRedrawTimestamp != 0
-            && (now - _lastRedrawTimestamp) / (double)Stopwatch.Frequency < MinRedrawCooldown)
+            && (now - _lastRedrawTimestamp) / (double)Stopwatch.Frequency < Math.Max(MinRedrawCooldown, frameInterval * 0.85))
             return;
 
         var degrees = _orbitSpeed * _orbitElapsed;
@@ -1151,19 +1194,19 @@ public sealed class RobotSceneService : IRobotSceneService
         var dz = eye.Z - center.Z;
         if (dx * dx + dy * dy <= Math.Max(1e-6, dz * dz * 1e-4)) return;
 
-        ApplyCameraOrbit(view, degrees, 0.0);
+        ApplyCameraOrbit(view, degrees, 0.0, measureRenderTime: true);
     }
 
-    /// <summary>响应鼠标左键转盘拖拽，按 Z-up 约束绕模型中心旋转相机。</summary>
+    /// <summary>响应鼠标左键转盘拖拽，按 Z-up 约束绕模型中心即时旋转相机。</summary>
     internal void OrbitByPointer(double yawDegrees, double pitchDegrees)
     {
         var view = ReadyView;
         if (view is null) return;
-        ApplyCameraOrbit(view, yawDegrees, pitchDegrees);
+        ApplyCameraOrbit(view, yawDegrees, pitchDegrees, measureRenderTime: false);
     }
 
     /// <summary>绕 <see cref="_orbitCenter"/> 旋转相机并刷新像素比例、重绘与冷却时间戳，供鼠标拖拽和自动环绕共用。</summary>
-    void ApplyCameraOrbit(V3d_View view, double yawDegrees, double pitchDegrees)
+    void ApplyCameraOrbit(V3d_View view, double yawDegrees, double pitchDegrees, bool measureRenderTime)
     {
         var camera = view.Camera();
         var (nextEye, nextCenter, nextUp) = OrbitCameraAroundPivot(
@@ -1181,9 +1224,15 @@ public sealed class RobotSceneService : IRobotSceneService
             view.ZFitAll();
         UpdateCoordinateScale();
         _sceneDirty = false;
-        view.Redraw();
-        // 在 Redraw 完成之后记录冷却起点，确保即使低配工控机单帧较慢，UI 消息队列与生产数据绑定也能喘息执行。
-        _lastRedrawTimestamp = Stopwatch.GetTimestamp();
+        if (measureRenderTime)
+        {
+            RedrawViewMeasured(view);
+        }
+        else
+        {
+            view.Redraw();
+            _lastRedrawTimestamp = Stopwatch.GetTimestamp();
+        }
         RememberCamera(view);
     }
 
@@ -1516,14 +1565,14 @@ public sealed class RobotSceneService : IRobotSceneService
         return [ambient, key, fill, rim];
     }
 
-    /// <summary>将渲染画质枚举映射为 OpenGL 多重采样数。</summary>
+    /// <summary>将渲染画质枚举映射为 OpenGL 多重采样数；现场常用档统一使用核显无损压缩友好的 4× MSAA。</summary>
     static int MsaaSamples(RenderQuality quality) => quality switch
     {
         RenderQuality.Performance => 2,
         RenderQuality.Balanced => 4,
-        RenderQuality.High => 8,
+        RenderQuality.High => 4,
         RenderQuality.Ultra => 8,
-        RenderQuality.Realistic => 8,
+        RenderQuality.Realistic => 4,
         _ => 4,
     };
 
@@ -1546,6 +1595,7 @@ public sealed class RobotSceneService : IRobotSceneService
         _joints = null;
         _configuredView = null;
         _pbrEnvView = null;
+        _hostWindow = null;
         AdjustingStateChanged = null;
     }
 }

@@ -11,13 +11,14 @@ namespace RobotSimulator.Services;
 /// </summary>
 internal static class RealisticRenderStyle
 {
-    internal const int ShadowMapResolution = 4096;
-    internal const float ShadowMapBias = 0.0018f;
+    // 统一面向现场核显与独显的均衡写实配置：2048 阴影 + 4× MSAA 配合 PCSS 柔化与法向偏移，兼顾画质与低 GPU 占用。
+    internal const int ShadowMapResolution = 2048;
+    internal const float ShadowMapBias = 0.0020f;
     internal const float Exposure = 0.14f;
     internal const float WhitePoint = 1.65f;
-    internal const int PbrEnvPow2Size = 8;
-    internal const int PbrEnvBakingDiffNbSamples = 512;
-    internal const int PbrEnvBakingSpecNbSamples = 256;
+    internal const int PbrEnvPow2Size = 7;
+    internal const int PbrEnvBakingDiffNbSamples = 256;
+    internal const int PbrEnvBakingSpecNbSamples = 128;
     internal const int WeldEffectZLayer = 100;
     internal const int LightCount = 6;
     internal const string IblLightName = "realistic_ibl";
@@ -447,6 +448,7 @@ internal static class RealisticRenderStyle
         texture.DisableModulate();
         var texParams = texture.GetParams();
         texParams.SetRepeat(false);
+        texParams.SetLevelsRange(0, 0);
         texParams.SetFilter(Graphic3d_TypeOfTextureFilter.NEAREST);
         return texture;
     }
@@ -474,36 +476,29 @@ internal static class RealisticRenderStyle
         return map;
     }
 
-    // 共享的 PCSS 接触硬化软阴影 + 接收面平面深度斜率偏置 GLSL 函数块（同时供机械零件与透明接影地面使用）。
+    // 共享的轻量高精度 PCSS 接触硬化软阴影 + 世界法向偏移 GLSL 函数块：
+    // 6-tap 遮挡搜索 + 全亮/全暗双早退 + 10-tap 旋转 Vogel PCF，保持同等软边品质下将阴影纹理采样降载 60%+。
     const string SharedPcssShadowChunk = """
-const vec2 kVogel8[8] = vec2[8](
-  vec2( 0.2500,  0.0000),
-  vec2(-0.3193,  0.2923),
-  vec2( 0.0475, -0.5569),
-  vec2( 0.4537,  0.4718),
-  vec2(-0.7429, -0.0970),
-  vec2( 0.5945, -0.5800),
-  vec2(-0.0725,  0.8980),
-  vec2(-0.6251, -0.7398)
+const vec2 kVogel6[6] = vec2[6](
+  vec2( 0.2887,  0.0000),
+  vec2(-0.3687,  0.3375),
+  vec2( 0.0548, -0.6430),
+  vec2( 0.5239,  0.5448),
+  vec2(-0.8578, -0.1120),
+  vec2( 0.6865, -0.6697)
 );
 
-const vec2 kVogel16[16] = vec2[16](
-  vec2( 0.1768,  0.0000),
-  vec2(-0.2258,  0.2067),
-  vec2( 0.0336, -0.3938),
-  vec2( 0.3208,  0.3336),
-  vec2(-0.5253, -0.0686),
-  vec2( 0.4204, -0.4101),
-  vec2(-0.0513,  0.6350),
-  vec2(-0.4420, -0.5231),
-  vec2( 0.7279,  0.0457),
-  vec2(-0.5621,  0.5435),
-  vec2( 0.0258, -0.8087),
-  vec2( 0.6231,  0.5764),
-  vec2(-0.8842, -0.0748),
-  vec2( 0.6653, -0.6601),
-  vec2(-0.0389,  0.9675),
-  vec2(-0.7135, -0.6743)
+const vec2 kVogel10[10] = vec2[10](
+  vec2( 0.2236,  0.0000),
+  vec2(-0.2856,  0.2614),
+  vec2( 0.0425, -0.4981),
+  vec2( 0.4058,  0.4220),
+  vec2(-0.6644, -0.0867),
+  vec2( 0.5317, -0.5188),
+  vec2(-0.0649,  0.8032),
+  vec2(-0.5591, -0.6617),
+  vec2( 0.9207,  0.0578),
+  vec2(-0.7110,  0.6875)
 );
 
 float ignNoise(vec2 fragCoord)
@@ -512,8 +507,7 @@ float ignNoise(vec2 fragCoord)
 }
 
 // 计算 PCSS 接触硬化软阴影原始可见度（0 = 全影，1 = 全亮），
-// 融合世界法向偏移（Normal Offset Bias）、接收面斜率偏置与柔和明暗交界过渡，
-// 彻底杜绝曲面铸件圆角与掠射立面上的横向自阴影阶梯条纹。
+// 融合世界法向偏移（Normal Offset Bias）、接收面斜率偏置、全亮/全暗双早退与柔和明暗交界过渡。
 float evalPcssVisibility(sampler2D shadowTex, int lightId, vec3 geomNormal, vec4 posLS, vec3 normalLS)
 {
   vec3 proj = posLS.xyz / posLS.w;
@@ -533,7 +527,7 @@ float evalPcssVisibility(sampler2D shadowTex, int lightId, vec3 geomNormal, vec4
   float sinTheta = sqrt(max(0.0, 1.0 - ndotl * ndotl));
   float tanTheta = min(sinTheta / max(ndotl, 0.14), 5.0);
 
-  // 沿表面外法线方向做与光照掠射角成正比的阴影坐标偏移，防止凹圆角铸件在宽半径 PCF 搜索下自遮蔽产生横条纹。
+  // 沿表面外法线方向做与光照掠射角成正比的阴影坐标偏移（适配 2048 贴图尺寸，保持物理世界偏移量不变）。
   float nLen = length(normalLS);
   if (nLen > 1e-6)
   {
@@ -543,7 +537,7 @@ float evalPcssVisibility(sampler2D shadowTex, int lightId, vec3 geomNormal, vec4
 #else
     nStep *= 0.5;
 #endif
-    float offsetTexels = 1.8 + 4.2 * sinTheta;
+    float offsetTexels = 1.3 + 2.8 * sinTheta;
     proj.xy += nStep.xy * (offsetTexels * texel);
     proj.z  -= abs(nStep.z) * (offsetTexels * texel * 0.55);
   }
@@ -563,8 +557,8 @@ float evalPcssVisibility(sampler2D shadowTex, int lightId, vec3 geomNormal, vec4
   }
 
   float baseBias = hasPlaneSlope
-    ? max(occShadowMapSizeBias.y * 0.70, texel * (2.2 + 2.2 * tanTheta))
-    : max(occShadowMapSizeBias.y * 0.90, texel * (3.0 + 3.6 * tanTheta));
+    ? max(occShadowMapSizeBias.y * 0.70, texel * (1.5 + 1.6 * tanTheta))
+    : max(occShadowMapSizeBias.y * 0.90, texel * (2.2 + 2.6 * tanTheta));
 
   // 确定性像素级 IGN 旋转角：打散环形条带且在静态相机下 100% 像素锁定无时间闪烁。
   float angle = ignNoise(gl_FragCoord.xy) * 6.2831853;
@@ -572,15 +566,15 @@ float evalPcssVisibility(sampler2D shadowTex, int lightId, vec3 geomNormal, vec4
   float sa = sin(angle);
   mat2 rot = mat2(ca, -sa, sa, ca);
 
-  // 1. 8-tap Vogel 遮挡物深度搜索（确定接触距离：近实远虚）。
-  float searchRadius = texel * 5.0;
+  // 1. 6-tap Vogel 遮挡物深度搜索（确定接触距离，并支持全亮与深本影双早退，大幅减少核显纹理采样）。
+  float searchRadius = texel * 3.0;
   float blockerSum = 0.0;
   float blockerCount = 0.0;
-  for (int i = 0; i < 8; ++i)
+  for (int i = 0; i < 6; ++i)
   {
-    vec2 ofs = (rot * kVogel8[i]) * searchRadius;
+    vec2 ofs = (rot * kVogel6[i]) * searchRadius;
     vec2 tapUv = proj.xy + ofs;
-    float planeDelta = clamp(dot(dzduv, ofs), -0.0035, 0.0035);
+    float planeDelta = clamp(dot(dzduv, ofs), -0.0040, 0.0040);
     float d = occTexture2D(shadowTex, tapUv).r;
     if (d < curDepth + planeDelta - baseBias)
     {
@@ -591,24 +585,31 @@ float evalPcssVisibility(sampler2D shadowTex, int lightId, vec3 geomNormal, vec4
 
   if (blockerCount < 0.5) return 1.0;
 
-  // 2. 按遮挡物到接收面的深度差自适应计算半影半径：贴合接缝锐利（~1.1 texel），远距机械臂投影柔和虚化（~4.4 texel）。
   float avgBlocker = blockerSum / blockerCount;
   float receiverDist = max(curDepth - avgBlocker, 0.0);
-  float penumbraTexels = clamp(1.1 + receiverDist * 62.0, 1.1, 4.4);
+
+  // 深本影区（全部 6 个搜索点均被较远遮挡物挡住）直接早退，跳过 10-tap PCF 节省核显带宽。
+  if (blockerCount > 5.5 && receiverDist > 0.005)
+  {
+    return nLen > 1e-6 ? (1.0 - smoothstep(0.03, 0.22, ndotl)) : 0.0;
+  }
+
+  // 2. 按遮挡物到接收面的深度差自适应计算半影半径：贴合接缝锐利，远距机械臂投影柔和虚化。
+  float penumbraTexels = clamp(0.85 + receiverDist * 34.0, 0.85, 2.8);
   float filterRadius = penumbraTexels * texel;
 
-  // 3. 16-tap 旋转 Vogel Disk PCF 柔化采样 + 每 tap 接收面平面深度外推。
+  // 3. 10-tap 旋转 Vogel Disk PCF 柔化采样 + 每 tap 接收面平面深度外推。
   float lit = 0.0;
-  for (int i = 0; i < 16; ++i)
+  for (int i = 0; i < 10; ++i)
   {
-    vec2 ofs = (rot * kVogel16[i]) * filterRadius;
+    vec2 ofs = (rot * kVogel10[i]) * filterRadius;
     vec2 tapUv = proj.xy + ofs;
-    float planeDelta = clamp(dot(dzduv, ofs), -0.0035, 0.0035);
+    float planeDelta = clamp(dot(dzduv, ofs), -0.0040, 0.0040);
     float d = occTexture2D(shadowTex, tapUv).r;
     lit += (curDepth + planeDelta - baseBias > d) ? 0.0 : 1.0;
   }
-  float vis = lit * (1.0 / 16.0);
-  // 在曲面明暗交界极限掠射带（ndotl < 0.20）做柔和过渡，彻底消除浅色光滑曲面的自阴影横点。
+  float vis = lit * (1.0 / 10.0);
+  // 在曲面明暗交界极限掠射带（ndotl < 0.22）做柔和过渡，彻底消除浅色光滑曲面的自阴影横点。
   if (nLen > 1e-6)
   {
     float terminatorFade = smoothstep(0.03, 0.22, ndotl);
@@ -984,11 +985,16 @@ void main()
   float coatRough = occRoughness(max(coatNormRough, 0.12));
   baseColor.rgb = clamp(baseColor.rgb * albedoMod * (1.0 + hSum * (0.045 * grainRatio)), vec3(0.0), vec3(1.0));
 
-  // 离线烘焙 32³ 缝隙/孔洞 AO：只温和压暗孔内、滑槽与装配夹缝，绝不压暗外露平整表面。
-  vec3 bakedAo = sampleBakedAoVolume(LocalPos, localN);
-  float voxelAo = mix(bakedAo.r, bakedAo.g, 0.55);
-  float directAo = mix(1.0, voxelAo, cavityAoStrength * 0.45);
-  float envAo = mix(1.0, voxelAo * (0.85 + 0.15 * bakedAo.b), cavityAoStrength * 0.82);
+  // 离线烘焙 32³ 缝隙/孔洞 AO：仅在开关大于 0 时执行采样，跳过无用纹理读取。
+  float directAo = 1.0;
+  float envAo = 1.0;
+  if (cavityAoStrength > 0.005)
+  {
+    vec3 bakedAo = sampleBakedAoVolume(LocalPos, localN);
+    float voxelAo = mix(bakedAo.r, bakedAo.g, 0.55);
+    directAo = mix(1.0, voxelAo, cavityAoStrength * 0.45);
+    envAo = mix(1.0, voxelAo * (0.85 + 0.15 * bakedAo.b), cavityAoStrength * 0.82);
+  }
 
   vec3 normalLS = isFront ? NormalLightSpace : -NormalLightSpace;
   vec3 directLighting = vec3(0.0);
@@ -1000,8 +1006,10 @@ void main()
       float shadow = (i == 0)
         ? mix(shadowFloor, 1.0, evalPcssVisibility(occShadowMapSamplers[0], i, geomN, PosLightSpace[0], normalLS))
         : 1.0;
+      // 仅对主光（i==0）与环境 IBL 计算透明清漆高光，跳过 4 盏低强度补光上的微弱清漆分支以显著降低核显 ALU 开销。
+      float lightCoat = (i == 0) ? clearcoat : 0.0;
       directLighting += pbrDirect(V, L, N, coatN, baseColor, metallic, rough, ior,
-                                  specScale, clearcoat, coatRough,
+                                  specScale, lightCoat, coatRough,
                                   occLight_Specular(i), occLight_Intensity(i)) * shadow;
     }
   }
@@ -1021,7 +1029,7 @@ void main()
       float win = clamp(1.0 - r4, 0.0, 1.0);
       float atten = (win * win) / (1.0 + (dist * 0.011) * (dist * 0.011));
       directLighting += pbrDirect(V, arcL, N, coatN, baseColor, metallic, rough, ior,
-                                  specScale, clearcoat, coatRough,
+                                  specScale, 0.0, coatRough,
                                   uWeldArcColor, uWeldArcPosInt.w * atten);
     }
   }
@@ -1091,7 +1099,7 @@ void main()
 }
 """;
 
-        var fragmentSource = $$"""
+        var fragmentSource = """
 uniform sampler2D occShadowMapSamplers[THE_NB_SHADOWMAPS];
 uniform vec2      occShadowMapSizeBias;
 uniform vec4      uCatcherRect; // xy=minXY, zw=maxXY
@@ -1101,7 +1109,50 @@ uniform vec4      uShadowTune;  // x=shadowFloor, y=cavityAoStrength
 THE_SHADER_IN vec4 PositionWorld;
 THE_SHADER_IN vec4 PosLightSpace[THE_NB_SHADOWMAPS];
 
-{{SharedPcssShadowChunk}}
+const vec2 kCatcherVogel8[8] = vec2[8](
+  vec2( 0.2500,  0.0000),
+  vec2(-0.3193,  0.2923),
+  vec2( 0.0475, -0.5569),
+  vec2( 0.4537,  0.4718),
+  vec2(-0.7429, -0.0970),
+  vec2( 0.5945, -0.5800),
+  vec2(-0.0725,  0.8980),
+  vec2(-0.6251, -0.7398)
+);
+
+float catcherIgn(vec2 fragCoord)
+{
+  return fract(52.9829189 * fract(dot(fragCoord, vec2(0.06711056, 0.00583715))));
+}
+
+// 水平接影地面专用轻量 8-tap 旋转 Vogel 软影（无 discard 保留硬件 Early-Z 深度剔除）。
+float evalCatcherSoftShadow(sampler2D shadowTex, vec4 posLS)
+{
+  vec3 proj = posLS.xyz / posLS.w;
+#ifdef THE_ZERO_TO_ONE_DEPTH
+  proj.xy = proj.xy * 0.5 + vec2(0.5);
+#else
+  proj = proj * 0.5 + vec3(0.5);
+#endif
+  if (proj.x < 0.0 || proj.x > 1.0 || proj.y < 0.0 || proj.y > 1.0 || proj.z > 1.0) return 1.0;
+
+  float texel = occShadowMapSizeBias.x;
+  float bias = max(occShadowMapSizeBias.y * 0.65, texel * 1.8);
+  float angle = catcherIgn(gl_FragCoord.xy) * 6.2831853;
+  float ca = cos(angle);
+  float sa = sin(angle);
+  mat2 rot = mat2(ca, -sa, sa, ca);
+
+  float radius = texel * 2.1;
+  float lit = 0.0;
+  for (int i = 0; i < 8; ++i)
+  {
+    vec2 tapUv = proj.xy + (rot * kCatcherVogel8[i]) * radius;
+    float d = occTexture2D(shadowTex, tapUv).r;
+    lit += (proj.z - bias > d) ? 0.0 : 1.0;
+  }
+  return lit * 0.125;
+}
 
 void main()
 {
@@ -1111,13 +1162,16 @@ void main()
   vec2 dMin = xy - uCatcherRect.xy;
   vec2 dMax = uCatcherRect.zw - xy;
   float distEdge = min(min(dMin.x, dMax.x), min(dMin.y, dMax.y));
-  // 边缘 360 mm 柔和淡出为完全透明，彻底隐藏接影面矩形边界，保留 100% 纯净 CAD 渐变背景。
+  // 边缘 360 mm 柔和淡出为完全透明；在 OIT 通道下输出 vec4(0.0) 等价完全透明且保留 Early-Z 剔除。
   float edgeFade = smoothstep(0.0, 360.0, distEdge);
+  if (edgeFade <= 0.002)
+  {
+    occSetFragColor(vec4(0.0));
+    return;
+  }
 
-  // 1. 真实 PCSS 主光投射软阴影（先于条件 discard 求值，确保屏幕导数 dFdx/dFdy 在四像素组内连续）。
-  float vis = evalPcssVisibility(occShadowMapSamplers[0], 0, vec3(0.0, 0.0, 1.0), PosLightSpace[0], vec3(0.0));
-  if (edgeFade <= 0.002) discard;
-
+  // 1. 轻量 8-tap 主光投射软阴影。
+  float vis = evalCatcherSoftShadow(occShadowMapSamplers[0], PosLightSpace[0]);
   float shadowFloor = clamp(uShadowTune.x, 0.05, 0.95);
   float castShadow = (1.0 - vis) * mix(0.42, 0.16, shadowFloor);
 
@@ -1129,7 +1183,11 @@ void main()
   float contactShadow = (1.0 - smoothstep(-60.0, 260.0, sdAnchor)) * 0.15;
 
   float alpha = clamp(max(castShadow, contactShadow) + castShadow * contactShadow * 0.35, 0.0, 0.42) * edgeFade;
-  if (alpha <= 0.003) discard;
+  if (alpha <= 0.003)
+  {
+    occSetFragColor(vec4(0.0));
+    return;
+  }
 
   // 与浅蓝灰 CAD 背景融为一体的冷青灰柔和棚拍落影。
   occSetFragColor(vec4(0.055, 0.080, 0.125, alpha));

@@ -106,6 +106,7 @@ internal sealed class BakedAoVolume
         texture.DisableModulate();
         var texParams = texture.GetParams();
         texParams.SetRepeat(false);
+        texParams.SetLevelsRange(0, 0);
         texParams.SetFilter(Graphic3d_TypeOfTextureFilter.BILINEAR);
         return texture;
     }
