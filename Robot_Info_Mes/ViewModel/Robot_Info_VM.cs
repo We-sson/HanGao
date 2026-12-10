@@ -175,9 +175,10 @@ namespace Robot_Info_Mes.ViewModel
             // 上次保存若不属于今天，先清理只属于“当日”的指标。
             Production.EnsureStatisticsDate(DateTime.Now);
 
-            // 对本机所有 IPv4 地址监听机器人连接，再恢复计时和看板上报链路。
+            // 对本机所有 IPv4 地址监听机器人连接，再恢复计时、无线网卡发现和看板/Wi-Fi 联动上报链路。
             Communication.StartRobotListeners();
             Production.StartTimersAndPersistence();
+            Communication.Wifi.RefreshWirelessDiscovery();
             Communication.StartKanbanSync();
 
             // 等主窗口消息循环就绪后再监听端口，启动失败只进入日志和右上角状态，不阻塞界面加载。
@@ -186,16 +187,17 @@ namespace Robot_Info_Mes.ViewModel
                 new Action(async () => await Modbus.StartIfEnabledAsync()));
         }
 
-        /// <summary>保存全局通信与工艺配置到 Configs_Data.Xml，并同步运行态参考目标与品牌校验。</summary>
+        /// <summary>保存全局通信与工艺配置到 Configs_Data.Xml，并同步运行态参考目标、Wi-Fi 保活参数与品牌校验。</summary>
         private void SaveGlobalSettings()
         {
             try
             {
                 // 统一持久化整个配置对象，双向绑定值一并保存。
                 File_Xml_Model.Save_Xml(File_Int_Parameters);
-                Production.ApplyStandardAndCycleSettings();
-                Simulation.RefreshProtocolMismatchWarning(logWarning: true);
-                Monitor.AddLog("保存设置参数成功！重启软件生效。");
+                Production?.ApplyStandardAndCycleSettings();
+                Communication?.Wifi.ApplyConfigurationChanges();
+                Simulation?.RefreshProtocolMismatchWarning(logWarning: true);
+                Monitor.AddLog("保存设置参数成功！Wi-Fi 重连参数已即时生效，端口等通信参数重启软件生效。");
             }
             catch (Exception exception)
             {
@@ -220,6 +222,7 @@ namespace Robot_Info_Mes.ViewModel
         {
             try
             {
+                Communication.Stop();
                 Production.Stop();
                 ServerKanban.Stop();
                 Simulation.Detach();

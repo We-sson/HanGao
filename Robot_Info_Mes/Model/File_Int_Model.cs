@@ -44,6 +44,17 @@ namespace Robot_Info_Mes.Model
         /// </summary>
         public DigitalSimulationConfiguration Mes_Digital_Simulation { set; get; } = new();
 
+        private WifiReconnectConfiguration _mesWifiReconnect = new();
+
+        /// <summary>
+        /// 客户端 Wi-Fi 强关联检测、Ping 联动防抖与阶梯重连参数。
+        /// </summary>
+        public WifiReconnectConfiguration Mes_Wifi_Reconnect
+        {
+            get => _mesWifiReconnect;
+            set => _mesWifiReconnect = value ?? new WifiReconnectConfiguration();
+        }
+
 
 
 

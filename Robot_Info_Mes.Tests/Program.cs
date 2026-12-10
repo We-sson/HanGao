@@ -54,6 +54,7 @@ internal static class Program
         KawasakiMesCommunicationChecks.RunHeadlessLoopbackAsync().GetAwaiter().GetResult();
         KawasakiMesCommunicationChecks.RunHeadlessEdgeChecksAsync().GetAwaiter().GetResult();
         SocketLifecycleChecks.RunAsync().GetAwaiter().GetResult();
+        WifiReconnectChecks.RunAsync().GetAwaiter().GetResult();
         Check_MesViewport();
 
         Console.WriteLine(_failures == 0 ? "ALL CHECKS PASSED" : $"{_failures} CHECK(S) FAILED");

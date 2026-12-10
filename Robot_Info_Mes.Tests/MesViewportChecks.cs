@@ -415,7 +415,7 @@ internal static class MesViewportChecks
         var expectations = new (Type View, object Context, double Width, int SliderRows)[]
         {
             (typeof(Client_Simulation_Settings_View), vm.Simulation, 660, 0),
-            (typeof(Client_Communication_Settings_View), vm.Communication, 500, 4),
+            (typeof(Client_Communication_Settings_View), vm.Communication, 660, 5),
             (typeof(Client_Process_Settings_View), vm.Process, 500, 5),
             (typeof(Client_Modbus_Settings_View), vm.Modbus, 940, 0)
         };
@@ -437,6 +437,7 @@ internal static class MesViewportChecks
         {
             (typeof(Client_Modbus_Settings_View), vm.Modbus, "保存并重启服务端"),
             (typeof(Client_Simulation_Settings_View), vm.Simulation, "保存参数"),
+            (typeof(Client_Communication_Settings_View), vm.Communication, "保存参数"),
         })
         {
             var constrainedView = (UserControl)Activator.CreateInstance(viewType)!;
@@ -458,6 +459,7 @@ internal static class MesViewportChecks
         }
 
         CheckSimulationSettingsMenuAndApplyBehavior();
+        CheckCommunicationSettingsMenuAndWifiSection(vm);
 
         // 验证 SliderSettingField 的双向绑定与非法/超限输入文本回弹。
         SliderSettingField standardTimeField = vm.Process.Sliders[0];
@@ -679,6 +681,73 @@ internal static class MesViewportChecks
         }
     }
 
+    /// <summary>验证通信设置左侧三级分类菜单切换、各分组滑块数及 Wi-Fi 保活控制入口统一归纳在通信设置内。</summary>
+    private static void CheckCommunicationSettingsMenuAndWifiSection(Robot_Info_VM vm)
+    {
+        var comm = vm.Communication;
+        int originalSection = comm.SelectedSectionIndex;
+        try
+        {
+            var view = new Client_Communication_Settings_View { DataContext = comm };
+            view.Measure(new Size(2000, 2000));
+            view.Arrange(new Rect(0, 0, view.DesiredSize.Width, view.DesiredSize.Height));
+            view.UpdateLayout();
+
+            var menuButtons = Descendants(view).OfType<RadioButton>()
+                .Where(button => button.GroupName == "CommunicationSettingsMenu")
+                .ToArray();
+            Check(menuButtons.Length == 3, $"通信设置左侧二级菜单数量应为 3，实际为 {menuButtons.Length}。");
+
+            string[] sectionNames = ["RobotSectionPanel", "KanbanSectionPanel", "WifiSectionPanel"];
+            var panels = sectionNames.Select(name => (StackPanel)view.FindName(name)!).ToArray();
+            int[] expectedSlidersPerSection = [1, 3, 1];
+            string output = Path.Combine(AppContext.BaseDirectory, "mes-smoke");
+            Directory.CreateDirectory(output);
+
+            for (int section = 0; section < panels.Length; section++)
+            {
+                comm.SelectedSectionIndex = section;
+                view.UpdateLayout();
+                for (int index = 0; index < panels.Length; index++)
+                {
+                    Visibility expectedVisibility = index == section ? Visibility.Visible : Visibility.Collapsed;
+                    Check(panels[index].Visibility == expectedVisibility,
+                        $"通信设置切换到分类 {section} 时，分组 {sectionNames[index]} 可见性应为 {expectedVisibility}，实际为 {panels[index].Visibility}。");
+                }
+
+                int sectionSliders = Descendants(panels[section]).OfType<Slider_Field_Row>().Count();
+                Check(sectionSliders == expectedSlidersPerSection[section],
+                    $"通信设置分组 {sectionNames[section]} 滑块行为 {sectionSliders} 条，期望 {expectedSlidersPerSection[section]} 条。");
+                var bodyScroll = (ScrollViewer)view.FindName("CommunicationBodyScrollViewer")!;
+                Check(bodyScroll.ScrollableHeight < 0.5,
+                    $"通信设置默认高度下分组 {sectionNames[section]} 不应出现垂直滚动条，当前 ScrollableHeight={bodyScroll.ScrollableHeight:F1}。");
+                SaveElementPng(view, Path.Combine(output, $"client-comm-section-{section}.png"));
+            }
+
+            var manualButton = (Button)view.FindName("WifiManualReconnectButton")!;
+            Check(ReferenceEquals(manualButton.Command, comm.Wifi.ManualReconnectCommand),
+                "通信设置 Wi-Fi 分组中的手动重连按钮未绑定到 ManualReconnectCommand。");
+            var refreshButton = (Button)view.FindName("WifiRefreshDiscoveryButton")!;
+            Check(Equals(refreshButton.Content, "刷新 Wi-Fi"),
+                "Wi-Fi 分组刷新按钮文案应明确表示为“刷新 Wi-Fi”。");
+            Check(view.FindName("WifiTargetSsidComboBox") is ComboBox
+                  && view.FindName("WifiAdapterComboBox") is ComboBox
+                  && view.FindName("WifiPingTargetTextBox") is null,
+                "通信设置 Wi-Fi 分组应包含目标 SSID 与无线网卡下拉，且不应出现多余的 Ping 目标输入框。");
+            Check(Descendants(panels[0]).OfType<CheckBox>().Any(cb => cb.Name == "RobotServerToggleButton"),
+                "开启/关闭机器人监听服务按钮应归类到“机器人通信”分组内。");
+
+            comm.SelectedSectionIndex = 99;
+            Check(comm.SelectedSectionIndex == 2, "通信设置菜单索引上限未正确限幅到 2。");
+            comm.SelectedSectionIndex = -1;
+            Check(comm.SelectedSectionIndex == 0, "通信设置菜单索引下限未正确限幅到 0。");
+        }
+        finally
+        {
+            comm.SelectedSectionIndex = originalSection;
+        }
+    }
+
     private static async Task CheckMonitorPopupsAsync(Window window, Robot_Info_VM vm)
     {
         var menuButton = (ToggleButton)window.FindName("MonitorMenuButton")!;
@@ -765,7 +834,11 @@ internal static class MesViewportChecks
             await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
         }
 
-        // 3. 验证 S1 精简通讯状态胶囊点击展开全部 6 项通讯明细。
+        // 3. 验证 S1 精简通讯状态胶囊（含 Wi-Fi 状态段）点击展开全部 7 项通讯与 Wi-Fi 明细。
+        var wifiCapsuleText = (TextBlock)window.FindName("WifiCapsuleTextBlock")!;
+        Check(!string.IsNullOrWhiteSpace(wifiCapsuleText.Text), "顶栏 S1 状态胶囊缺少 Wi-Fi 状态文案。");
+        Check(window.FindName("WifiAlertPopup") is Popup, "Client_Window 缺少非阻塞 Wi-Fi 告警提示浮层 WifiAlertPopup。");
+
         var statusBtn = (ToggleButton)window.FindName("StatusCapsuleButton")!;
         var statusPopup = (Popup)window.FindName("StatusDetailPopup")!;
         statusBtn.IsChecked = true;
@@ -775,10 +848,13 @@ internal static class MesViewportChecks
             .OfType<TextBlock>()
             .Select(tb => tb.Text)
             .ToArray();
-        foreach (var requiredTitle in new[] { "看板连接状态", "网络 Ping", "OEE 看板服务器信息", "Modbus服务端", "SCADA 客户端", "本机监听地址" })
+        foreach (var requiredTitle in new[] { "看板连接状态", "网络 Ping", "OEE 看板服务器信息", "Modbus服务端", "SCADA 客户端", "本机监听地址", "Wi-Fi 强关联状态" })
         {
             Check(detailTexts.Contains(requiredTitle), $"S1 通讯明细弹层缺少关键字段：{requiredTitle}。");
         }
+        Check(!Descendants((DependencyObject)statusPopup.Child).OfType<ButtonBase>().Any(),
+            "S1 右上角通讯明细弹层应保持纯只读展示，操作控件应统一归纳到通信设置内。");
+        SaveElementPng((FrameworkElement)statusPopup.Child, Path.Combine(output, "client-status-detail-popup.png"));
         var detailConsolas = Descendants((DependencyObject)statusPopup.Child).OfType<TextBlock>()
             .Where(tb => tb.FontFamily.Source.Contains("Consolas", StringComparison.OrdinalIgnoreCase))
             .ToArray();

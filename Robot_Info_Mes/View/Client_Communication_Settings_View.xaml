@@ -7,10 +7,12 @@
     xmlns:ViewModel="clr-namespace:Robot_Info_Mes.ViewModel"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    Height="560"
     d:DataContext="{d:DesignInstance Type=ViewModel:CommunicationFeature,
                                      IsDesignTimeCreatable=False}"
     mc:Ignorable="d">
     <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
         <Style x:Key="CommFieldLabelStyle" TargetType="TextBlock">
             <Setter Property="HorizontalAlignment" Value="Left" />
             <Setter Property="VerticalAlignment" Value="Center" />
@@ -23,18 +25,19 @@
             BasedOn="{StaticResource Vision_TextBoxStyle}"
             TargetType="TextBox">
             <Setter Property="Width" Value="200" />
+            <Setter Property="HorizontalAlignment" Value="Right" />
             <Setter Property="HorizontalContentAlignment" Value="Center" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderBrush" Value="{DynamicResource 全局_按钮_黑颜色}" />
             <Setter Property="BorderThickness" Value="2" />
             <Setter Property="FontFamily" Value="{DynamicResource 全局_文字_数字字体}" />
-            <Setter Property="FontSize" Value="18" />
+            <Setter Property="FontSize" Value="16" />
         </Style>
     </UserControl.Resources>
 
-    <!--  通信设置弹层：控制机器人协议、看板上报连接和本机监听服务；直接绑定 CommunicationFeature。  -->
-    <Grid Width="500">
+    <!--  通信设置弹层：采用与仿真设置一致的左侧二级分类导航（机器人通信 / 看板连接 / Wi-Fi 保活）；直接绑定 CommunicationFeature。  -->
+    <Grid Width="660">
         <Grid.RowDefinitions>
             <RowDefinition Height="60" />
             <RowDefinition Height="*" />
@@ -45,207 +48,538 @@
             <Grid Margin="22,0,18,0">
                 <StackPanel VerticalAlignment="Center" Orientation="Horizontal">
                     <TextBlock Style="{StaticResource SettingsPopupTitleStyle}" Text="通信设置" />
-                    <TextBlock Style="{StaticResource SettingsPopupSubtitleStyle}" Text="机器人协议、看板连接和本机服务参数" />
+                    <TextBlock Style="{StaticResource SettingsPopupSubtitleStyle}" Text="机器人通信、看板连接与 Wi-Fi 重连" />
                 </StackPanel>
             </Grid>
         </Border>
 
         <Border Grid.Row="1" Style="{StaticResource SettingsPopupBodyBorderStyle}">
-            <ScrollViewer Style="{StaticResource SettingsPopupScrollViewerStyle}">
-                <StackPanel Margin="10" Orientation="Vertical">
-                    <!--  协议类型决定 Socket 库采用 KUKA、ABB、FANUC 或 Kawasaki 的编解码规则。  -->
-                    <Grid Height="35" Margin="0,8,0,8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="85" />
-                            <ColumnDefinition />
-                            <ColumnDefinition Width="auto" />
-                            <ColumnDefinition Width="30" />
-                        </Grid.ColumnDefinitions>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="148" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <!--  左侧二级分类导航栏  -->
+                <Border Grid.Column="0" Style="{StaticResource SettingsPopupNavRailBorderStyle}">
+                    <StackPanel Margin="10,12,10,12" Orientation="Vertical">
                         <TextBlock
-                            Grid.Column="0"
-                            Style="{StaticResource CommFieldLabelStyle}"
-                            Text="机器类型" />
-                        <ComboBox
-                            Grid.Column="1"
-                            HorizontalContentAlignment="Center"
-                            VerticalContentAlignment="Center"
-                            FontSize="16"
-                            IsDropDownOpen="False"
-                            IsSynchronizedWithCurrentItem="True"
-                            ItemsSource="{View:EnumBindingSource Robot:Socket_Robot_Protocols_Enum}"
-                            SelectedValue="{Binding RunParameters.Socket_Robot_Model}">
-                            <ComboBox.Style>
-                                <Style BasedOn="{StaticResource Data_ComboBoxStyle}" TargetType="ComboBox">
-                                    <Setter Property="IsEnabled" Value="True" />
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding RobotSocket.Sever_IsRuning}" Value="True">
-                                            <Setter Property="IsEnabled" Value="False" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </ComboBox.Style>
-                            <ComboBox.ItemTemplate>
-                                <DataTemplate>
+                            Margin="8,0,0,8"
+                            FontFamily="{DynamicResource 全局_文字_中文字体}"
+                            FontSize="11"
+                            Foreground="#8793A2"
+                            Text="设置分类" />
+
+                        <RadioButton
+                            Content="机器人通信"
+                            GroupName="CommunicationSettingsMenu"
+                            IsChecked="{Binding SelectedSectionIndex, Mode=TwoWay, Converter={StaticResource IndexEqualsConverter}, ConverterParameter=0}"
+                            Style="{StaticResource SettingsPopupNavItemStyle}" />
+
+                        <RadioButton
+                            Content="看板连接"
+                            GroupName="CommunicationSettingsMenu"
+                            IsChecked="{Binding SelectedSectionIndex, Mode=TwoWay, Converter={StaticResource IndexEqualsConverter}, ConverterParameter=1}"
+                            Style="{StaticResource SettingsPopupNavItemStyle}" />
+
+                        <RadioButton
+                            GroupName="CommunicationSettingsMenu"
+                            IsChecked="{Binding SelectedSectionIndex, Mode=TwoWay, Converter={StaticResource IndexEqualsConverter}, ConverterParameter=2}"
+                            Style="{StaticResource SettingsPopupNavItemStyle}">
+                            <Grid>
+                                <TextBlock VerticalAlignment="Center" Text="Wi-Fi 重连" />
+                                <Ellipse
+                                    Width="7"
+                                    Height="7"
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Center"
+                                    Visibility="{Binding Wifi.AutoReconnectEnabled, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                    <Ellipse.Style>
+                                        <Style TargetType="Ellipse">
+                                            <Setter Property="Fill" Value="#2C8659" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsChecked, RelativeSource={RelativeSource AncestorType=RadioButton}}" Value="True">
+                                                    <Setter Property="Fill" Value="White" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Ellipse.Style>
+                                </Ellipse>
+                            </Grid>
+                        </RadioButton>
+                    </StackPanel>
+                </Border>
+
+                <!--  右侧当前分类参数内容区  -->
+                <Border
+                    Grid.Column="1"
+                    Background="{DynamicResource 全局_背景_灰白颜色}"
+                    BorderBrush="#DDE3E9"
+                    BorderThickness="0,1,0,1">
+                    <ScrollViewer
+                        x:Name="CommunicationBodyScrollViewer"
+                        Background="Transparent"
+                        HorizontalScrollBarVisibility="Disabled"
+                        Style="{DynamicResource Vision_Data_List_ScrollViewerStyle}"
+                        VerticalScrollBarVisibility="Auto">
+                        <Grid Margin="16,12,14,12">
+                            <!--  0: 机器人通信  -->
+                            <StackPanel x:Name="RobotSectionPanel" Orientation="Vertical">
+                                <StackPanel.Style>
+                                    <Style TargetType="StackPanel">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SelectedSectionIndex}" Value="0">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </StackPanel.Style>
+                                <TextBlock Style="{StaticResource SettingsPopupSectionTitleStyle}" Text="机器人通信" />
+                                <TextBlock Style="{StaticResource SettingsPopupSectionSubtitleStyle}" Text="配置机器人协议族、本机监听端口及本地数据保存周期" />
+                                <Border Style="{StaticResource SettingsPopupSectionDividerStyle}" />
+
+                                <Grid Height="35" Margin="0,8,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="85" />
+                                        <ColumnDefinition />
+                                        <ColumnDefinition Width="30" />
+                                    </Grid.ColumnDefinitions>
                                     <TextBlock
-                                        Padding="0,4,0,4"
-                                        FontFamily="{DynamicResource 全局_文字_数字字体}"
-                                        FontSize="14"
-                                        Foreground="{DynamicResource 全局_按钮_黑颜色}"
-                                        Text="{Binding}"
-                                        TextTrimming="CharacterEllipsis"
-                                        TextWrapping="Wrap" />
-                                </DataTemplate>
-                            </ComboBox.ItemTemplate>
-                        </ComboBox>
-                    </Grid>
-
-                    <!--  只读显示机器人 $OUT[1] 的激光输出状态，不允许从 MES 控制。  -->
-                    <View:Toggle_Field_Row DataContext="{Binding WeldState}" />
-
-                    <!--  Slider 与 TextBox 互相绑定同一数值：本地统计及 XML 快照保存周期。  -->
-                    <View:Slider_Field_Row DataContext="{Binding SaveCycleField}" />
-
-                    <!--  Client 连续向 Server 上报完整快照时的发送间隔。  -->
-                    <View:Slider_Field_Row DataContext="{Binding KanbanUpdateField}" />
-
-                    <Grid Height="35" Margin="0,8,0,8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="80" />
-                            <ColumnDefinition />
-                            <ColumnDefinition Width="auto" />
-                            <ColumnDefinition Width="30" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock
-                            Style="{StaticResource CommFieldLabelStyle}"
-                            Text="看板IP" />
-                        <TextBox
-                            Grid.Column="2"
-                            Style="{StaticResource CommFieldTextBoxStyle}"
-                            Text="{Binding RunParameters.Sever_Mes_Info_IP, UpdateSourceTrigger=PropertyChanged}" />
-                    </Grid>
-
-                    <Grid Height="35" Margin="0,8,0,8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="80" />
-                            <ColumnDefinition />
-                            <ColumnDefinition Width="auto" />
-                            <ColumnDefinition Width="30" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock
-                            Style="{StaticResource CommFieldLabelStyle}"
-                            Text="看板端口" />
-                        <TextBox
-                            Grid.Column="2"
-                            Style="{StaticResource CommFieldTextBoxStyle}"
-                            Text="{Binding RunParameters.Sever_Mes_Info_Port, UpdateSourceTrigger=PropertyChanged}" />
-                    </Grid>
-
-                    <View:Slider_Field_Row DataContext="{Binding ConnectTimeoutField}" />
-
-                    <!--  单次上报等待 Server 确认消息的最长秒数。  -->
-                    <View:Slider_Field_Row DataContext="{Binding KanbanTimeoutField}" />
-
-                    <Grid Height="35" Margin="0,8,0,8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="90" />
-                            <ColumnDefinition />
-                            <ColumnDefinition Width="30" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock
-                            Grid.Column="0"
-                            Style="{StaticResource CommFieldLabelStyle}"
-                            Text="本机IP" />
-                        <ComboBox
-                            Grid.Column="1"
-                            HorizontalContentAlignment="Left"
-                            VerticalContentAlignment="Center"
-                            BorderBrush="{DynamicResource 全局_按钮_黑颜色}"
-                            BorderThickness="2"
-                            IsDropDownOpen="False"
-                            IsSynchronizedWithCurrentItem="True"
-                            ItemsSource="{Binding RobotSocket.Local_IP_UI}"
-                            SelectedIndex="0"
-                            Style="{DynamicResource Data_ComboBoxStyle}">
-                            <ComboBox.ItemTemplate>
-                                <DataTemplate>
-                                    <TextBlock
-                                        Padding="0,4,0,4"
-                                        FontFamily="{DynamicResource 全局_文字_数字字体}"
+                                        Grid.Column="0"
+                                        Style="{StaticResource CommFieldLabelStyle}"
+                                        Text="机器类型" />
+                                    <ComboBox
+                                        Grid.Column="1"
+                                        HorizontalContentAlignment="Center"
+                                        VerticalContentAlignment="Center"
                                         FontSize="16"
-                                        Foreground="{DynamicResource 全局_按钮_黑颜色}"
-                                        Text="{Binding}"
-                                        TextTrimming="CharacterEllipsis"
-                                        TextWrapping="Wrap" />
-                                </DataTemplate>
-                            </ComboBox.ItemTemplate>
-                        </ComboBox>
-                    </Grid>
+                                        IsDropDownOpen="False"
+                                        IsSynchronizedWithCurrentItem="True"
+                                        ItemsSource="{View:EnumBindingSource Robot:Socket_Robot_Protocols_Enum}"
+                                        SelectedValue="{Binding RunParameters.Socket_Robot_Model}">
+                                        <ComboBox.Style>
+                                            <Style BasedOn="{StaticResource Data_ComboBoxStyle}" TargetType="ComboBox">
+                                                <Setter Property="IsEnabled" Value="True" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding RobotSocket.Sever_IsRuning}" Value="True">
+                                                        <Setter Property="IsEnabled" Value="False" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </ComboBox.Style>
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock
+                                                    Padding="0,4,0,4"
+                                                    FontFamily="{DynamicResource 全局_文字_数字字体}"
+                                                    FontSize="14"
+                                                    Foreground="{DynamicResource 全局_按钮_黑颜色}"
+                                                    Text="{Binding}"
+                                                    TextTrimming="CharacterEllipsis"
+                                                    TextWrapping="Wrap" />
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                </Grid>
 
-                    <Grid Height="35" Margin="0,8,0,8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="80" />
-                            <ColumnDefinition />
-                            <ColumnDefinition Width="auto" />
-                            <ColumnDefinition Width="30" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock
-                            Style="{StaticResource CommFieldLabelStyle}"
-                            Text="服务端口" />
-                        <TextBox
-                            Grid.Column="2"
-                            Style="{StaticResource CommFieldTextBoxStyle}"
-                            Text="{Binding RunParameters.Sever_Socket_Port, UpdateSourceTrigger=PropertyChanged}" />
-                    </Grid>
-                </StackPanel>
-            </ScrollViewer>
+                                <View:Toggle_Field_Row DataContext="{Binding WeldState}" />
+
+                                <Grid Height="35" Margin="0,8,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="85" />
+                                        <ColumnDefinition />
+                                        <ColumnDefinition Width="30" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock
+                                        Grid.Column="0"
+                                        Style="{StaticResource CommFieldLabelStyle}"
+                                        Text="本机IP" />
+                                    <ComboBox
+                                        Grid.Column="1"
+                                        HorizontalContentAlignment="Left"
+                                        VerticalContentAlignment="Center"
+                                        BorderBrush="{DynamicResource 全局_按钮_黑颜色}"
+                                        BorderThickness="2"
+                                        IsDropDownOpen="False"
+                                        IsSynchronizedWithCurrentItem="True"
+                                        ItemsSource="{Binding RobotSocket.Local_IP_UI}"
+                                        SelectedIndex="0"
+                                        Style="{DynamicResource Data_ComboBoxStyle}">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock
+                                                    Padding="0,4,0,4"
+                                                    FontFamily="{DynamicResource 全局_文字_数字字体}"
+                                                    FontSize="15"
+                                                    Foreground="{DynamicResource 全局_按钮_黑颜色}"
+                                                    Text="{Binding}"
+                                                    TextTrimming="CharacterEllipsis" />
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                </Grid>
+
+                                <Grid Height="35" Margin="0,8,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="85" />
+                                        <ColumnDefinition />
+                                        <ColumnDefinition Width="30" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock
+                                        Grid.Column="0"
+                                        Style="{StaticResource CommFieldLabelStyle}"
+                                        Text="服务端口" />
+                                    <TextBox
+                                        Grid.Column="1"
+                                        Style="{StaticResource CommFieldTextBoxStyle}"
+                                        Text="{Binding RunParameters.Sever_Socket_Port, UpdateSourceTrigger=PropertyChanged}" />
+                                </Grid>
+
+                                <View:Slider_Field_Row DataContext="{Binding SaveCycleField}" />
+
+                                <!--  机器人监听服务状态与启停卡片（与 Wi-Fi 保活及仿真相机卡片保持统一风格）  -->
+                                <Border
+                                    Margin="0,8,30,0"
+                                    Padding="12,10"
+                                    Background="#F7F9FB"
+                                    BorderBrush="#CBD5E1"
+                                    BorderThickness="1"
+                                    CornerRadius="8">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                            <StackPanel Orientation="Horizontal">
+                                                <Ellipse
+                                                    Width="8"
+                                                    Height="8"
+                                                    Margin="0,0,6,0"
+                                                    VerticalAlignment="Center">
+                                                    <Ellipse.Style>
+                                                        <Style TargetType="Ellipse">
+                                                            <Setter Property="Fill" Value="#8793A2" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding RobotSocket.Sever_IsRuning}" Value="True">
+                                                                    <Setter Property="Fill" Value="#2C8659" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Ellipse.Style>
+                                                </Ellipse>
+                                                <TextBlock
+                                                    VerticalAlignment="Center"
+                                                    FontFamily="{DynamicResource 全局_文字_中文字体}"
+                                                    FontSize="13"
+                                                    FontWeight="SemiBold"
+                                                    Foreground="#2A3C55">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Text" Value="机器人监听服务已停止" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding RobotSocket.Sever_IsRuning}" Value="True">
+                                                                    <Setter Property="Text" Value="机器人监听服务运行中" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </StackPanel>
+                                            <TextBlock
+                                                Margin="0,4,0,0"
+                                                FontFamily="Consolas, Microsoft YaHei UI"
+                                                FontSize="11.5"
+                                                Foreground="#65758A"
+                                                Text="{Binding RunParameters.Sever_Socket_Port, StringFormat={}本机监听端口：{0}}" />
+                                        </StackPanel>
+                                        <CheckBox
+                                            x:Name="RobotServerToggleButton"
+                                            Grid.Column="1"
+                                            Width="96"
+                                            Height="32"
+                                            VerticalAlignment="Center"
+                                            d:IsChecked="True"
+                                            Background="{DynamicResource 全局_按钮_蓝颜色}"
+                                            Command="{Binding ToggleServerCommand}"
+                                            IsChecked="{Binding RobotSocket.Sever_IsRuning}"
+                                            Style="{DynamicResource CheckBoxStyle1}"
+                                            ToolTip="启停本机机器人 Socket 监听服务">
+                                            <TextBlock
+                                                HorizontalAlignment="Center"
+                                                VerticalAlignment="Center"
+                                                FontFamily="{DynamicResource 全局_文字_中文字体}"
+                                                FontSize="12.5"
+                                                FontWeight="SemiBold"
+                                                Foreground="{DynamicResource 全局_按钮_白颜色}">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Text" Value="开启服务" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding RobotSocket.Sever_IsRuning}" Value="True">
+                                                                <Setter Property="Text" Value="关闭服务" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </CheckBox>
+                                    </Grid>
+                                </Border>
+                            </StackPanel>
+
+                            <!--  1: 看板连接  -->
+                            <StackPanel x:Name="KanbanSectionPanel" Orientation="Vertical">
+                                <StackPanel.Style>
+                                    <Style TargetType="StackPanel">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SelectedSectionIndex}" Value="1">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </StackPanel.Style>
+                                <TextBlock Style="{StaticResource SettingsPopupSectionTitleStyle}" Text="看板连接" />
+                                <TextBlock Style="{StaticResource SettingsPopupSectionSubtitleStyle}" Text="设置 OEE 汇总看板服务器地址、上报间隔与连接/回执超时" />
+                                <Border Style="{StaticResource SettingsPopupSectionDividerStyle}" />
+
+                                <Grid Height="35" Margin="0,8,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="85" />
+                                        <ColumnDefinition />
+                                        <ColumnDefinition Width="30" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock
+                                        Grid.Column="0"
+                                        Style="{StaticResource CommFieldLabelStyle}"
+                                        Text="看板IP" />
+                                    <TextBox
+                                        Grid.Column="1"
+                                        Style="{StaticResource CommFieldTextBoxStyle}"
+                                        Text="{Binding RunParameters.Sever_Mes_Info_IP, UpdateSourceTrigger=PropertyChanged}" />
+                                </Grid>
+
+                                <Grid Height="35" Margin="0,8,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="85" />
+                                        <ColumnDefinition />
+                                        <ColumnDefinition Width="30" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock
+                                        Grid.Column="0"
+                                        Style="{StaticResource CommFieldLabelStyle}"
+                                        Text="看板端口" />
+                                    <TextBox
+                                        Grid.Column="1"
+                                        Style="{StaticResource CommFieldTextBoxStyle}"
+                                        Text="{Binding RunParameters.Sever_Mes_Info_Port, UpdateSourceTrigger=PropertyChanged}" />
+                                </Grid>
+
+                                <View:Slider_Field_Row DataContext="{Binding KanbanUpdateField}" />
+                                <View:Slider_Field_Row DataContext="{Binding ConnectTimeoutField}" />
+                                <View:Slider_Field_Row DataContext="{Binding KanbanTimeoutField}" />
+                            </StackPanel>
+
+                            <!--  2: Wi-Fi 保活  -->
+                            <StackPanel x:Name="WifiSectionPanel" Orientation="Vertical">
+                                <StackPanel.Style>
+                                    <Style TargetType="StackPanel">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SelectedSectionIndex}" Value="2">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </StackPanel.Style>
+                                <TextBlock Style="{StaticResource SettingsPopupSectionTitleStyle}" Text="Wi-Fi 重连" />
+                                <TextBlock Style="{StaticResource SettingsPopupSectionSubtitleStyle}" Text="联动看板 IP 的 Ping 状态，连续异常后自动开启并阶梯重连；保存即生效" />
+                                <Border Style="{StaticResource SettingsPopupSectionDividerStyle}" />
+
+                                <View:Toggle_Field_Row DataContext="{Binding Wifi.AutoReconnectField}" />
+
+                                <Grid Height="35" Margin="0,8,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="85" />
+                                        <ColumnDefinition />
+                                        <ColumnDefinition Width="30" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock
+                                        Grid.Column="0"
+                                        Style="{StaticResource CommFieldLabelStyle}"
+                                        Text="目标Wi-Fi" />
+                                    <ComboBox
+                                        x:Name="WifiTargetSsidComboBox"
+                                        Grid.Column="1"
+                                        FontFamily="{DynamicResource 全局_文字_数字字体}"
+                                        FontSize="15"
+                                        ItemsSource="{Binding Wifi.AvailableSsidOptions}"
+                                        Style="{StaticResource Editable_Data_ComboBoxStyle}"
+                                        Text="{Binding Wifi.SelectedTargetSsid, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                        ToolTip="选择或输入强关联目标 SSID（默认 HG_PD，使用系统已保存配置）">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock
+                                                    Padding="0,4,0,4"
+                                                    FontFamily="{DynamicResource 全局_文字_数字字体}"
+                                                    FontSize="14"
+                                                    Foreground="{DynamicResource 全局_按钮_黑颜色}"
+                                                    Text="{Binding}"
+                                                    TextTrimming="CharacterEllipsis" />
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                </Grid>
+
+                                <Grid Height="35" Margin="0,8,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="85" />
+                                        <ColumnDefinition />
+                                        <ColumnDefinition Width="30" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock
+                                        Grid.Column="0"
+                                        Style="{StaticResource CommFieldLabelStyle}"
+                                        Text="无线网卡" />
+                                    <ComboBox
+                                        x:Name="WifiAdapterComboBox"
+                                        Grid.Column="1"
+                                        HorizontalContentAlignment="Left"
+                                        VerticalContentAlignment="Center"
+                                        BorderBrush="{DynamicResource 全局_按钮_黑颜色}"
+                                        BorderThickness="2"
+                                        IsDropDownOpen="False"
+                                        ItemsSource="{Binding Wifi.AvailableAdapterOptions}"
+                                        SelectedItem="{Binding Wifi.SelectedAdapterOption, Mode=TwoWay}"
+                                        Style="{DynamicResource Data_ComboBoxStyle}"
+                                        ToolTip="默认自动识别无线网卡，多无线网卡场景可手动指定，绝不触碰有线网口">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock
+                                                    Padding="0,4,0,4"
+                                                    FontFamily="{DynamicResource 全局_文字_中文字体}"
+                                                    FontSize="14"
+                                                    Foreground="{DynamicResource 全局_按钮_黑颜色}"
+                                                    Text="{Binding}"
+                                                    TextTrimming="CharacterEllipsis" />
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                </Grid>
+
+                                <View:Slider_Field_Row DataContext="{Binding Wifi.FailureThresholdField}" />
+
+                                <!--  实时无线状态与手动重连/刷新操作卡片（沿用仿真设置相机卡片三段布局，避免状态文字被截断）  -->
+                                <Border
+                                    Margin="0,8,30,0"
+                                    Padding="12,10"
+                                    Background="#F7F9FB"
+                                    BorderBrush="#CBD5E1"
+                                    BorderThickness="1"
+                                    CornerRadius="8">
+                                    <StackPanel>
+                                        <StackPanel Orientation="Horizontal">
+                                            <Ellipse
+                                                Width="8"
+                                                Height="8"
+                                                Margin="0,0,6,0"
+                                                VerticalAlignment="Center">
+                                                <Ellipse.Style>
+                                                    <Style TargetType="Ellipse">
+                                                        <Setter Property="Fill" Value="#8793A2" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Wifi.VisualState}" Value="{x:Static ViewModel:WifiVisualState.Healthy}">
+                                                                <Setter Property="Fill" Value="#2C8659" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding Wifi.VisualState}" Value="{x:Static ViewModel:WifiVisualState.Degraded}">
+                                                                <Setter Property="Fill" Value="#D49A2E" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding Wifi.VisualState}" Value="{x:Static ViewModel:WifiVisualState.Recovering}">
+                                                                <Setter Property="Fill" Value="#3979A8" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding Wifi.VisualState}" Value="{x:Static ViewModel:WifiVisualState.Failed}">
+                                                                <Setter Property="Fill" Value="#BD5141" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Ellipse.Style>
+                                            </Ellipse>
+                                            <TextBlock
+                                                VerticalAlignment="Center"
+                                                FontFamily="{DynamicResource 全局_文字_中文字体}"
+                                                FontSize="13"
+                                                FontWeight="SemiBold"
+                                                Foreground="#2A3C55"
+                                                Text="{Binding Wifi.StatusHeadline}" />
+                                            <Border
+                                                Margin="8,0,0,0"
+                                                Padding="6,1"
+                                                VerticalAlignment="Center"
+                                                Background="#EEF2F6"
+                                                BorderBrush="#D5DCE4"
+                                                BorderThickness="1"
+                                                CornerRadius="4"
+                                                ToolTip="{Binding Wifi.PrivilegeToolTip}">
+                                                <TextBlock
+                                                    FontFamily="{DynamicResource 全局_文字_中文字体}"
+                                                    FontSize="11"
+                                                    Foreground="#52657A"
+                                                    Text="{Binding Wifi.PrivilegeHintText}" />
+                                            </Border>
+                                        </StackPanel>
+                                        <TextBlock
+                                            Margin="0,5,0,0"
+                                            FontFamily="Consolas, Microsoft YaHei UI"
+                                            FontSize="11.5"
+                                            Foreground="#65758A"
+                                            Text="{Binding Wifi.StatusDetailText}"
+                                            TextWrapping="Wrap" />
+                                        <StackPanel Margin="0,9,0,0" Orientation="Horizontal">
+                                            <Button
+                                                x:Name="WifiManualReconnectButton"
+                                                Height="30"
+                                                Padding="12,0"
+                                                Background="{DynamicResource 全局_按钮_蓝颜色}"
+                                                Command="{Binding Wifi.ManualReconnectCommand}"
+                                                Content="{Binding Wifi.ManualButtonText}"
+                                                Style="{StaticResource SettingsPopupInlineActionButtonStyle}" />
+                                            <Button
+                                                x:Name="WifiRefreshDiscoveryButton"
+                                                Height="30"
+                                                Margin="8,0,0,0"
+                                                Padding="12,0"
+                                                Command="{Binding Wifi.RefreshDiscoveryCommand}"
+                                                Content="刷新 Wi-Fi"
+                                                Style="{StaticResource SettingsPopupInlineActionButtonStyle}"
+                                                ToolTip="重新读取本机已保存的 Windows Wi-Fi 配置与无线网卡列表" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </Grid>
+                    </ScrollViewer>
+                </Border>
+            </Grid>
         </Border>
 
         <Border Grid.Row="2" Style="{StaticResource SettingsPopupFooterBorderStyle}">
             <Grid Margin="22,8">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
-                <CheckBox
-                    Grid.Column="0"
-                    Width="100"
-                    Height="36"
-                    d:IsChecked="True"
-                    Background="{DynamicResource 全局_按钮_蓝颜色}"
-                    Command="{Binding ToggleServerCommand}"
-                    IsChecked="{Binding RobotSocket.Sever_IsRuning}"
-                    Style="{DynamicResource CheckBoxStyle1}">
-                    <TextBlock
-                        HorizontalAlignment="Center"
-                        VerticalAlignment="Center"
-                        FontFamily="{DynamicResource 全局_文字_中文字体}"
-                        FontSize="13"
-                        FontWeight="SemiBold"
-                        Foreground="{DynamicResource 全局_按钮_白颜色}">
-                        <TextBlock.Style>
-                            <Style TargetType="TextBlock">
-                                <Setter Property="Text" Value="开启服务" />
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding RobotSocket.Sever_IsRuning}" Value="True">
-                                        <Setter Property="Text" Value="关闭服务" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
-                </CheckBox>
-
                 <TextBlock
-                    Grid.Column="1"
-                    Margin="18,0"
+                    Grid.Column="0"
+                    Margin="0,0,16,0"
                     Style="{StaticResource SettingsPopupFooterHintStyle}"
-                    Text="参数调整后点击保存，重启软件后生效" />
+                    Text="端口参数调整后重启生效；Wi-Fi 设置保存后立即生效"
+                    TextTrimming="CharacterEllipsis" />
 
                 <Button
-                    Grid.Column="3"
+                    Grid.Column="1"
                     Command="{Binding SaveCommand}"
                     Content="保存参数"
                     Style="{StaticResource SettingsPopupSaveButtonStyle}" />

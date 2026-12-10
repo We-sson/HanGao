@@ -1,42 +1,65 @@
 using System.Diagnostics;
-using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Robot_Info_Mes.Model;
+using Robot_Info_Mes.Services.WifiControl;
 using Roboto_Socket_Library;
 using Roboto_Socket_Library.Model;
 using static Roboto_Socket_Library.Model.Roboto_Socket_Model;
 
 namespace Robot_Info_Mes.ViewModel
 {
-    /// <summary>机器人通信监听、Client→Server 看板上报循环、Ping 可达性监控与通信参数设置功能对象。</summary>
+    /// <summary>机器人通信监听、Client→Server 看板上报循环、Ping 与 Wi-Fi 保活监控及通信参数设置功能对象。</summary>
     public sealed class CommunicationFeature : ObservableObject
     {
         private readonly File_Int_Model _configuration;
         private readonly ProductionFeature _production;
         private readonly MonitorFeature _monitor;
         private readonly Action _saveGlobalSettings;
+        private readonly CancellationTokenSource _lifecycleCts = new();
+        private readonly SemaphoreSlim _kanbanWakeSignal = new(0, 1);
 
-        // 看板上报与 Ping 监控各自只允许启动一个后台循环。
+        // 看板上报与 Ping/Wi-Fi 监控各自只允许启动一个后台循环。
         private int _kanbanUploadLoopStarted;
         private int _kanbanPingLoopStarted;
         private long _kanbanRequestStartedTimestamp;
+        private int _selectedSectionIndex;
 
-        /// <summary>初始化通信运行模型、设置行视图模型与监听启停/保存命令。</summary>
+        /// <summary>初始化通信运行模型、Wi-Fi 保活模块、设置行视图模型与监听启停/保存命令。</summary>
         public CommunicationFeature(
             File_Int_Model configuration,
             Socket_Robot_Info_Parameters_Model robotSocket,
             ProductionFeature production,
             MonitorFeature monitor,
             Action saveGlobalSettings)
+            : this(configuration, robotSocket, production, monitor, saveGlobalSettings, wifiControl: null, wifiTiming: null)
+        {
+        }
+
+        /// <summary>支持注入自定义 Wi-Fi 控制服务与时间参数的内部构造，供自动化测试隔离系统网卡操作。</summary>
+        internal CommunicationFeature(
+            File_Int_Model configuration,
+            Socket_Robot_Info_Parameters_Model robotSocket,
+            ProductionFeature production,
+            MonitorFeature monitor,
+            Action saveGlobalSettings,
+            IWifiControlService? wifiControl,
+            WifiTimingOptions? wifiTiming = null)
         {
             _configuration = configuration;
             RobotSocket = robotSocket;
             _production = production;
             _monitor = monitor;
             _saveGlobalSettings = saveGlobalSettings;
+            Wifi = new WifiReconnectFeature(
+                configuration,
+                wifiControl ?? new WindowsWifiControlService(),
+                monitor.AddLog,
+                saveGlobalSettings,
+                WakeKanbanUploadLoop,
+                wifiTiming);
 
             WeldState = new ToggleSettingField(
                 "焊接开关",
@@ -50,25 +73,25 @@ namespace Robot_Info_Mes.ViewModel
                 "保存时间", "秒", 0.1, 10, 0.1,
                 () => RunParameters.File_Save_Cycle_Time,
                 v => RunParameters.File_Save_Cycle_Time = v,
-                RunParameters, nameof(Mes_Run_Parameters_Model.File_Save_Cycle_Time), "{0:F1}", 80);
+                RunParameters, nameof(Mes_Run_Parameters_Model.File_Save_Cycle_Time), "{0:F1}", 85);
 
             KanbanUpdateField = new SliderSettingField(
                 "看板更新", "秒", 0.1, 10, 0.1,
                 () => RunParameters.Sever_Cycle_Update_Time,
                 v => RunParameters.Sever_Cycle_Update_Time = v,
-                RunParameters, nameof(Mes_Run_Parameters_Model.Sever_Cycle_Update_Time), "{0:F1}", 80);
+                RunParameters, nameof(Mes_Run_Parameters_Model.Sever_Cycle_Update_Time), "{0:F1}", 85);
 
             ConnectTimeoutField = new SliderSettingField(
                 "连接超时", "秒", 0.5, 10, 0.5,
                 () => RunParameters.Mes_Server_Connect_Time,
                 v => RunParameters.Mes_Server_Connect_Time = v,
-                RunParameters, nameof(Mes_Run_Parameters_Model.Mes_Server_Connect_Time), "{0:F1}", 80);
+                RunParameters, nameof(Mes_Run_Parameters_Model.Mes_Server_Connect_Time), "{0:F1}", 85);
 
             KanbanTimeoutField = new SliderSettingField(
                 "看板超时", "秒", 0.1, 10, 0.1,
                 () => RunParameters.Mes_Server_Info_Rece_Time,
                 v => RunParameters.Mes_Server_Info_Rece_Time = v,
-                RunParameters, nameof(Mes_Run_Parameters_Model.Mes_Server_Info_Rece_Time), "{0:F1}", 80);
+                RunParameters, nameof(Mes_Run_Parameters_Model.Mes_Server_Info_Rece_Time), "{0:F1}", 85);
 
             ToggleServerCommand = new RelayCommand(ToggleRobotServer);
             SaveCommand = new RelayCommand(_saveGlobalSettings);
@@ -82,6 +105,28 @@ namespace Robot_Info_Mes.ViewModel
 
         /// <summary>Client 连接 Server 所需的 Socket 客户端及发送状态。</summary>
         public Socket_Mes_Info_Parameters_Model KanbanClient { get; } = new();
+
+        /// <summary>采集端 Wi-Fi 强关联检测、Ping 联动防抖与阶梯恢复功能对象。</summary>
+        public WifiReconnectFeature Wifi { get; }
+
+        /// <summary>通信设置左侧二级分类菜单当前选中索引（0 机器人通信 / 1 看板连接 / 2 Wi-Fi 保活）；切入 Wi-Fi 页时自动刷新列表。</summary>
+        public int SelectedSectionIndex
+        {
+            get => _selectedSectionIndex;
+            set
+            {
+                int clamped = Math.Clamp(value, 0, 2);
+                if (!SetProperty(ref _selectedSectionIndex, clamped))
+                {
+                    return;
+                }
+
+                if (clamped == 2)
+                {
+                    Wifi.RefreshWirelessDiscovery();
+                }
+            }
+        }
 
         /// <summary>只读显示机器人 $OUT[1] 的焊接输出状态行。</summary>
         public ToggleSettingField WeldState { get; }
@@ -126,7 +171,20 @@ namespace Robot_Info_Mes.ViewModel
                 });
         }
 
-        /// <summary>注册看板客户端回调并启动 ICMP Ping 检测和业务上报循环。</summary>
+        /// <summary>停止看板上报、Ping 监控及正在等待的 Wi-Fi 恢复流程。</summary>
+        public void Stop()
+        {
+            Wifi.Stop();
+            try
+            {
+                _lifecycleCts.Cancel();
+            }
+            catch
+            {
+            }
+        }
+
+        /// <summary>注册看板客户端回调并启动统一的 Ping/Wi-Fi 监控和业务上报循环。</summary>
         public void StartKanbanSync()
         {
             KanbanClient.Socket_Client.Mes_Receive_Info_Data_Delegate = HandleKanbanResponse;
@@ -175,8 +233,9 @@ namespace Robot_Info_Mes.ViewModel
 
             try
             {
-                // 清理失效连接后，StartKanbanUploadLoop 下一轮会重新调用 Connect。
+                // 清理失效连接后，StartKanbanUploadLoop 下一轮会重新调用 Connect，并提前唤醒 Ping 联动检测。
                 KanbanClient.Socket_Client.DisconnectClient();
+                Wifi.NotifyKanbanFailure();
                 _monitor.AddLog(_log);
             }
             catch (Exception exception)
@@ -210,7 +269,7 @@ namespace Robot_Info_Mes.ViewModel
             }
         }
 
-        /// <summary>启动 Client→Server 的长驻上报循环；每轮等待业务回执，失败后按 1～5 秒退避重连。</summary>
+        /// <summary>启动 Client→Server 的长驻上报循环；每轮等待业务回执，失败后按 1～5 秒退避重连并联动唤醒 Ping 检测。</summary>
         private void StartKanbanUploadLoop()
         {
             if (Interlocked.Exchange(ref _kanbanUploadLoopStarted, 1) != 0)
@@ -218,11 +277,13 @@ namespace Robot_Info_Mes.ViewModel
                 return;
             }
 
+            CancellationToken token = _lifecycleCts.Token;
+
             // 网络等待和重连不能占用 UI 线程，因此使用后台任务承载整个生命周期。
             _ = Task.Run(async () =>
             {
                 int consecutiveFailures = 0;
-                while (true)
+                while (!token.IsCancellationRequested)
                 {
                     try
                     {
@@ -244,7 +305,8 @@ namespace Robot_Info_Mes.ViewModel
                             {
                                 KanbanClient.Socket_Client_Type_State = Socket_Robot_Type_Enum.Error;
                                 consecutiveFailures++;
-                                await Task.Delay(GetReconnectDelayMilliseconds(consecutiveFailures)).ConfigureAwait(false);
+                                Wifi.NotifyKanbanFailure();
+                                await WaitForKanbanNextTickAsync(GetReconnectDelayMilliseconds(consecutiveFailures), token).ConfigureAwait(false);
                                 continue;
                             }
                         }
@@ -266,14 +328,19 @@ namespace Robot_Info_Mes.ViewModel
                         {
                             client.DisconnectClient();
                             consecutiveFailures++;
-                            await Task.Delay(GetReconnectDelayMilliseconds(consecutiveFailures)).ConfigureAwait(false);
+                            Wifi.NotifyKanbanFailure();
+                            await WaitForKanbanNextTickAsync(GetReconnectDelayMilliseconds(consecutiveFailures), token).ConfigureAwait(false);
                             continue;
                         }
 
                         consecutiveFailures = 0;
-                        await Task.Delay(SocketListenerUtility.SecondsToMilliseconds(
-                            RunParameters.Sever_Cycle_Update_Time,
-                            2000)).ConfigureAwait(false);
+                        await WaitForKanbanNextTickAsync(
+                            SocketListenerUtility.SecondsToMilliseconds(RunParameters.Sever_Cycle_Update_Time, 2000),
+                            token).ConfigureAwait(false);
+                    }
+                    catch (OperationCanceledException) when (token.IsCancellationRequested)
+                    {
+                        break;
                     }
                     catch (Exception ex)
                     {
@@ -281,13 +348,14 @@ namespace Robot_Info_Mes.ViewModel
                             $"Error:KANBAN_LOOP,阶段=上报循环，原因：{ex.Message}",
                             KanbanClient.Socket_Client.Socket_Client);
                         consecutiveFailures++;
-                        await Task.Delay(GetReconnectDelayMilliseconds(consecutiveFailures)).ConfigureAwait(false);
+                        Wifi.NotifyKanbanFailure();
+                        await WaitForKanbanNextTickAsync(GetReconnectDelayMilliseconds(consecutiveFailures), token).ConfigureAwait(false);
                     }
                 }
-            });
+            }, CancellationToken.None);
         }
 
-        /// <summary>每两秒检测一次看板主机的 ICMP 可达性；该结果不参与 TCP/业务状态判定。</summary>
+        /// <summary>每两秒执行一次统一的 ICMP Ping 与 Wi-Fi 状态检测，并在 Ping 连续异常达阈值时触发阶梯重连。</summary>
         private void StartPingMonitor()
         {
             if (Interlocked.Exchange(ref _kanbanPingLoopStarted, 1) != 0)
@@ -295,32 +363,80 @@ namespace Robot_Info_Mes.ViewModel
                 return;
             }
 
+            CancellationToken token = _lifecycleCts.Token;
+
             _ = Task.Run(async () =>
             {
-                while (true)
+                while (!token.IsCancellationRequested)
                 {
-                    bool reachable = false;
-                    string displayText = "不可达";
-                    string target = RunParameters.Sever_Mes_Info_IP;
-
                     try
                     {
-                        using Ping ping = new();
-                        PingReply reply = await ping.SendPingAsync(target, 1000).ConfigureAwait(false);
-                        reachable = reply.Status == IPStatus.Success;
-                        displayText = reachable
-                            ? $"{reply.RoundtripTime} ms"
-                            : reply.Status == IPStatus.TimedOut ? "超时" : "不可达";
-                    }
-                    catch
-                    {
-                        // ICMP 可能被防火墙禁用；只更新独立 Ping 指标，不改变看板业务通讯状态。
-                    }
+                        await Wifi.RunUnifiedPingCycleAsync(
+                            RunParameters.Sever_Mes_Info_IP,
+                            IsKanbanTcpRecentlyHealthy,
+                            result => UpdatePingState(result.IsReachable, result.DisplayText),
+                            token).ConfigureAwait(false);
 
-                    UpdatePingState(reachable, displayText);
-                    await Task.Delay(2000).ConfigureAwait(false);
+                        await Wifi.WaitForNextPingSlotAsync(token).ConfigureAwait(false);
+                    }
+                    catch (OperationCanceledException) when (token.IsCancellationRequested)
+                    {
+                        break;
+                    }
+                    catch (Exception ex)
+                    {
+                        _monitor.AddLog($"Ping/Wi-Fi 巡检周期异常：{ex.Message}");
+                        try
+                        {
+                            await Task.Delay(2000, token).ConfigureAwait(false);
+                        }
+                        catch (OperationCanceledException)
+                        {
+                            break;
+                        }
+                    }
                 }
-            });
+            }, CancellationToken.None);
+        }
+
+        /// <summary>判断看板业务 TCP 链路近期是否正常收发，用于在已连目标 SSID 时抑制主机禁 Ping 误触。</summary>
+        private bool IsKanbanTcpRecentlyHealthy()
+        {
+            if (KanbanClient.Socket_Client_Type_State is not (Socket_Robot_Type_Enum.Ready or Socket_Robot_Type_Enum.Working))
+            {
+                return false;
+            }
+
+            if (KanbanClient.Last_Response_Time is not { } lastResponse)
+            {
+                return false;
+            }
+
+            double cycleSeconds = RunParameters.Sever_Cycle_Update_Time;
+            double graceSeconds = double.IsFinite(cycleSeconds) && cycleSeconds > 0
+                ? Math.Max(15.0, cycleSeconds * 3.0)
+                : 15.0;
+            return (DateTime.Now - lastResponse).TotalSeconds <= graceSeconds;
+        }
+
+        /// <summary>Wi-Fi 恢复成功后立即唤醒正在退避等待中的看板上报循环。</summary>
+        private void WakeKanbanUploadLoop()
+        {
+            try
+            {
+                _kanbanWakeSignal.Release();
+            }
+            catch (SemaphoreFullException)
+            {
+            }
+        }
+
+        /// <summary>等待看板上报下一轮间隔，允许在 Wi-Fi 恢复或退出时提前结束等待。</summary>
+        private async Task WaitForKanbanNextTickAsync(int delayMilliseconds, CancellationToken cancellationToken)
+        {
+            _ = await _kanbanWakeSignal
+                .WaitAsync(Math.Max(100, delayMilliseconds), cancellationToken)
+                .ConfigureAwait(false);
         }
 
         /// <summary>回到 UI 线程刷新看板主机 ICMP 可达状态与延迟文案。</summary>

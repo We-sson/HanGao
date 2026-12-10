@@ -505,7 +505,7 @@
                     </StackPanel>
                 </Border>
 
-                <!--  右区：S1 精简通讯状态胶囊 + 点击展开完整 6 项明细弹层  -->
+                <!--  右区：S1 精简通讯状态胶囊（含 Wi-Fi 状态）+ 非阻塞 Wi-Fi 告警提示浮层 + 完整 7 项明细弹层  -->
                 <StackPanel
                     Grid.Column="2"
                     Margin="0,0,12,0"
@@ -516,8 +516,71 @@
                         x:Name="StatusCapsuleButton"
                         IsChecked="{Binding Topbar.IsStatusDetailOpen, Mode=TwoWay}"
                         Style="{StaticResource StatusCapsuleToggleStyle}"
-                        ToolTip="点击查看看板、Ping、Modbus 与 SCADA 完整通讯明细">
+                        ToolTip="点击查看 Wi-Fi、看板、Ping、Modbus 与 SCADA 完整通讯明细">
                         <StackPanel Orientation="Horizontal">
+                            <!--  Wi-Fi 强关联状态  -->
+                            <Ellipse
+                                Width="8"
+                                Height="8"
+                                Margin="0,0,6,0"
+                                VerticalAlignment="Center">
+                                <Ellipse.Style>
+                                    <Style TargetType="Ellipse">
+                                        <Setter Property="Fill" Value="#8793A2" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Communication.Wifi.VisualState}" Value="{x:Static vm:WifiVisualState.Healthy}">
+                                                <Setter Property="Fill" Value="#2C8659" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Communication.Wifi.VisualState}" Value="{x:Static vm:WifiVisualState.Degraded}">
+                                                <Setter Property="Fill" Value="#D49A2E" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Communication.Wifi.VisualState}" Value="{x:Static vm:WifiVisualState.Recovering}">
+                                                <Setter Property="Fill" Value="#3979A8" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Communication.Wifi.VisualState}" Value="{x:Static vm:WifiVisualState.Failed}">
+                                                <Setter Property="Fill" Value="#BD5141" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Ellipse.Style>
+                            </Ellipse>
+                            <TextBlock
+                                x:Name="WifiCapsuleTextBlock"
+                                MaxWidth="106"
+                                VerticalAlignment="Center"
+                                FontFamily="{DynamicResource 全局_文字_中文字体}"
+                                FontSize="12"
+                                FontWeight="SemiBold"
+                                Text="{Binding Communication.Wifi.CapsuleText}"
+                                TextTrimming="CharacterEllipsis">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Foreground" Value="#65758A" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Communication.Wifi.VisualState}" Value="{x:Static vm:WifiVisualState.Healthy}">
+                                                <Setter Property="Foreground" Value="#286E4A" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Communication.Wifi.VisualState}" Value="{x:Static vm:WifiVisualState.Degraded}">
+                                                <Setter Property="Foreground" Value="#946814" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Communication.Wifi.VisualState}" Value="{x:Static vm:WifiVisualState.Recovering}">
+                                                <Setter Property="Foreground" Value="#3979A8" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Communication.Wifi.VisualState}" Value="{x:Static vm:WifiVisualState.Failed}">
+                                                <Setter Property="Foreground" Value="#A14335" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+
+                            <Border
+                                Width="1"
+                                Height="14"
+                                Margin="9,0"
+                                VerticalAlignment="Center"
+                                Background="#DDE3E9" />
+
                             <!--  看板连接 + Ping  -->
                             <Ellipse
                                 Width="8"
@@ -655,16 +718,121 @@
                         </StackPanel>
                     </ToggleButton>
 
-                    <!--  完整 6 项通讯明细卡片 Popover（零信息丢失）  -->
+                    <!--  Wi-Fi 异常防抖 / 阶梯重连 / 恢复结果非阻塞提示浮层（Popup 独立 HWND，确保浮于三维视口上方且不占主工作区高度）  -->
+                    <Popup
+                        x:Name="WifiAlertPopup"
+                        AllowsTransparency="True"
+                        DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}"
+                        HorizontalOffset="-110"
+                        Placement="Bottom"
+                        PlacementTarget="{Binding ElementName=StatusCapsuleButton}"
+                        PopupAnimation="Fade"
+                        StaysOpen="True"
+                        VerticalOffset="6">
+                        <Popup.IsOpen>
+                            <MultiBinding Converter="{StaticResource WifiAlertPopupOpenConverter}" Mode="OneWay">
+                                <Binding Mode="OneWay" Path="Communication.Wifi.IsAlertBannerVisible" />
+                                <Binding Mode="OneWay" Path="Topbar.IsStatusDetailOpen" />
+                                <Binding Mode="OneWay" Path="WindowState" RelativeSource="{RelativeSource AncestorType=Window}" />
+                                <Binding Mode="OneWay" Path="IsVisible" RelativeSource="{RelativeSource AncestorType=Window}" />
+                                <Binding Mode="OneWay" Path="IsActive" RelativeSource="{RelativeSource AncestorType=Window}" />
+                            </MultiBinding>
+                        </Popup.IsOpen>
+                        <Border
+                            MaxWidth="420"
+                            Padding="12,9"
+                            CornerRadius="10"
+                            Effect="{DynamicResource 全局背景阴影}">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Setter Property="Background" Value="#F4F7FA" />
+                                    <Setter Property="BorderBrush" Value="#3979A8" />
+                                    <Setter Property="BorderThickness" Value="2" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Communication.Wifi.AlertSeverity}" Value="{x:Static vm:WifiAlertSeverity.Warning}">
+                                            <Setter Property="Background" Value="#FFF9EC" />
+                                            <Setter Property="BorderBrush" Value="#D49A2E" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Communication.Wifi.AlertSeverity}" Value="{x:Static vm:WifiAlertSeverity.Error}">
+                                            <Setter Property="Background" Value="#FDF1EF" />
+                                            <Setter Property="BorderBrush" Value="#BD5141" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Communication.Wifi.AlertSeverity}" Value="{x:Static vm:WifiAlertSeverity.Success}">
+                                            <Setter Property="Background" Value="#EFF8F3" />
+                                            <Setter Property="BorderBrush" Value="#2C8659" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Ellipse
+                                    Grid.Column="0"
+                                    Width="9"
+                                    Height="9"
+                                    Margin="0,4,8,0"
+                                    VerticalAlignment="Top">
+                                    <Ellipse.Style>
+                                        <Style TargetType="Ellipse">
+                                            <Setter Property="Fill" Value="#3979A8" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Communication.Wifi.AlertSeverity}" Value="{x:Static vm:WifiAlertSeverity.Warning}">
+                                                    <Setter Property="Fill" Value="#D49A2E" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding Communication.Wifi.AlertSeverity}" Value="{x:Static vm:WifiAlertSeverity.Error}">
+                                                    <Setter Property="Fill" Value="#BD5141" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding Communication.Wifi.AlertSeverity}" Value="{x:Static vm:WifiAlertSeverity.Success}">
+                                                    <Setter Property="Fill" Value="#2C8659" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Ellipse.Style>
+                                </Ellipse>
+                                <TextBlock
+                                    x:Name="WifiAlertBannerText"
+                                    Grid.Column="1"
+                                    VerticalAlignment="Center"
+                                    FontFamily="{DynamicResource 全局_文字_中文字体}"
+                                    FontSize="12.5"
+                                    FontWeight="SemiBold"
+                                    Foreground="#2A3C55"
+                                    Text="{Binding Communication.Wifi.AlertMessage}"
+                                    TextWrapping="Wrap" />
+                                <Button
+                                    Grid.Column="2"
+                                    Width="22"
+                                    Height="22"
+                                    Margin="8,0,0,0"
+                                    VerticalAlignment="Top"
+                                    Background="Transparent"
+                                    BorderThickness="0"
+                                    Command="{Binding Communication.Wifi.DismissAlertCommand}"
+                                    Content="×"
+                                    Cursor="Hand"
+                                    FontSize="14"
+                                    FontWeight="Bold"
+                                    Foreground="#65758A"
+                                    ToolTip="关闭提示" />
+                            </Grid>
+                        </Border>
+                    </Popup>
+
+                    <!--  完整 7 项通讯与 Wi-Fi 明细卡片 Popover（零信息丢失）  -->
                     <Popup
                         x:Name="StatusDetailPopup"
                         DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}"
-                        HorizontalOffset="-165"
+                        HorizontalOffset="-120"
                         IsOpen="{Binding Topbar.IsStatusDetailOpen, Mode=TwoWay}"
                         PlacementTarget="{Binding ElementName=StatusCapsuleButton}"
                         Style="{StaticResource CommandBarPopupStyle}">
                         <Border
-                            Width="380"
+                            Width="396"
+                            MaxHeight="{Binding ActualHeight, ElementName=WorkspaceTabControl, Converter={StaticResource PopupMaxHeightConverter}}"
                             Background="{DynamicResource 全局_背景_白颜色}"
                             BorderBrush="{DynamicResource 全局_背景_蓝颜色}"
                             BorderThickness="3"
@@ -673,7 +841,7 @@
                             <Grid>
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
                                 </Grid.RowDefinitions>
 
                                 <Border
@@ -696,25 +864,31 @@
                                             FontFamily="{DynamicResource 全局_文字_中文字体}"
                                             FontSize="12"
                                             Foreground="#C6D2DF"
-                                            Text="完整 6 项明细" />
+                                            Text="完整 7 项明细" />
                                     </Grid>
                                 </Border>
 
-                                <Grid Grid.Row="1" Margin="10">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition />
-                                        <ColumnDefinition Width="8" />
-                                        <ColumnDefinition />
-                                    </Grid.ColumnDefinitions>
-                                    <Grid.RowDefinitions>
-                                        <RowDefinition Height="Auto" />
-                                        <RowDefinition Height="8" />
-                                        <RowDefinition Height="Auto" />
-                                        <RowDefinition Height="8" />
-                                        <RowDefinition Height="Auto" />
-                                        <RowDefinition Height="8" />
-                                        <RowDefinition Height="Auto" />
-                                    </Grid.RowDefinitions>
+                                <ScrollViewer
+                                    Grid.Row="1"
+                                    HorizontalScrollBarVisibility="Disabled"
+                                    VerticalScrollBarVisibility="Auto">
+                                    <Grid Margin="10">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition />
+                                            <ColumnDefinition Width="8" />
+                                            <ColumnDefinition />
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="8" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="8" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="8" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="8" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
 
                                     <!--  1. 看板连接状态  -->
                                     <Border
@@ -902,31 +1076,179 @@
                                         </StackPanel>
                                     </Border>
 
-                                    <!--  6. 本机监听地址  -->
-                                    <Border
-                                        Grid.Row="6"
-                                        Grid.Column="0"
-                                        Grid.ColumnSpan="3"
-                                        Style="{StaticResource StatusDetailCardStyle}"
-                                        ToolTip="{Binding Modbus.ModbusListeningAddressesToolTip}">
-                                        <Grid>
-                                            <TextBlock
-                                                HorizontalAlignment="Left"
-                                                VerticalAlignment="Center"
-                                                Style="{StaticResource StatusBarCaptionStyle}"
-                                                Text="本机监听地址" />
-                                            <TextBlock
-                                                HorizontalAlignment="Right"
-                                                VerticalAlignment="Center"
-                                                FontFamily="Consolas, Microsoft YaHei UI"
-                                                FontSize="13"
-                                                FontWeight="SemiBold"
-                                                Foreground="#3B4D63"
-                                                Text="{Binding Modbus.ModbusEndpointText, FallbackValue=—}"
-                                                TextTrimming="CharacterEllipsis" />
-                                        </Grid>
-                                    </Border>
-                                </Grid>
+                                        <!--  6. 本机监听地址  -->
+                                        <Border
+                                            Grid.Row="6"
+                                            Grid.Column="0"
+                                            Grid.ColumnSpan="3"
+                                            Style="{StaticResource StatusDetailCardStyle}"
+                                            ToolTip="{Binding Modbus.ModbusListeningAddressesToolTip}">
+                                            <Grid>
+                                                <TextBlock
+                                                    HorizontalAlignment="Left"
+                                                    VerticalAlignment="Center"
+                                                    Style="{StaticResource StatusBarCaptionStyle}"
+                                                    Text="本机监听地址" />
+                                                <TextBlock
+                                                    HorizontalAlignment="Right"
+                                                    VerticalAlignment="Center"
+                                                    FontFamily="Consolas, Microsoft YaHei UI"
+                                                    FontSize="13"
+                                                    FontWeight="SemiBold"
+                                                    Foreground="#3B4D63"
+                                                    Text="{Binding Modbus.ModbusEndpointText, FallbackValue=—}"
+                                                    TextTrimming="CharacterEllipsis" />
+                                            </Grid>
+                                        </Border>
+
+                                        <!--  7. Wi-Fi 强关联状态（纯只读状态展示；所有开关与重连操作统一归纳至“通信设置 → Wi-Fi 重连”）  -->
+                                        <Border
+                                            Grid.Row="8"
+                                            Grid.Column="0"
+                                            Grid.ColumnSpan="3"
+                                            Style="{StaticResource StatusDetailCardStyle}"
+                                            ToolTip="如需开关自动重连或手动重连，请前往“参数配置 → 通信设置 → Wi-Fi 重连”">
+                                            <StackPanel>
+                                                <Grid>
+                                                    <TextBlock
+                                                        HorizontalAlignment="Left"
+                                                        VerticalAlignment="Center"
+                                                        Style="{StaticResource StatusBarCaptionStyle}"
+                                                        Text="Wi-Fi 强关联状态" />
+                                                    <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
+                                                        <Border
+                                                            Margin="0,0,6,0"
+                                                            Padding="6,1"
+                                                            VerticalAlignment="Center"
+                                                            CornerRadius="4">
+                                                            <Border.Style>
+                                                                <Style TargetType="Border">
+                                                                    <Setter Property="Background" Value="#F0F4F8" />
+                                                                    <Setter Property="BorderBrush" Value="#D5DCE4" />
+                                                                    <Setter Property="BorderThickness" Value="1" />
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding Communication.Wifi.AutoReconnectEnabled}" Value="True">
+                                                                            <Setter Property="Background" Value="#EAF5EE" />
+                                                                            <Setter Property="BorderBrush" Value="#B8DFC7" />
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </Border.Style>
+                                                            <TextBlock FontFamily="{DynamicResource 全局_文字_中文字体}" FontSize="11">
+                                                                <TextBlock.Style>
+                                                                    <Style TargetType="TextBlock">
+                                                                        <Setter Property="Foreground" Value="#65758A" />
+                                                                        <Setter Property="Text" Value="重连已关" />
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding Communication.Wifi.AutoReconnectEnabled}" Value="True">
+                                                                                <Setter Property="Foreground" Value="#286E4A" />
+                                                                                <Setter Property="Text" Value="自动重连" />
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </TextBlock.Style>
+                                                            </TextBlock>
+                                                        </Border>
+                                                        <TextBlock
+                                                            VerticalAlignment="Center"
+                                                            FontFamily="Consolas, Microsoft YaHei UI"
+                                                            FontSize="12"
+                                                            FontWeight="SemiBold"
+                                                            Foreground="#3B4D63"
+                                                            Text="{Binding Communication.Wifi.SignalQualityText, StringFormat={}信号 {0}}" />
+                                                    </StackPanel>
+                                                </Grid>
+                                                <StackPanel Margin="0,4,0,0" Orientation="Horizontal">
+                                                    <Ellipse
+                                                        Width="9"
+                                                        Height="9"
+                                                        Margin="0,0,6,0"
+                                                        VerticalAlignment="Center">
+                                                        <Ellipse.Style>
+                                                            <Style TargetType="Ellipse">
+                                                                <Setter Property="Fill" Value="#8793A2" />
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding Communication.Wifi.VisualState}" Value="{x:Static vm:WifiVisualState.Healthy}">
+                                                                        <Setter Property="Fill" Value="#2C8659" />
+                                                                    </DataTrigger>
+                                                                    <DataTrigger Binding="{Binding Communication.Wifi.VisualState}" Value="{x:Static vm:WifiVisualState.Degraded}">
+                                                                        <Setter Property="Fill" Value="#D49A2E" />
+                                                                    </DataTrigger>
+                                                                    <DataTrigger Binding="{Binding Communication.Wifi.VisualState}" Value="{x:Static vm:WifiVisualState.Recovering}">
+                                                                        <Setter Property="Fill" Value="#3979A8" />
+                                                                    </DataTrigger>
+                                                                    <DataTrigger Binding="{Binding Communication.Wifi.VisualState}" Value="{x:Static vm:WifiVisualState.Failed}">
+                                                                        <Setter Property="Fill" Value="#BD5141" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Ellipse.Style>
+                                                    </Ellipse>
+                                                    <TextBlock
+                                                        FontFamily="{DynamicResource 全局_文字_中文字体}"
+                                                        FontSize="14"
+                                                        FontWeight="SemiBold"
+                                                        Text="{Binding Communication.Wifi.StatusHeadline}">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Setter Property="Foreground" Value="#65758A" />
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding Communication.Wifi.VisualState}" Value="{x:Static vm:WifiVisualState.Healthy}">
+                                                                        <Setter Property="Foreground" Value="#286E4A" />
+                                                                    </DataTrigger>
+                                                                    <DataTrigger Binding="{Binding Communication.Wifi.VisualState}" Value="{x:Static vm:WifiVisualState.Degraded}">
+                                                                        <Setter Property="Foreground" Value="#946814" />
+                                                                    </DataTrigger>
+                                                                    <DataTrigger Binding="{Binding Communication.Wifi.VisualState}" Value="{x:Static vm:WifiVisualState.Recovering}">
+                                                                        <Setter Property="Foreground" Value="#3979A8" />
+                                                                    </DataTrigger>
+                                                                    <DataTrigger Binding="{Binding Communication.Wifi.VisualState}" Value="{x:Static vm:WifiVisualState.Failed}">
+                                                                        <Setter Property="Foreground" Value="#A14335" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+                                                </StackPanel>
+                                                <TextBlock
+                                                    Margin="0,3,0,0"
+                                                    FontFamily="Consolas, Microsoft YaHei UI"
+                                                    FontSize="11.5"
+                                                    Foreground="#65758A"
+                                                    Text="{Binding Communication.Wifi.StatusDetailText}"
+                                                    TextWrapping="Wrap" />
+                                                <TextBlock
+                                                    Margin="0,3,0,0"
+                                                    FontFamily="{DynamicResource 全局_文字_中文字体}"
+                                                    FontSize="11.5"
+                                                    FontWeight="SemiBold"
+                                                    Text="{Binding Communication.Wifi.AlertMessage}"
+                                                    TextWrapping="Wrap">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Visibility" Value="Visible" />
+                                                            <Setter Property="Foreground" Value="#3979A8" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding Communication.Wifi.AlertMessage}" Value="">
+                                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding Communication.Wifi.AlertSeverity}" Value="{x:Static vm:WifiAlertSeverity.Warning}">
+                                                                    <Setter Property="Foreground" Value="#946814" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding Communication.Wifi.AlertSeverity}" Value="{x:Static vm:WifiAlertSeverity.Error}">
+                                                                    <Setter Property="Foreground" Value="#A14335" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding Communication.Wifi.AlertSeverity}" Value="{x:Static vm:WifiAlertSeverity.Success}">
+                                                                    <Setter Property="Foreground" Value="#286E4A" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </StackPanel>
+                                        </Border>
+                                    </Grid>
+                                </ScrollViewer>
                             </Grid>
                         </Border>
                     </Popup>

@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Globalization;
 using System.Linq;
+using System.Windows;
 using System.Windows.Data;
 using System.Windows.Markup;
 
@@ -103,6 +104,36 @@ namespace Robot_Info_Mes.View
         public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
         {
             return Binding.DoNothing;
+        }
+    }
+
+    /// <summary>
+    /// 协调 Wi-Fi 非阻塞提示浮层的显示条件：仅在存在有效提示、未展开状态明细且主窗口处于可见激活状态时打开，
+    /// 避免在切到其他应用或最小化窗口时残留顶置提示，同时跨过三维视口 Win32 宿主空域问题。
+    /// </summary>
+    public class WifiAlertPopupOpenConverter : IMultiValueConverter
+    {
+        /// <summary>按 [IsAlertBannerVisible, IsStatusDetailOpen, WindowState, IsVisible, IsActive] 计算是否显示浮层。</summary>
+        public object Convert(object[] values, Type targetType, object parameter, CultureInfo culture)
+        {
+            if (values is null || values.Length < 5)
+            {
+                return false;
+            }
+
+            bool hasBanner = values[0] is true;
+            bool detailOpen = values[1] is true;
+            bool minimized = values[2] is WindowState state && state == WindowState.Minimized;
+            bool windowVisible = values[3] is true;
+            bool windowActive = values[4] is true;
+
+            return hasBanner && !detailOpen && !minimized && windowVisible && windowActive;
+        }
+
+        /// <summary>只读计算转换器不需要回写源属性。</summary>
+        public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture)
+        {
+            return targetTypes.Select(static _ => Binding.DoNothing).ToArray();
         }
     }
 }
