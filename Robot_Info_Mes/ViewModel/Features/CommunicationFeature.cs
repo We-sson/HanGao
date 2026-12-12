@@ -33,8 +33,9 @@ namespace Robot_Info_Mes.ViewModel
             Socket_Robot_Info_Parameters_Model robotSocket,
             ProductionFeature production,
             MonitorFeature monitor,
-            Action saveGlobalSettings)
-            : this(configuration, robotSocket, production, monitor, saveGlobalSettings, wifiControl: null, wifiTiming: null)
+            Action saveGlobalSettings,
+            Action? requestAppShutdown = null)
+            : this(configuration, robotSocket, production, monitor, saveGlobalSettings, wifiControl: null, wifiTiming: null, requestAppShutdown: requestAppShutdown)
         {
         }
 
@@ -46,7 +47,8 @@ namespace Robot_Info_Mes.ViewModel
             MonitorFeature monitor,
             Action saveGlobalSettings,
             IWifiControlService? wifiControl,
-            WifiTimingOptions? wifiTiming = null)
+            WifiTimingOptions? wifiTiming = null,
+            Action? requestAppShutdown = null)
         {
             _configuration = configuration;
             RobotSocket = robotSocket;
@@ -59,7 +61,8 @@ namespace Robot_Info_Mes.ViewModel
                 monitor.AddLog,
                 saveGlobalSettings,
                 WakeKanbanUploadLoop,
-                wifiTiming);
+                wifiTiming,
+                requestAppShutdown);
 
             WeldState = new ToggleSettingField(
                 "焊接开关",
@@ -171,10 +174,18 @@ namespace Robot_Info_Mes.ViewModel
                 });
         }
 
-        /// <summary>停止看板上报、Ping 监控及正在等待的 Wi-Fi 恢复流程。</summary>
+        /// <summary>停止看板上报、Ping 监控、机器人监听服务及正在等待的 Wi-Fi 恢复流程。</summary>
         public void Stop()
         {
             Wifi.Stop();
+            try
+            {
+                RobotSocket.Server_List_End();
+            }
+            catch
+            {
+            }
+
             try
             {
                 _lifecycleCts.Cancel();

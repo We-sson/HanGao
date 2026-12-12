@@ -77,6 +77,7 @@ namespace Robot_Info_Mes.ViewModel
         private readonly Action<string> _addLog;
         private readonly Action _saveGlobalSettings;
         private readonly Action? _onRecovered;
+        private readonly Action? _requestAppShutdown;
         private readonly WifiTimingOptions _timing;
 
         private readonly SemaphoreSlim _recoveryGate = new(1, 1);
@@ -90,26 +91,29 @@ namespace Robot_Info_Mes.ViewModel
         private DateTime? _successBannerExpiresUtc;
         private int _consecutiveFailures;
         private int _isRecoveringFlag;
+        private int _isRestartingAsAdminFlag;
         private int _backoffStage;
         private bool _alertDismissedByUser;
         private string _lastLoggedMissingProfileTarget = string.Empty;
         private bool _loggedNoAdapter;
         private bool _syncingAutoToggle;
 
-        /// <summary>初始化 Wi-Fi 配置控件模型、状态摘要与手动重连/刷新命令。</summary>
+        /// <summary>初始化 Wi-Fi 配置控件模型、状态摘要与手动重连/刷新/管理员重启命令。</summary>
         internal WifiReconnectFeature(
             File_Int_Model rootConfiguration,
             IWifiControlService wifiControl,
             Action<string> addLog,
             Action saveGlobalSettings,
             Action? onRecovered = null,
-            WifiTimingOptions? timing = null)
+            WifiTimingOptions? timing = null,
+            Action? requestAppShutdown = null)
         {
             _rootConfig = rootConfiguration;
             _wifiControl = wifiControl;
             _addLog = addLog;
             _saveGlobalSettings = saveGlobalSettings;
             _onRecovered = onRecovered;
+            _requestAppShutdown = requestAppShutdown;
             _timing = timing ?? WifiTimingOptions.Default;
 
             IsElevated = _wifiControl.IsProcessElevated;
@@ -166,6 +170,7 @@ namespace Robot_Info_Mes.ViewModel
             ManualReconnectCommand = new AsyncRelayCommand(ExecuteManualReconnectAsync, () => !IsRecovering);
             RefreshDiscoveryCommand = new RelayCommand(RefreshWirelessDiscovery);
             DismissAlertCommand = new RelayCommand(DismissAlertBanner);
+            RestartAsAdministratorCommand = new RelayCommand(ExecuteRestartAsAdministrator, CanRestartAsAdministrator);
         }
 
         /// <summary>持久化 Wi-Fi 强关联配置节点。</summary>
@@ -185,7 +190,11 @@ namespace Robot_Info_Mes.ViewModel
 
         /// <summary>当前进程是否具备管理员权限。</summary>
         [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(NeedsElevation))]
         public partial bool IsElevated { get; private set; }
+
+        /// <summary>当前进程是否处于普通权限（仅在普通权限时展示“管理员重启”提权按钮）。</summary>
+        public bool NeedsElevation => !IsElevated;
 
         /// <summary>权限能力简述（显示在状态详情卡片中）。</summary>
         [ObservableProperty]
@@ -251,6 +260,9 @@ namespace Robot_Info_Mes.ViewModel
 
         /// <summary>手动关闭当前浮动提示条的命令。</summary>
         public ICommand DismissAlertCommand { get; }
+
+        /// <summary>普通权限运行时请求 UAC 提权并以管理员身份重启当前软件的命令。</summary>
+        public IRelayCommand RestartAsAdministratorCommand { get; }
 
         private bool _autoReconnectEnabled;
 
@@ -1109,6 +1121,44 @@ namespace Robot_Info_Mes.ViewModel
                 or WifiAdapterConnectionState.Disconnected
                 or WifiAdapterConnectionState.Associating;
 
+        /// <summary>判断当前是否允许触发“以管理员身份重启”（仅普通权限且未在恢复或重启流程中允许执行）。</summary>
+        private bool CanRestartAsAdministrator()
+            => NeedsElevation && !IsRecovering && Volatile.Read(ref _isRestartingAsAdminFlag) == 0;
+
+        /// <summary>通过 UAC runas 启动管理员权限新实例，并在启动成功后有序关闭当前普通权限进程。</summary>
+        private void ExecuteRestartAsAdministrator()
+        {
+            if (IsElevated || Interlocked.Exchange(ref _isRestartingAsAdminFlag, 1) != 0)
+            {
+                return;
+            }
+
+            RestartAsAdministratorCommand.NotifyCanExecuteChanged();
+            try
+            {
+                WifiOperationResult launchResult = _wifiControl.TryLaunchElevatedProcess(Environment.ProcessId);
+                if (!launchResult.Succeeded)
+                {
+                    Interlocked.Exchange(ref _isRestartingAsAdminFlag, 0);
+                    RestartAsAdministratorCommand.NotifyCanExecuteChanged();
+                    _addLog(launchResult.Message);
+                    DispatchUi(() => ShowAlertUi(launchResult.Message, WifiAlertSeverity.Warning, forceReshow: true));
+                    return;
+                }
+
+                _addLog("已启动管理员权限实例，正在关闭当前普通权限进程...");
+                _requestAppShutdown?.Invoke();
+            }
+            catch (Exception ex)
+            {
+                Interlocked.Exchange(ref _isRestartingAsAdminFlag, 0);
+                RestartAsAdministratorCommand.NotifyCanExecuteChanged();
+                string errorMessage = $"管理员提权重启异常：{ex.Message}";
+                _addLog(errorMessage);
+                DispatchUi(() => ShowAlertUi(errorMessage, WifiAlertSeverity.Error, forceReshow: true));
+            }
+        }
+
         /// <summary>刷新进程管理员权限标志与详情卡权限徽章文案。</summary>
         private bool RefreshElevationState()
         {
@@ -1120,6 +1170,7 @@ namespace Robot_Info_Mes.ViewModel
                 PrivilegeToolTip = elevated
                     ? "管理员权限：支持 1 级软重连、2 级禁用/启用无线网卡、3 级重启 WlanSvc"
                     : "普通权限：仅支持 1 级软重连；2/3 级硬复位网卡需以管理员身份运行";
+                RestartAsAdministratorCommand.NotifyCanExecuteChanged();
             });
             return elevated;
         }
@@ -1421,6 +1472,7 @@ namespace Robot_Info_Mes.ViewModel
                 IsRecovering = running;
                 ManualButtonText = buttonText;
                 ManualReconnectCommand.NotifyCanExecuteChanged();
+                RestartAsAdministratorCommand.NotifyCanExecuteChanged();
                 if (running)
                 {
                     VisualState = WifiVisualState.Recovering;

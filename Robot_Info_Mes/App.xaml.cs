@@ -1,4 +1,5 @@
 ﻿
+using System.Diagnostics;
 using LiveChartsCore;
 using LiveChartsCore.SkiaSharpView;
 using Robot_Info_Mes.Model;
@@ -52,11 +53,53 @@ namespace Robot_Info_Mes
         internal static string? StartupRecoveryMessage { get; private set; }
 
         /// <summary>
+        /// 若启动参数包含 <c>--wait-pid &lt;pid&gt;</c>（由普通权限实例发起“管理员重启”时传入），
+        /// 先等待旧进程完成配置落盘并释放机器人/Modbus 监听端口，再继续初始化新实例。
+        /// </summary>
+        internal static void WaitForPreviousInstanceExitIfRequested(string[]? args, int timeoutMilliseconds = 5000)
+        {
+            if (args is null || args.Length < 2)
+            {
+                return;
+            }
+
+            for (int i = 0; i < args.Length - 1; i++)
+            {
+                if (!string.Equals(args[i], "--wait-pid", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                if (int.TryParse(args[i + 1], out int previousPid)
+                    && previousPid > 0
+                    && previousPid != Environment.ProcessId)
+                {
+                    try
+                    {
+                        using Process previous = Process.GetProcessById(previousPid);
+                        if (!previous.HasExited)
+                        {
+                            previous.WaitForExit(Math.Clamp(timeoutMilliseconds, 200, 15_000));
+                        }
+                    }
+                    catch
+                    {
+                        // 旧进程已退出或权限边界导致无法句柄等待时直接继续启动。
+                    }
+                }
+
+                break;
+            }
+        }
+
+        /// <summary>
         /// 读取公共配置目录中的启动角色，并把对应窗口设为本次进程的启动页。
         /// </summary>
         private void Application_Startup(object sender, StartupEventArgs e)
 
         {
+            WaitForPreviousInstanceExitIfRequested(e.Args);
+
             // 配置损坏时自动改名并用默认值继续启动，避免程序在创建窗口前退出。
             string? recoveryMessage = null;
             File_Int_Model File_Int = File_Xml_Model.Read_Xml_File_Or_Default<File_Int_Model>(

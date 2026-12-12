@@ -75,7 +75,7 @@ namespace Robot_Info_Mes.ViewModel
                 offline ? static _ => { } : null);
             production = new ProductionFeature(File_Int_Parameters, Simulation, Monitor);
             Production = production;
-            Communication = new CommunicationFeature(File_Int_Parameters, robotSocket, Production, Monitor, SaveGlobalSettings);
+            Communication = new CommunicationFeature(File_Int_Parameters, robotSocket, Production, Monitor, SaveGlobalSettings, RequestGracefulShutdown);
             Process = new ProcessSettingsFeature(File_Int_Parameters, Production, SaveGlobalSettings);
             ServerKanban = new ServerKanbanFeature(File_Int_Parameters, robotSocket, Monitor, Communication.HandleConnectLog);
 
@@ -203,6 +203,12 @@ namespace Robot_Info_Mes.ViewModel
             {
                 Monitor.AddLog("保存设置参数失败！原因：" + exception.Message);
             }
+        }
+
+        /// <summary>由子功能（如普通权限下发起“管理员重启”）请求有序关闭主窗口，触发完整清理并释放端口。</summary>
+        private void RequestGracefulShutdown()
+        {
+            SocketListenerUtility.InvokeOnUi(() => Application.Current?.MainWindow?.Close());
         }
 
         /// <summary>第一次关闭先取消并启动清理；完成后由 Dispatcher 再次关闭。</summary>

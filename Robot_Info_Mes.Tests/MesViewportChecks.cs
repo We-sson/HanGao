@@ -730,6 +730,12 @@ internal static class MesViewportChecks
             var refreshButton = (Button)view.FindName("WifiRefreshDiscoveryButton")!;
             Check(Equals(refreshButton.Content, "刷新 Wi-Fi"),
                 "Wi-Fi 分组刷新按钮文案应明确表示为“刷新 Wi-Fi”。");
+            var restartAdminButton = (Button)view.FindName("WifiRestartAsAdminButton")!;
+            Check(ReferenceEquals(restartAdminButton.Command, comm.Wifi.RestartAsAdministratorCommand),
+                "Wi-Fi 分组“管理员重启”按钮未绑定到 RestartAsAdministratorCommand。");
+            Visibility expectedAdminBtnVisibility = comm.Wifi.NeedsElevation ? Visibility.Visible : Visibility.Collapsed;
+            Check(restartAdminButton.Visibility == expectedAdminBtnVisibility,
+                $"“管理员重启”按钮可见性应与 NeedsElevation={comm.Wifi.NeedsElevation} 一致，实际为 {restartAdminButton.Visibility}。");
             Check(view.FindName("WifiTargetSsidComboBox") is ComboBox
                   && view.FindName("WifiAdapterComboBox") is ComboBox
                   && view.FindName("WifiPingTargetTextBox") is null,

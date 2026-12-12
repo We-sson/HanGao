@@ -1,5 +1,7 @@
 using System.Collections.Concurrent;
+using System.ComponentModel;
 using System.Diagnostics;
+using System.IO;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
@@ -484,6 +486,79 @@ namespace Robot_Info_Mes.Services.WifiControl
             }
 
             return new WifiOperationResult(true, "已重启 WlanSvc 服务并完成无线网络初始化。");
+        }
+
+        /// <inheritdoc />
+        public WifiOperationResult TryLaunchElevatedProcess(int currentProcessId)
+        {
+            const int errorCancelled = 1223;
+            string? processPath = Environment.ProcessPath;
+            if (string.IsNullOrWhiteSpace(processPath) || !File.Exists(processPath))
+            {
+                return new WifiOperationResult(false, "无法定位当前程序可执行文件路径，无法发起管理员重启。");
+            }
+
+            List<string> forwardArgs = BuildElevatedForwardArguments(Environment.GetCommandLineArgs(), currentProcessId);
+            var startInfo = new ProcessStartInfo
+            {
+                FileName = processPath,
+                Arguments = string.Join(" ", forwardArgs.Select(QuoteCommandLineArgument)),
+                WorkingDirectory = Path.GetDirectoryName(processPath) ?? Environment.CurrentDirectory,
+                UseShellExecute = true,
+                Verb = "runas",
+            };
+
+            try
+            {
+                using Process? started = Process.Start(startInfo);
+                return started is not null
+                    ? new WifiOperationResult(true, "已发起管理员权限实例启动。")
+                    : new WifiOperationResult(false, "未能启动管理员权限实例。");
+            }
+            catch (Win32Exception ex) when (ex.NativeErrorCode == errorCancelled)
+            {
+                return new WifiOperationResult(false, "已取消管理员提权重启。");
+            }
+            catch (Exception ex)
+            {
+                return new WifiOperationResult(false, $"以管理员身份启动失败：{ex.Message}");
+            }
+        }
+
+        /// <summary>整理透传给管理员新实例的命令行参数：剔除旧的 --wait-pid 对并追加本次退出等待 PID。</summary>
+        private static List<string> BuildElevatedForwardArguments(string[] rawCommandLineArgs, int currentProcessId)
+        {
+            var result = new List<string>();
+            for (int i = 1; i < rawCommandLineArgs.Length; i++)
+            {
+                if (string.Equals(rawCommandLineArgs[i], "--wait-pid", StringComparison.OrdinalIgnoreCase))
+                {
+                    i++;
+                    continue;
+                }
+
+                result.Add(rawCommandLineArgs[i]);
+            }
+
+            if (currentProcessId > 0)
+            {
+                result.Add("--wait-pid");
+                result.Add(currentProcessId.ToString());
+            }
+
+            return result;
+        }
+
+        /// <summary>按 Windows ShellExecute 规则对包含空白或引号的命令行参数加引号转义。</summary>
+        private static string QuoteCommandLineArgument(string argument)
+        {
+            if (string.IsNullOrEmpty(argument))
+            {
+                return "\"\"";
+            }
+
+            bool needsQuotes = argument.Any(static ch => char.IsWhiteSpace(ch) || ch == '"');
+            return needsQuotes ? $"\"{EscapeArgument(argument)}\"" : argument;
         }
 
         /// <summary>查询无线网卡全部 PHY 的软/硬件射频开关状态，并结合 WinRT Radio 状态判定是否已手动关闭 Wi-Fi。</summary>

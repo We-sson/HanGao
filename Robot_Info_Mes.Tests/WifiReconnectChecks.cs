@@ -22,6 +22,7 @@ internal static class WifiReconnectChecks
         await CheckTier2AndTier3EscalationAsync();
         await CheckManualWifiOffAndDisabledAdapterEdgeCasesAsync();
         await CheckNonAdminGracefulDowngradeAsync();
+        CheckRestartAsAdministratorCommandAndWaitPid();
         await CheckBackoffCooldownManualBypassAndReentrancyAsync();
         await CheckSafetyGuardsAndHotReloadAsync();
         Console.WriteLine("PASS: Wi-Fi strong-binding config, Ping-gated debounce, tiered 1->2->3 recovery, non-admin downgrade, cooldown and guards verified");
@@ -501,6 +502,72 @@ internal static class WifiReconnectChecks
             "非管理员降级时应在 UI 提示与运行日志中明确说明原因。");
     }
 
+    /// <summary>验证普通权限下“管理员重启”命令的显示条件、UAC 取消回退、提权成功触发有序退出及 --wait-pid 解析。</summary>
+    private static void CheckRestartAsAdministratorCommandAndWaitPid()
+    {
+        // 1. 管理员权限下 NeedsElevation=false 且命令不可执行，不触发启动。
+        var adminFake = new FakeWifiControlService { IsProcessElevated = true };
+        int adminShutdownCalls = 0;
+        var adminFeature = new WifiReconnectFeature(
+            new File_Int_Model(),
+            adminFake,
+            static _ => { },
+            static () => { },
+            timing: CreateFastTiming(),
+            requestAppShutdown: () => adminShutdownCalls++);
+        Check(!adminFeature.NeedsElevation && !adminFeature.RestartAsAdministratorCommand.CanExecute(null),
+            "管理员权限下不应显示或允许执行管理员重启命令。");
+        adminFeature.RestartAsAdministratorCommand.Execute(null);
+        Check(adminFake.LaunchElevatedCalls == 0 && adminShutdownCalls == 0,
+            "管理员权限下执行管理员重启不应启动新进程或关闭当前进程。");
+
+        // 2. 普通权限下用户取消 UAC：不关闭当前程序、给出提示并允许后续再次点击。
+        var userFake = new FakeWifiControlService
+        {
+            IsProcessElevated = false,
+            OnTryLaunchElevated = _ => new WifiOperationResult(false, "已取消管理员提权重启。"),
+        };
+        var userLogs = new List<string>();
+        int userShutdownCalls = 0;
+        var userFeature = new WifiReconnectFeature(
+            new File_Int_Model(),
+            userFake,
+            userLogs.Add,
+            static () => { },
+            timing: CreateFastTiming(),
+            requestAppShutdown: () => userShutdownCalls++);
+
+        Check(userFeature.NeedsElevation && userFeature.RestartAsAdministratorCommand.CanExecute(null),
+            "普通权限下 NeedsElevation 应为 true 且允许点击管理员重启。");
+        userFeature.RestartAsAdministratorCommand.Execute(null);
+        Check(userFake.LaunchElevatedCalls == 1
+              && userShutdownCalls == 0
+              && userFeature.RestartAsAdministratorCommand.CanExecute(null)
+              && userLogs.Any(l => l.Contains("已取消管理员提权重启", StringComparison.Ordinal)),
+            "用户取消 UAC 提示后不应退出原程序，且应恢复按钮可再次点击。");
+
+        // 3. 普通权限下 UAC 确认启动成功：传入当前 PID 并触发优雅退出回调，防重入不再重复拉起。
+        int observedPid = 0;
+        userFake.OnTryLaunchElevated = pid =>
+        {
+            observedPid = pid;
+            return new WifiOperationResult(true, "elevated launched");
+        };
+        userFeature.RestartAsAdministratorCommand.Execute(null);
+        userFeature.RestartAsAdministratorCommand.Execute(null);
+        Check(userFake.LaunchElevatedCalls == 2
+              && observedPid == Environment.ProcessId
+              && userShutdownCalls == 1
+              && !userFeature.RestartAsAdministratorCommand.CanExecute(null),
+            "管理员新实例启动成功后应传入当前 PID、仅触发一次有序关闭并锁定按钮避免重复拉起。");
+
+        // 4. --wait-pid 启动参数解析在空参数、非数字、自身 PID 及已退出 PID 场景下均不抛异常。
+        Robot_Info_Mes.App.WaitForPreviousInstanceExitIfRequested(null, 200);
+        Robot_Info_Mes.App.WaitForPreviousInstanceExitIfRequested(["--wait-pid", "not-a-number"], 200);
+        Robot_Info_Mes.App.WaitForPreviousInstanceExitIfRequested(["--wait-pid", Environment.ProcessId.ToString()], 200);
+        Robot_Info_Mes.App.WaitForPreviousInstanceExitIfRequested(["--wait-pid", "99999999"], 200);
+    }
+
     /// <summary>验证全失败递增冷却退避、手动触发绕过冷却且不拉长自动冷却，以及并发防重入锁。</summary>
     private static async Task CheckBackoffCooldownManualBypassAndReentrancyAsync()
     {
@@ -719,6 +786,7 @@ internal static class WifiReconnectChecks
         public int SoftReconnectCalls { get; private set; }
         public int ResetAdapterCalls { get; private set; }
         public int RestartServiceCalls { get; private set; }
+        public int LaunchElevatedCalls { get; private set; }
 
         public Func<Guid, string, WifiOperationResult>? OnEnsureRadioOn { get; set; }
         public Func<Guid, string, WifiOperationResult>? OnEnableAdapter { get; set; }
@@ -726,6 +794,7 @@ internal static class WifiReconnectChecks
         public Func<Guid, string, string, string?, CancellationToken, Task<WifiOperationResult>>? SoftReconnectAsyncOverride { get; set; }
         public Func<Guid, string, WifiOperationResult>? OnResetAdapter { get; set; }
         public Func<Guid, string, WifiOperationResult>? OnRestartService { get; set; }
+        public Func<int, WifiOperationResult>? OnTryLaunchElevated { get; set; }
 
         public WifiAdapterSnapshot QuerySnapshot(string? preferredAdapterName) => Snapshot;
 
@@ -787,6 +856,13 @@ internal static class WifiReconnectChecks
             RestartServiceCalls++;
             return Task.FromResult(OnRestartService?.Invoke(interfaceGuid, interfaceName)
                 ?? new WifiOperationResult(true, "restart WlanSvc"));
+        }
+
+        public WifiOperationResult TryLaunchElevatedProcess(int currentProcessId)
+        {
+            LaunchElevatedCalls++;
+            return OnTryLaunchElevated?.Invoke(currentProcessId)
+                ?? new WifiOperationResult(true, "elevated ok");
         }
     }
 }

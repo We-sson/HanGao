@@ -136,5 +136,8 @@ namespace Robot_Info_Mes.Services.WifiControl
             Guid interfaceGuid,
             string interfaceName,
             CancellationToken cancellationToken);
+
+        /// <summary>以管理员权限（UAC runas）启动当前程序的新实例，并传入当前进程 PID 以便新实例等待端口释放。</summary>
+        WifiOperationResult TryLaunchElevatedProcess(int currentProcessId);
     }
 }
