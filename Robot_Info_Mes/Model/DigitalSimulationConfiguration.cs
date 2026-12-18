@@ -146,7 +146,7 @@ namespace Robot_Info_Mes.Model
         /// <summary>是否显示 TCP 坐标箭头。</summary>
         public bool Show_Tcp_Axes { get; set; }
 
-        /// <summary>焊接光显示总开关；开启后跟随机器人 $OUT[1] 状态，关闭时始终不显示。</summary>
+        /// <summary>焊接光显示开关；开启后配合通信“焊接开关”与机器人焊接信号显示光束，关闭时始终不显示焊接光。</summary>
         public bool Show_Weld_Beam { get; set; }
 
         /// <summary>焊接痕迹显示开关；开启后在激光焦点留下余温冷却 3D 焊道，关闭时隐藏并停止记录。</summary>

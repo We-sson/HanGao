@@ -686,6 +686,8 @@ internal static class MesViewportChecks
     {
         var comm = vm.Communication;
         int originalSection = comm.SelectedSectionIndex;
+        bool originalWeldDisplayEnabled = comm.RunParameters.Mes_Weld_Display_Enabled;
+        bool originalWeldActive = vm.Simulation.Model?.WeldActive ?? true;
         try
         {
             var view = new Client_Communication_Settings_View { DataContext = comm };
@@ -743,6 +745,23 @@ internal static class MesViewportChecks
             Check(Descendants(panels[0]).OfType<CheckBox>().Any(cb => cb.Name == "RobotServerToggleButton"),
                 "开启/关闭机器人监听服务按钮应归类到“机器人通信”分组内。");
 
+            comm.SelectedSectionIndex = 0;
+            view.UpdateLayout();
+            var weldRow = Descendants(panels[0]).OfType<Toggle_Field_Row>()
+                .FirstOrDefault(row => ReferenceEquals(row.DataContext, comm.WeldState));
+            Check(weldRow is not null, "通信设置“机器人通信”分组缺少焊接开关行。");
+            var weldToggle = Descendants(weldRow!).OfType<ToggleButton>().Single();
+            Check(!comm.WeldState.IsReadOnly && comm.WeldState.IsInteractive && weldToggle.IsHitTestVisible && weldToggle.Focusable,
+                "通信设置中的焊接开关应支持点击交互且非只读。");
+            weldToggle.IsChecked = false;
+            view.UpdateLayout();
+            Check(!comm.WeldState.IsChecked && !comm.RunParameters.Mes_Weld_Display_Enabled,
+                "点击关闭通信设置焊接开关后未同步到 WeldState 与 Mes_Weld_Display_Enabled。");
+            weldToggle.IsChecked = true;
+            view.UpdateLayout();
+            Check(comm.WeldState.IsChecked && comm.RunParameters.Mes_Weld_Display_Enabled,
+                "点击开启通信设置焊接开关后未同步到 WeldState 与 Mes_Weld_Display_Enabled。");
+
             comm.SelectedSectionIndex = 99;
             Check(comm.SelectedSectionIndex == 2, "通信设置菜单索引上限未正确限幅到 2。");
             comm.SelectedSectionIndex = -1;
@@ -750,6 +769,11 @@ internal static class MesViewportChecks
         }
         finally
         {
+            comm.RunParameters.Mes_Weld_Display_Enabled = originalWeldDisplayEnabled;
+            if (vm.Simulation.Model is not null)
+            {
+                vm.Simulation.Model.WeldActive = originalWeldActive;
+            }
             comm.SelectedSectionIndex = originalSection;
         }
     }

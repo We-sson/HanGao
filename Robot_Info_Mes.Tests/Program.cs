@@ -32,6 +32,7 @@ internal static class Program
         Check_TwoProductsInOnePacket_KeepBothSamples();
         Check_JointOnlyPacket_StillAdvancesCycleDisplay();
         Check_WeldState_FromKukaXml();
+        Check_WeldDisplaySwitch_ConfigAndGating();
         Check_ListenerStart_FailureIsReported();
         Check_ReadFailure_DoesNotTouchFile();
         Check_SimulationQuality_RestoresFromXml();
@@ -213,6 +214,113 @@ internal static class Program
 
         Check(data.Mes_Weld_State, "KUKA XML 应解析 $OUT[1] 焊接状态。");
         Check(new Robot_Mes_Info_Data_Receive(data).Mes_Weld_State, "快照复制应保留焊接状态。");
+    }
+
+    /// <summary>通信设置“焊接开关”应可自由切换、持久化保存，并门控收到机器人焊接信号时是否显示三维焊接效果。</summary>
+    private static void Check_WeldDisplaySwitch_ConfigAndGating()
+    {
+        var serializer = new XmlSerializer(typeof(File_Int_Model));
+        using var legacyXml = new StringReader("<File_Int_Model><Mes_Run_Parameters /></File_Int_Model>");
+        var legacyConfig = (File_Int_Model)serializer.Deserialize(legacyXml)!;
+        Check(legacyConfig.Mes_Run_Parameters.Mes_Weld_Display_Enabled,
+            "旧配置缺少 Mes_Weld_Display_Enabled 时，焊接开关应默认开启以兼容既有行为。");
+
+        legacyConfig.Mes_Run_Parameters.Mes_Weld_Display_Enabled = false;
+        using var savedWriter = new StringWriter();
+        serializer.Serialize(savedWriter, legacyConfig);
+        using var savedReader = new StringReader(savedWriter.ToString());
+        var roundTripped = (File_Int_Model)serializer.Deserialize(savedReader)!;
+        Check(!roundTripped.Mes_Run_Parameters.Mes_Weld_Display_Enabled,
+            "Mes_Weld_Display_Enabled=false 经 XML 序列化往返后应保持关闭。");
+
+        var config = new File_Int_Model();
+        var vm = new Robot_Info_VM(config);
+        try
+        {
+            var simModel = vm.Simulation.Model
+                ?? throw new InvalidOperationException("测试 VM 未初始化三维仿真模型。");
+
+            Check(!vm.Communication.WeldState.IsReadOnly && vm.Communication.WeldState.IsInteractive,
+                "通信设置中的焊接开关应支持手动交互切换，不应设为只读。");
+            Check(vm.Communication.WeldState.IsChecked,
+                "默认情况下通信设置中的焊接开关应为开启。");
+
+            var weldOnFrame = new Robot_Mes_Info_Data_Receive
+            {
+                Mes_Robot_Mode = KUKA_Mode_OP_Enum.Run,
+                Robot_Process_Int = Robot_Process_Int_Enum.R_Side_7,
+                Mes_Weld_State = true,
+            };
+            vm.Production.SetRobotInfoData(weldOnFrame);
+            Check(simModel.WeldActive && simModel.Options.ShowWeldBeam && simModel.Options.IsWelding,
+                "焊接开关开启且收到机器人焊接信号为 true 时，三维焊接光与焊接态应同步开启。");
+
+            vm.Communication.WeldState.IsChecked = false;
+            Check(!config.Mes_Run_Parameters.Mes_Weld_Display_Enabled,
+                "手动关闭焊接开关应写入 Mes_Run_Parameters.Mes_Weld_Display_Enabled。");
+            Check(!simModel.WeldActive && !simModel.Options.ShowWeldBeam && !simModel.Options.IsWelding,
+                "手动关闭焊接开关后，三维焊接光与焊接态应立即关闭。");
+
+            // 关闭期间继续收到机器人出光信号，不应强制改写焊接开关状态，也不应点亮三维焊接效果。
+            vm.Production.SetRobotInfoData(new Robot_Mes_Info_Data_Receive(weldOnFrame));
+            Check(!vm.Communication.WeldState.IsChecked && !config.Mes_Run_Parameters.Mes_Weld_Display_Enabled,
+                "机器人上报焊接信号时，不应强制覆盖已关闭的焊接开关。");
+            Check(!simModel.WeldActive && !simModel.Options.ShowWeldBeam && !simModel.Options.IsWelding,
+                "焊接开关关闭期间收到机器人焊接信号，三维焊接显示仍应保持关闭。");
+            Check(vm.Production.Mes_Robot_Info_Model_Data.Robot_Info_Data.Mes_Weld_State,
+                "关闭焊接显示开关时，原始快照仍应保留机器人真实上报的 Mes_Weld_State。");
+
+            // 在线重新开启焊接开关时，应立即按当前在线机器人信号恢复三维焊接效果。
+            vm.Communication.WeldState.IsChecked = true;
+            Check(simModel.WeldActive && simModel.Options.ShowWeldBeam && simModel.Options.IsWelding,
+                "在线重新开启焊接开关时，应立即按当前机器人焊接信号恢复三维焊接显示。");
+
+            // 机器人停止出光时，仅关闭三维焊接显示，不应强制关闭上位机的焊接开关配置。
+            vm.Production.SetRobotInfoData(new Robot_Mes_Info_Data_Receive(weldOnFrame)
+            {
+                Mes_Weld_State = false,
+            });
+            Check(vm.Communication.WeldState.IsChecked && config.Mes_Run_Parameters.Mes_Weld_Display_Enabled,
+                "机器人停止焊接信号时，不应强制关闭上位机焊接开关配置。");
+            Check(!simModel.WeldActive && !simModel.Options.ShowWeldBeam && !simModel.Options.IsWelding,
+                "机器人停止焊接信号后，三维焊接显示应关闭。");
+
+            // 断线后焊接开关仍保持用户配置且可自由切换，离线开启不会误点亮三维焊接效果。
+            vm.Production.DisconnectAllSenders();
+            Check(vm.Communication.WeldState.IsChecked, "断线后焊接开关配置应保持为开启。");
+            vm.Communication.WeldState.IsChecked = false;
+            Check(!vm.Communication.WeldState.IsChecked && !simModel.WeldActive,
+                "离线状态下手动关闭焊接开关应正常生效。");
+            vm.Communication.WeldState.IsChecked = true;
+            Check(vm.Communication.WeldState.IsChecked && !simModel.WeldActive,
+                "离线状态下重新开启焊接开关不应在未收到在线信号时误点亮三维焊接效果。");
+        }
+        finally
+        {
+            vm.Production.Stop();
+            vm.Communication.Stop();
+            vm.ServerKanban.Stop();
+            vm.Simulation.Detach();
+        }
+
+        // 启动前配置已关闭焊接开关时，初始化后即应抑制默认三维焊接显示。
+        var disabledStartConfig = new File_Int_Model();
+        disabledStartConfig.Mes_Run_Parameters.Mes_Weld_Display_Enabled = false;
+        var disabledVm = new Robot_Info_VM(disabledStartConfig);
+        try
+        {
+            var disabledSim = disabledVm.Simulation.Model
+                ?? throw new InvalidOperationException("关闭初始配置的测试 VM 未初始化三维仿真模型。");
+            Check(!disabledVm.Communication.WeldState.IsChecked && !disabledSim.WeldActive,
+                "配置保存为关闭焊接开关时，启动初始化后焊接开关与三维焊接有效态均应为 false。");
+        }
+        finally
+        {
+            disabledVm.Production.Stop();
+            disabledVm.Communication.Stop();
+            disabledVm.ServerKanban.Stop();
+            disabledVm.Simulation.Detach();
+        }
     }
 
     /// <summary>

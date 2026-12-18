@@ -87,6 +87,7 @@ namespace Robot_Info_Mes.ViewModel
             if (offline)
             {
                 Simulation.Initialize();
+                Production.SyncWeldDisplayState();
             }
             else if (!IsInDesignMode)
             {
@@ -147,6 +148,7 @@ namespace Robot_Info_Mes.ViewModel
         {
             Production.LoadPersistedData();
             Simulation.Initialize();
+            Production.SyncWeldDisplayState();
 
             // Modbus 使用独立 XML；配置、状态和命令统一放在一个功能对象里。
             string modbusConfigurationPath =
@@ -197,7 +199,7 @@ namespace Robot_Info_Mes.ViewModel
                 Production?.ApplyStandardAndCycleSettings();
                 Communication?.Wifi.ApplyConfigurationChanges();
                 Simulation?.RefreshProtocolMismatchWarning(logWarning: true);
-                Monitor.AddLog("保存设置参数成功！Wi-Fi 重连参数已即时生效，端口等通信参数重启软件生效。");
+                Monitor.AddLog("保存设置参数成功！焊接开关与 Wi-Fi 重连参数已生效，端口等通信参数重启软件生效。");
             }
             catch (Exception exception)
             {

@@ -13,7 +13,10 @@
     mc:Ignorable="d">
 
     <!--  参数弹层的“标签 + 开启/关闭 ToggleButton”表单行；直接绑定 ToggleSettingField。  -->
-    <Grid Height="35" Margin="0,8,0,8">
+    <Grid
+        Height="35"
+        Margin="0,8,0,8"
+        Background="Transparent">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="85" />
             <ColumnDefinition />

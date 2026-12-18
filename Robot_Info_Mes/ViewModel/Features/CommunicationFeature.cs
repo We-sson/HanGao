@@ -66,11 +66,11 @@ namespace Robot_Info_Mes.ViewModel
 
             WeldState = new ToggleSettingField(
                 "焊接开关",
-                () => _production.Mes_Robot_Info_Model_Data.Robot_Info_Data.Mes_Weld_State,
-                setter: null,
-                isReadOnly: true,
-                toolTip: "只读：机器人通信程序 $OUT[1] 的激光输出状态");
-            _production.WeldStateChanged += RefreshWeldState;
+                () => RunParameters.Mes_Weld_Display_Enabled,
+                value => RunParameters.Mes_Weld_Display_Enabled = value,
+                RunParameters,
+                nameof(Mes_Run_Parameters_Model.Mes_Weld_Display_Enabled),
+                toolTip: "控制收到机器人焊接信号时是否显示三维焊接光与焊接痕迹；关闭后忽略上报的焊接信号显示");
 
             SaveCycleField = new SliderSettingField(
                 "保存时间", "秒", 0.1, 10, 0.1,
@@ -131,7 +131,7 @@ namespace Robot_Info_Mes.ViewModel
             }
         }
 
-        /// <summary>只读显示机器人 $OUT[1] 的焊接输出状态行。</summary>
+        /// <summary>控制收到机器人焊接信号时是否显示三维焊接效果的开关配置行。</summary>
         public ToggleSettingField WeldState { get; }
 
         /// <summary>本地统计及 XML 快照保存周期配置行。</summary>
@@ -151,9 +151,6 @@ namespace Robot_Info_Mes.ViewModel
 
         /// <summary>将配置参数写入磁盘并同步运行态目标的命令。</summary>
         public ICommand SaveCommand { get; }
-
-        /// <summary>刷新只读焊接输出开关显示状态。</summary>
-        public void RefreshWeldState() => WeldState.Refresh();
 
         /// <summary>在 Client 本机的所有可用 IPv4 地址上创建机器人监听器并绑定回调。</summary>
         public void StartRobotListeners()

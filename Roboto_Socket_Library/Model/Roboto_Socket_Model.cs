@@ -369,7 +369,7 @@ namespace Roboto_Socket_Library.Model
             /// <summary>D 工位当前是否处于作业状态。</summary>
             public bool Mes_Work_D_State { set; get; }
 
-            /// <summary>机器人激光输出状态，对应 KUKA 程序中的 $OUT[1]；只读显示。</summary>
+            /// <summary>机器人上报的激光/起弧焊接信号状态（如 KUKA $OUT[1]、ABB DNDO00_Laser、FANUC DOUT[401]、川崎 SIG(1)）；在上位机“焊接开关”开启时用于驱动三维焊接显示。</summary>
             public bool Mes_Weld_State { set; get; }
 
 
@@ -756,6 +756,11 @@ namespace Roboto_Socket_Library.Model
         /// 与机器人通信时采用的厂商协议族。
         /// </summary>
         public Socket_Robot_Protocols_Enum Socket_Robot_Model { set; get; } = Socket_Robot_Protocols_Enum.KUKA;
+
+        /// <summary>
+        /// 收到机器人焊接信号时是否显示三维焊接效果（焊接光与焊接痕迹）；关闭时忽略机器人上报的焊接信号显示。
+        /// </summary>
+        public bool Mes_Weld_Display_Enabled { set; get; } = true;
         /// <summary>
         /// 本机接收机器人 MES 状态的监听端口文本。
         /// </summary>

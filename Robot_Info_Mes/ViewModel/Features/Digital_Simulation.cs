@@ -68,7 +68,7 @@ namespace Robot_Info_Mes.ViewModel
             private set => SetProperty(ref field, value);
         } = null!;
 
-        /// <summary>机器人激光输出状态；未收到报文前保持显示，收到后由通信实时驱动，并与配置中的显示开关共同决定焊接光是否可见。</summary>
+        /// <summary>经通信“焊接开关”门控后的实时焊接有效状态；未收到报文前受“焊接开关”控制，收到后仅在“焊接开关”开启且机器人上报焊接信号为 true 时激活。</summary>
         public bool WeldActive
         {
             get => _weldActive;

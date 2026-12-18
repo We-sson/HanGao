@@ -209,7 +209,7 @@ namespace Robot_Info_Mes.ViewModel
             }
         }
 
-        /// <summary>同步来自机器人的 $OUT[1] 焊接光实时开关状态。</summary>
+        /// <summary>同步经通信“焊接开关”门控后的实时焊接有效状态（共同控制三维焊接光与 3D 焊接痕迹）。</summary>
         public void SetWeldActive(bool active)
         {
             if (Model is not null)

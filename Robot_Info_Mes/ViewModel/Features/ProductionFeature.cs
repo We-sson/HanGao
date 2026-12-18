@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Net.Sockets;
 using System.Windows.Input;
 using System.Windows.Threading;
@@ -47,10 +48,11 @@ namespace Robot_Info_Mes.ViewModel
             Mes_Robot_Info_Model_Data = new();
             Work_Factor_Seried = new();
             ClearPalletsCommand = new RelayCommand(ClearPallets);
+            if (_configuration.Mes_Run_Parameters is INotifyPropertyChanged runNotify)
+            {
+                runNotify.PropertyChanged += HandleRunParametersChanged;
+            }
         }
-
-        /// <summary>当机器人快照中的焊接输出开关变化或复位时通知关联配置行刷新。</summary>
-        public event Action? WeldStateChanged;
 
         /// <summary>当月度趋势模型实例因加载发生替换时通知关联配置项重绑监听。</summary>
         public event Action? SeriesModelChanged;
@@ -75,7 +77,6 @@ namespace Robot_Info_Mes.ViewModel
             Work_Factor_Seried =
                 File_Xml_Model.Read_Xml_File_Or_Default<Work_Factor_Seried_Model>(_monitor.LogXmlRecovery);
             SeriesModelChanged?.Invoke();
-            WeldStateChanged?.Invoke();
         }
 
         /// <summary>将配置中的 OEE 参考目标、轮播时长和保存周期统一同步到运行态模型与图表参考线。</summary>
@@ -145,7 +146,31 @@ namespace Robot_Info_Mes.ViewModel
         /// <summary>停止客户端周期统计与存盘定时器。</summary>
         public void Stop()
         {
+            if (_configuration.Mes_Run_Parameters is INotifyPropertyChanged runNotify)
+            {
+                runNotify.PropertyChanged -= HandleRunParametersChanged;
+            }
+
             _periodicSaveTimer.Stop();
+        }
+
+        /// <summary>按当前“焊接开关”配置与连接态同步三维焊接有效状态；关闭时立即关闭显示，开启且在线时按最新上报信号同步。</summary>
+        public void SyncWeldDisplayState()
+        {
+            lock (Work_Factor_Seried.Sync)
+            {
+                bool enabled = _configuration.Mes_Run_Parameters.Mes_Weld_Display_Enabled;
+                if (!enabled)
+                {
+                    _simulation.SetWeldActive(false);
+                    return;
+                }
+
+                if (Mes_Robot_Info_Model_Data.Socket_Robot_Connect_State == Socket_Robot_Connect_State_Enum.Connected)
+                {
+                    _simulation.SetWeldActive(Mes_Robot_Info_Model_Data.Robot_Info_Data.Mes_Weld_State);
+                }
+            }
         }
 
         /// <summary>在更换仿真机器人型号前清空上一次缓存的关节姿态。</summary>
@@ -457,7 +482,6 @@ namespace Robot_Info_Mes.ViewModel
                         ? new Robot_Axis_Model(_Data.Robot_Axis)
                         : _latestRobotAxes is null ? null : new Robot_Axis_Model(_latestRobotAxes)
                 };
-                WeldStateChanged?.Invoke();
             }
             else
             {
@@ -465,8 +489,8 @@ namespace Robot_Info_Mes.ViewModel
                 Mes_Robot_Info_Model_Data.Advance_Robot_Info_Data(_Data);
             }
 
-            // 机器人 $OUT[1] 的焊接状态直接控制三维焊接光显示与激光焦点 3D 焊接痕迹。
-            _simulation.SetWeldActive(_Data.Mes_Weld_State);
+            // 仅在通信设置“焊接开关”开启时按机器人上报的焊接信号驱动三维焊接光与 3D 焊接痕迹；关闭时忽略焊接信号显示。
+            _simulation.SetWeldActive(_configuration.Mes_Run_Parameters.Mes_Weld_Display_Enabled && _Data.Mes_Weld_State);
 
             // 没有轴组的状态报文照常推进计件，三维保持最近一次有效姿态；复用缓冲区以消除每帧临时数组分配。
             if (_Data.Robot_Axis is not null)
@@ -513,7 +537,16 @@ namespace Robot_Info_Mes.ViewModel
             _simulation.SetWeldActive(false);
             // 所有字段复位后再置离线，避免监听连接态的 UI 或测试读到尚未关闭的焊接光。
             Mes_Robot_Info_Model_Data.Socket_Robot_Connect_State = Socket_Robot_Connect_State_Enum.Disconnected;
-            WeldStateChanged?.Invoke();
+        }
+
+        /// <summary>通信设置中的“焊接开关”变更时即时同步三维焊接显示状态。</summary>
+        private void HandleRunParametersChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            if (string.IsNullOrEmpty(e.PropertyName)
+                || e.PropertyName == nameof(Mes_Run_Parameters_Model.Mes_Weld_Display_Enabled))
+            {
+                SyncWeldDisplayState();
+            }
         }
     }
 }

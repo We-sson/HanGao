@@ -136,7 +136,7 @@
                                     </Style>
                                 </StackPanel.Style>
                                 <TextBlock Style="{StaticResource SettingsPopupSectionTitleStyle}" Text="机器人通信" />
-                                <TextBlock Style="{StaticResource SettingsPopupSectionSubtitleStyle}" Text="配置机器人协议族、本机监听端口及本地数据保存周期" />
+                                <TextBlock Style="{StaticResource SettingsPopupSectionSubtitleStyle}" Text="配置机器人协议族、焊接显示开关、监听端口及保存周期" />
                                 <Border Style="{StaticResource SettingsPopupSectionDividerStyle}" />
 
                                 <Grid Height="35" Margin="0,8,0,8">
@@ -586,7 +586,7 @@
                     Grid.Column="0"
                     Margin="0,0,16,0"
                     Style="{StaticResource SettingsPopupFooterHintStyle}"
-                    Text="端口参数调整后重启生效；Wi-Fi 设置保存后立即生效"
+                    Text="端口参数重启生效；焊接开关即时生效，Wi-Fi 保存后生效"
                     TextTrimming="CharacterEllipsis" />
 
                 <Button
