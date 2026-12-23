@@ -1,25 +1,12 @@
-<UserControl
-    x:Class="RobotSimulator.Controls.RobotViewer"
-    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:macad="clr-namespace:Macad.Interaction.Panels;assembly=Macad.Interaction"
-    x:Name="ViewerRoot"
-    Background="#F1F4F6">
+<UserControl x:Class="RobotSimulator.Controls.RobotViewer" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:macad="clr-namespace:Macad.Interaction.Panels;assembly=Macad.Interaction" x:Name="ViewerRoot" Background="#F1F4F6">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
+    </UserControl.Resources>
     <!--  状态文字叠加在视口底部的 OverlayContent 中，让三维视口铺满控件全高。  -->
     <Grid>
         <macad:ViewportPanel x:Name="RenderView">
-            <!--  ViewportPanel 会把自身 DataContext 覆盖为 ViewportPanelModel，且其内部已含独立 XAML 名称范围，OverlayContent 内不可定义 x:Name（会触发 MC3093），由代码固定同步 _overlayState。  -->
-            <Grid>
-                <Grid.Style>
-                    <Style TargetType="Grid">
-                        <Setter Property="Visibility" Value="Collapsed" />
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding IsViewportVisible}" Value="True">
-                                <Setter Property="Visibility" Value="Visible" />
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </Grid.Style>
+            <!--  OverlayContent 内不可定义 x:Name（会触发 MC3093），由代码固定同步 _overlayState。  -->
+            <Grid Visibility="{Binding IsViewportVisible, Converter={StaticResource BoolToVis}}">
                 <!--  宿主注入的三维视口内浮层；空白区域无背景自动透传鼠标，视角调整期间自动淡出并禁用命中。  -->
                 <ContentPresenter Content="{Binding HostOverlayContent}">
                     <ContentPresenter.Style>
@@ -32,20 +19,14 @@
                                     <DataTrigger.EnterActions>
                                         <BeginStoryboard>
                                             <Storyboard>
-                                                <DoubleAnimation
-                                                    Storyboard.TargetProperty="Opacity"
-                                                    To="0.08"
-                                                    Duration="0:0:0.18" />
+                                                <DoubleAnimation Storyboard.TargetProperty="Opacity" To="0.08" Duration="0:0:0.18" />
                                             </Storyboard>
                                         </BeginStoryboard>
                                     </DataTrigger.EnterActions>
                                     <DataTrigger.ExitActions>
                                         <BeginStoryboard>
                                             <Storyboard>
-                                                <DoubleAnimation
-                                                    Storyboard.TargetProperty="Opacity"
-                                                    To="1"
-                                                    Duration="0:0:0.28" />
+                                                <DoubleAnimation Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.28" />
                                             </Storyboard>
                                         </BeginStoryboard>
                                     </DataTrigger.ExitActions>
@@ -54,34 +35,11 @@
                         </Style>
                     </ContentPresenter.Style>
                 </ContentPresenter>
-                <!--  底部状态与实时六轴角度浮层：状态摘要、焊接/自转状态与 J1～J6 角度（保持点击穿透）。  -->
-                <Border
-                    Margin="12,0,12,10"
-                    Padding="14,5"
-                    HorizontalAlignment="Center"
-                    VerticalAlignment="Bottom"
-                    Background="#E6F1F4F6"
-                    BorderBrush="#994B6587"
-                    BorderThickness="1"
-                    CornerRadius="12"
-                    IsHitTestVisible="False">
-                    <Border.Style>
-                        <Style TargetType="Border">
-                            <Setter Property="Visibility" Value="Collapsed" />
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding HasStatus}" Value="True">
-                                    <Setter Property="Visibility" Value="Visible" />
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </Border.Style>
+                <!--  底部状态与实时六轴角度浮层（保持点击穿透，且为根 Grid 下唯一 VerticalAlignment=Bottom 的 Border）。  -->
+                <Border Margin="12,0,12,10" Padding="14,5" HorizontalAlignment="Center" VerticalAlignment="Bottom" Background="#E6F1F4F6" BorderBrush="#994B6587" BorderThickness="1" CornerRadius="12" IsHitTestVisible="False" Visibility="{Binding HasStatus, Converter={StaticResource BoolToVis}}">
                     <WrapPanel HorizontalAlignment="Center" Orientation="Horizontal">
                         <StackPanel VerticalAlignment="Center" Orientation="Horizontal">
-                            <Ellipse
-                                Width="8"
-                                Height="8"
-                                Margin="0,0,6,0"
-                                VerticalAlignment="Center">
+                            <Ellipse Width="8" Height="8" Margin="0,0,6,0" VerticalAlignment="Center">
                                 <Ellipse.Style>
                                     <Style TargetType="Ellipse">
                                         <Setter Property="Fill" Value="#D97706" />
@@ -96,63 +54,15 @@
                                     </Style>
                                 </Ellipse.Style>
                             </Ellipse>
-                            <TextBlock
-                                MaxWidth="680"
-                                VerticalAlignment="Center"
-                                FontSize="12"
-                                FontWeight="SemiBold"
-                                Foreground="#1A2433"
-                                Text="{Binding StatusMessage}"
-                                TextWrapping="Wrap" />
+                            <TextBlock MaxWidth="680" VerticalAlignment="Center" FontSize="12" FontWeight="SemiBold" Foreground="#1A2433" Text="{Binding StatusMessage}" TextWrapping="Wrap" />
                         </StackPanel>
-
-                        <StackPanel VerticalAlignment="Center" Orientation="Horizontal">
-                            <StackPanel.Style>
-                                <Style TargetType="StackPanel">
-                                    <Setter Property="Visibility" Value="Collapsed" />
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding HasWeldAndOrbit}" Value="True">
-                                            <Setter Property="Visibility" Value="Visible" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </StackPanel.Style>
-                            <Border
-                                Width="1"
-                                Height="12"
-                                Margin="10,0"
-                                VerticalAlignment="Center"
-                                Background="#994B6587" />
-                            <TextBlock
-                                VerticalAlignment="Center"
-                                FontSize="12"
-                                Foreground="#2A3C55"
-                                Text="{Binding WeldAndOrbitSummary}" />
+                        <StackPanel VerticalAlignment="Center" Orientation="Horizontal" Visibility="{Binding HasWeldAndOrbit, Converter={StaticResource BoolToVis}}">
+                            <Border Width="1" Height="12" Margin="10,0" VerticalAlignment="Center" Background="#994B6587" />
+                            <TextBlock VerticalAlignment="Center" FontSize="12" Foreground="#2A3C55" Text="{Binding WeldAndOrbitSummary}" />
                         </StackPanel>
-
-                        <StackPanel VerticalAlignment="Center" Orientation="Horizontal">
-                            <StackPanel.Style>
-                                <Style TargetType="StackPanel">
-                                    <Setter Property="Visibility" Value="Collapsed" />
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding HasJointAngles}" Value="True">
-                                            <Setter Property="Visibility" Value="Visible" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </StackPanel.Style>
-                            <Border
-                                Width="1"
-                                Height="12"
-                                Margin="10,0"
-                                VerticalAlignment="Center"
-                                Background="#994B6587" />
-                            <TextBlock
-                                VerticalAlignment="Center"
-                                FontFamily="Consolas, Microsoft YaHei UI"
-                                FontSize="12"
-                                Foreground="#1A2433"
-                                Text="{Binding JointAnglesSummary}" />
+                        <StackPanel VerticalAlignment="Center" Orientation="Horizontal" Visibility="{Binding HasJointAngles, Converter={StaticResource BoolToVis}}">
+                            <Border Width="1" Height="12" Margin="10,0" VerticalAlignment="Center" Background="#994B6587" />
+                            <TextBlock VerticalAlignment="Center" FontFamily="Consolas, Microsoft YaHei UI" FontSize="12" Foreground="#1A2433" Text="{Binding JointAnglesSummary}" />
                         </StackPanel>
                     </WrapPanel>
                 </Border>

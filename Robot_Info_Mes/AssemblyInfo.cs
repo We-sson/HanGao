@@ -1,6 +1,5 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
-using System.Windows;
 
 [assembly: ThemeInfo(
     // 本项目不按 Windows 主题拆分资源字典，查找失败时直接进入程序集级通用资源。

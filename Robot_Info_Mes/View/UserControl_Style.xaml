@@ -1,36 +1,29 @@
-﻿<ResourceDictionary
-    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:mesView="clr-namespace:Robot_Info_Mes.View"
-    xmlns:simCtrl="clr-namespace:RobotSimulator.Controls;assembly=RobotSimulator"
-    xmlns:theme="clr-namespace:Microsoft.Windows.Themes;assembly=PresentationFramework.Aero2">
-    <!--  全局共享的值转换器，供主窗口与各 UserControl 直接引用。  -->
+﻿<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:Robot="clr-namespace:Roboto_Socket_Library.Model" xmlns:mesView="clr-namespace:Robot_Info_Mes.View" xmlns:simCtrl="clr-namespace:RobotSimulator.Controls;assembly=RobotSimulator" xmlns:theme="clr-namespace:Microsoft.Windows.Themes;assembly=PresentationFramework.Aero2">
+    <!--  全局共享值转换器  -->
     <simCtrl:EnumDescriptionConverter x:Key="EnumDescriptionConverter" />
     <mesView:IndexEqualsConverter x:Key="IndexEqualsConverter" />
+    <mesView:MultiIndexEqualsConverter x:Key="MultiIndexEqualsConverter" />
+    <mesView:MapBrushConverter x:Key="MapBrush" />
+    <mesView:MapTextConverter x:Key="MapText" />
+    <mesView:MapBoolConverter x:Key="MapBool" />
+    <mesView:MapVisibilityConverter x:Key="MapVis" />
+    <mesView:NonEmptyToVisibilityConverter x:Key="NonEmptyVis" />
     <mesView:PopupMaxHeightConverter x:Key="PopupMaxHeightConverter" />
     <mesView:WifiAlertPopupOpenConverter x:Key="WifiAlertPopupOpenConverter" />
-    <!--
-        跨页面通用控件模板。PART_* 名称是 WPF 控件契约，不能随意改名；
-        TemplateBinding 负责把调用方颜色、边框、对齐和内容传入自定义外观。
-    -->
+    <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+    <RotateTransform x:Key="Rotate180" x:Shared="False" Angle="180" />
+    <RotateTransform x:Key="Rotate225" x:Shared="False" Angle="225" />
 
-    <!--  键盘焦点虚线框：供按钮、单选框及列表项保持可访问性提示。  -->
+    <!--  键盘焦点虚线框与通用圆角按钮  -->
     <Style x:Key="FocusVisual">
         <Setter Property="Control.Template">
             <Setter.Value>
                 <ControlTemplate>
-                    <Rectangle
-                        Margin="2"
-                        SnapsToDevicePixels="true"
-                        Stroke="{DynamicResource {x:Static SystemColors.ControlTextBrushKey}}"
-                        StrokeDashArray="1 2"
-                        StrokeThickness="1" />
+                    <Rectangle Margin="2" SnapsToDevicePixels="True" Stroke="{DynamicResource {x:Static SystemColors.ControlTextBrushKey}}" StrokeDashArray="1 2" StrokeThickness="1" />
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
     </Style>
-
-    <!--  通用操作按钮：保留 ContentPresenter，并统一圆角、阴影及交互状态。  -->
     <Style x:Key="Halcon_Window_Button" TargetType="{x:Type Button}">
         <Setter Property="FocusVisualStyle" Value="{StaticResource FocusVisual}" />
         <Setter Property="Background" Value="Transparent" />
@@ -43,33 +36,18 @@
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type Button}">
                     <Grid>
-                        <Border
-                            x:Name="border"
-                            Padding="{TemplateBinding Padding}"
-                            Background="{TemplateBinding Background}"
-                            BorderBrush="{TemplateBinding BorderBrush}"
-                            BorderThickness="{TemplateBinding BorderThickness}"
-                            CornerRadius="4"
-                            Effect="{DynamicResource 全局背景阴影}"
-                            SnapsToDevicePixels="true" />
-                        <ContentPresenter
-                            x:Name="contentPresenter"
-                            Margin="{TemplateBinding Padding}"
-                            HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                            VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
-                            Focusable="False"
-                            RecognizesAccessKey="True"
-                            SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
+                        <Border Padding="{TemplateBinding Padding}" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="4" Effect="{DynamicResource 全局背景阴影}" SnapsToDevicePixels="True" />
+                        <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" Focusable="False" RecognizesAccessKey="True" SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
                     </Grid>
                     <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="true">
+                        <Trigger Property="IsMouseOver" Value="True">
                             <Setter Property="BorderBrush" Value="{DynamicResource 全局_按钮_黑颜色}" />
                             <Setter Property="BorderThickness" Value="2" />
                         </Trigger>
-                        <Trigger Property="IsPressed" Value="true">
+                        <Trigger Property="IsPressed" Value="True">
                             <Setter Property="Opacity" Value="0.5" />
                         </Trigger>
-                        <Trigger Property="IsEnabled" Value="false">
+                        <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.5" />
                         </Trigger>
                     </ControlTemplate.Triggers>
@@ -78,411 +56,68 @@
         </Setter>
     </Style>
 
-    <!--  滚动组件基础样式：透明轨道按钮与可拖动 Thumb。  -->
+    <!--  滚动条与滚动容器  -->
     <Style x:Key="RepeatButtonTransparent" TargetType="{x:Type RepeatButton}">
-        <Setter Property="OverridesDefaultStyle" Value="true" />
+        <Setter Property="OverridesDefaultStyle" Value="True" />
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Focusable" Value="false" />
-        <Setter Property="IsTabStop" Value="false" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="IsTabStop" Value="False" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type RepeatButton}">
-                    <Rectangle
-                        Width="{TemplateBinding Width}"
-                        Height="{TemplateBinding Height}"
-                        Fill="{TemplateBinding Background}" />
+                    <Rectangle Width="{TemplateBinding Width}" Height="{TemplateBinding Height}" Fill="{TemplateBinding Background}" />
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
     </Style>
-
-    <!--  垂直滚动条中间可拖动滑块。  -->
-    <Style x:Key="ScrollBarThumbVertical" TargetType="{x:Type Thumb}">
-        <Setter Property="OverridesDefaultStyle" Value="true" />
-        <Setter Property="IsTabStop" Value="false" />
+    <Style x:Key="ScrollBarThumbStyle" TargetType="{x:Type Thumb}">
+        <Setter Property="OverridesDefaultStyle" Value="True" />
+        <Setter Property="IsTabStop" Value="False" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type Thumb}">
-                    <Border
-                        x:Name="rectangle"
-                        Width="{TemplateBinding Width}"
-                        Height="{TemplateBinding Height}"
-                        Background="{DynamicResource 全局_按钮_灰颜色}"
-                        CornerRadius=" 5"
-                        Opacity=" 0.5"
-                        SnapsToDevicePixels="True" />
-
+                    <Border x:Name="rect" Width="{TemplateBinding Width}" Height="{TemplateBinding Height}" Background="{DynamicResource 全局_按钮_灰颜色}" CornerRadius="5" Opacity="0.5" SnapsToDevicePixels="True" />
                     <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="true">
-                            <Setter TargetName="rectangle" Property="Background" Value="#A6A6A6" />
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="rect" Property="Background" Value="#A6A6A6" />
                         </Trigger>
-                        <Trigger Property="IsDragging" Value="true">
-                            <Setter TargetName="rectangle" Property="Background" Value="#606060" />
+                        <Trigger Property="IsDragging" Value="True">
+                            <Setter TargetName="rect" Property="Background" Value="#606060" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
     </Style>
-
-
-    <!--  水平滚动条中间可拖动滑块。  -->
-    <Style x:Key="ScrollBarThumbHorizontal" TargetType="{x:Type Thumb}">
-        <Setter Property="OverridesDefaultStyle" Value="true" />
-        <Setter Property="IsTabStop" Value="false" />
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="{x:Type Thumb}">
-                    <Border
-                        x:Name="rectangle"
-                        Width="{TemplateBinding Width}"
-                        Height="{TemplateBinding Height}"
-                        Background="{DynamicResource 全局_按钮_灰颜色}"
-                        CornerRadius=" 5"
-                        SnapsToDevicePixels="True" />
-                    <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="true">
-                            <Setter TargetName="rectangle" Property="Background" Value="#A6A6A6" />
-                        </Trigger>
-                        <Trigger Property="IsDragging" Value="true">
-                            <Setter TargetName="rectangle" Property="Background" Value="#606060" />
-                        </Trigger>
-                    </ControlTemplate.Triggers>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
-    </Style>
-
-
-
-    <!--  下拉选项按钮样式  -->
-    <Style x:Key="ComboBoxToggleButton" TargetType="{x:Type ToggleButton}">
-        <Setter Property="OverridesDefaultStyle" Value="true" />
-        <Setter Property="IsTabStop" Value="false" />
-        <Setter Property="Focusable" Value="false" />
-        <Setter Property="ClickMode" Value="Press" />
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="{x:Type ToggleButton}">
-                    <Border
-                        x:Name="templateRoot"
-                        Background="{TemplateBinding Background}"
-                        BorderBrush="{TemplateBinding BorderBrush}"
-                        BorderThickness="{TemplateBinding BorderThickness}"
-                        CornerRadius="4"
-                        SnapsToDevicePixels="true">
-                        <Border
-                            x:Name="splitBorder"
-                            Width="24"
-                            Margin="0"
-                            HorizontalAlignment="Right"
-                            BorderBrush="Transparent"
-                            BorderThickness="0"
-                            SnapsToDevicePixels="true">
-                            <Grid>
-                                <Path
-                                    x:Name="arrow"
-                                    HorizontalAlignment="Center"
-                                    VerticalAlignment="Center"
-                                    Data="F1 M 0,0 L 2.667,2.66665 L 5.3334,0 L 5.3334,-1.78168 L 2.6667,0.88501 L0,-1.78168 L0,0 Z"
-                                    Fill="#FF606060" />
-                                <Image
-                                    x:Name="ioc"
-                                    Height="auto"
-                                    Margin="3"
-                                    RenderTransformOrigin="0.5,0.5"
-                                    Source="/Resources/Vision_下拉选择_ioc.png">
-                                    <Image.RenderTransform>
-                                        <TransformGroup>
-                                            <ScaleTransform />
-                                            <SkewTransform />
-                                            <RotateTransform Angle="0" />
-                                            <TranslateTransform />
-                                        </TransformGroup>
-                                    </Image.RenderTransform>
-                                </Image>
-                            </Grid>
-                        </Border>
-                    </Border>
-                    <ControlTemplate.Triggers>
-                        <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="ioc" Property="RenderTransform">
-                                <Setter.Value>
-                                    <RotateTransform Angle="180" />
-                                </Setter.Value>
-                            </Setter>
-                        </Trigger>
-                        <Trigger Property="IsMouseOver" Value="true">
-                            <Setter Property="BorderBrush" Value="{DynamicResource 全局_按钮_绿颜色}" />
-                            <Setter TargetName="templateRoot" Property="BorderThickness" Value="2" />
-                        </Trigger>
-                        <Trigger Property="IsPressed" Value="true">
-                            <Setter TargetName="arrow" Property="Fill" Value="#FF000000" />
-                        </Trigger>
-                        <Trigger Property="IsEnabled" Value="false">
-                            <Setter Property="Opacity" Value="0.5" />
-                        </Trigger>
-                    </ControlTemplate.Triggers>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
-    </Style>
-
-    <!--  只读 ComboBox 模板：ContentPresenter 显示当前项，Popup 显示列表。  -->
-    <ControlTemplate x:Key="ComboBoxTemplate" TargetType="{x:Type ComboBox}">
-        <Grid x:Name="templateRoot" SnapsToDevicePixels="true">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="0" MinWidth="{DynamicResource {x:Static SystemParameters.VerticalScrollBarWidthKey}}" />
-            </Grid.ColumnDefinitions>
-
-            <Popup
-                x:Name="PART_Popup"
-                Grid.ColumnSpan="2"
-                Margin="1"
-                AllowsTransparency="true"
-                IsOpen="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
-                Placement="Bottom"
-                PopupAnimation="{DynamicResource {x:Static SystemParameters.ComboBoxPopupAnimationKey}}">
-                <theme:SystemDropShadowChrome
-                    x:Name="shadow"
-                    MinWidth="{Binding ActualWidth, ElementName=templateRoot}"
-                    MaxHeight="{TemplateBinding MaxDropDownHeight}"
-                    Color="Transparent">
-                    <Border
-                        x:Name="dropDownBorder"
-                        Background="{TemplateBinding Background}"
-                        BorderBrush="{DynamicResource {x:Static SystemColors.WindowFrameBrushKey}}"
-                        BorderThickness="1">
-                        <ScrollViewer x:Name="DropDownScrollViewer">
-                            <Grid x:Name="grid" RenderOptions.ClearTypeHint="Enabled">
-                                <Canvas
-                                    x:Name="canvas"
-                                    Width="0"
-                                    Height="0"
-                                    HorizontalAlignment="Left"
-                                    VerticalAlignment="Top">
-                                    <Rectangle
-                                        x:Name="opaqueRect"
-                                        Width="{Binding ActualWidth, ElementName=dropDownBorder}"
-                                        Height="{Binding ActualHeight, ElementName=dropDownBorder}"
-                                        Fill="{Binding Background, ElementName=dropDownBorder}" />
-                                </Canvas>
-                                <ItemsPresenter
-                                    x:Name="ItemsPresenter"
-                                    KeyboardNavigation.DirectionalNavigation="Contained"
-                                    SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
-                            </Grid>
-                        </ScrollViewer>
-                    </Border>
-                </theme:SystemDropShadowChrome>
-            </Popup>
-
-            <ToggleButton
-                x:Name="toggleButton"
-                Grid.ColumnSpan="2"
-                Background="{TemplateBinding Background}"
-                BorderBrush="{TemplateBinding BorderBrush}"
-                BorderThickness="{TemplateBinding BorderThickness}"
-                IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
-                Style="{StaticResource ComboBoxToggleButton}" />
-            <ContentPresenter
-                x:Name="contentPresenter"
-                Margin="{TemplateBinding Padding}"
-                HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
-                Content="{TemplateBinding SelectionBoxItem}"
-                ContentStringFormat="{TemplateBinding SelectionBoxItemStringFormat}"
-                ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
-                ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}"
-                IsHitTestVisible="false"
-                SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
-        </Grid>
-
-        <ControlTemplate.Triggers>
-            <Trigger SourceName="PART_Popup" Property="HasDropShadow" Value="true">
-                <Setter TargetName="shadow" Property="Margin" Value="0,0,5,5" />
-                <Setter TargetName="shadow" Property="Color" Value="#71000000" />
-            </Trigger>
-            <Trigger Property="IsMouseOver" Value="true">
-
-                <Setter Property="BorderBrush" Value="{DynamicResource 全局_按钮_绿颜色}" />
-            </Trigger>
-            <Trigger Property="IsEnabled" Value="false">
-                <Setter TargetName="contentPresenter" Property="Opacity" Value="0.5" />
-            </Trigger>
-
-
-            <Trigger Property="HasItems" Value="false">
-                <Setter TargetName="dropDownBorder" Property="Height" Value="95" />
-            </Trigger>
-            <MultiTrigger>
-                <MultiTrigger.Conditions>
-                    <Condition Property="IsGrouping" Value="true" />
-                    <Condition Property="VirtualizingPanel.IsVirtualizingWhenGrouping" Value="false" />
-                </MultiTrigger.Conditions>
-                <Setter Property="ScrollViewer.CanContentScroll" Value="false" />
-            </MultiTrigger>
-            <Trigger SourceName="DropDownScrollViewer" Property="ScrollViewer.CanContentScroll" Value="false">
-                <Setter TargetName="opaqueRect" Property="Canvas.Top" Value="{Binding VerticalOffset, ElementName=DropDownScrollViewer}" />
-                <Setter TargetName="opaqueRect" Property="Canvas.Left" Value="{Binding HorizontalOffset, ElementName=DropDownScrollViewer}" />
-            </Trigger>
-        </ControlTemplate.Triggers>
-    </ControlTemplate>
-
-    <!--  ComboBox 总样式  -->
-    <Style x:Key="Data_ComboBoxStyle" TargetType="{x:Type ComboBox}">
-        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusVisual}" />
-        <Setter Property="Background" Value="{DynamicResource 全局_背景_白颜色}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource 全局_按钮_黑颜色}" />
-        <Setter Property="Foreground" Value="{DynamicResource {x:Static SystemColors.WindowTextBrushKey}}" />
-        <Setter Property="BorderThickness" Value="2" />
-        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Auto" />
-        <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
-        <Setter Property="Padding" Value="5,0,5,0" />
-        <Setter Property="ScrollViewer.CanContentScroll" Value="true" />
-        <Setter Property="ScrollViewer.PanningMode" Value="Both" />
-        <Setter Property="Stylus.IsFlicksEnabled" Value="False" />
-        <Setter Property="Template" Value="{StaticResource ComboBoxTemplate}" />
-        <Style.Triggers>
-            <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="BorderBrush" Value="{DynamicResource 全局_按钮_蓝颜色}" />
-            </Trigger>
-        </Style.Triggers>
-    </Style>
-
-    <!--  可编辑 ComboBox 模板：既支持从下拉列表选择已保存配置，也支持手动输入自定义值（如强关联 Wi-Fi SSID）。  -->
-    <ControlTemplate x:Key="EditableComboBoxTemplate" TargetType="{x:Type ComboBox}">
-        <Grid x:Name="templateRoot" SnapsToDevicePixels="true">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="26" />
-            </Grid.ColumnDefinitions>
-
-            <Popup
-                x:Name="PART_Popup"
-                Grid.ColumnSpan="2"
-                Margin="1"
-                AllowsTransparency="true"
-                IsOpen="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
-                Placement="Bottom"
-                PopupAnimation="{DynamicResource {x:Static SystemParameters.ComboBoxPopupAnimationKey}}">
-                <theme:SystemDropShadowChrome
-                    x:Name="shadow"
-                    MinWidth="{Binding ActualWidth, ElementName=templateRoot}"
-                    MaxHeight="{TemplateBinding MaxDropDownHeight}"
-                    Color="Transparent">
-                    <Border
-                        x:Name="dropDownBorder"
-                        Background="{TemplateBinding Background}"
-                        BorderBrush="{DynamicResource {x:Static SystemColors.WindowFrameBrushKey}}"
-                        BorderThickness="1">
-                        <ScrollViewer x:Name="DropDownScrollViewer">
-                            <Grid RenderOptions.ClearTypeHint="Enabled">
-                                <ItemsPresenter
-                                    x:Name="ItemsPresenter"
-                                    KeyboardNavigation.DirectionalNavigation="Contained"
-                                    SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
-                            </Grid>
-                        </ScrollViewer>
-                    </Border>
-                </theme:SystemDropShadowChrome>
-            </Popup>
-
-            <ToggleButton
-                x:Name="toggleButton"
-                Grid.ColumnSpan="2"
-                Background="{TemplateBinding Background}"
-                BorderBrush="{TemplateBinding BorderBrush}"
-                BorderThickness="{TemplateBinding BorderThickness}"
-                IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
-                Style="{StaticResource ComboBoxToggleButton}" />
-
-            <TextBox
-                x:Name="PART_EditableTextBox"
-                Grid.Column="0"
-                Margin="6,2,2,2"
-                HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
-                VerticalContentAlignment="Center"
-                Background="Transparent"
-                BorderThickness="0"
-                CaretBrush="{DynamicResource 全局_按钮_黑颜色}"
-                Focusable="True"
-                FontFamily="{TemplateBinding FontFamily}"
-                FontSize="{TemplateBinding FontSize}"
-                Foreground="{TemplateBinding Foreground}"
-                IsReadOnly="{TemplateBinding IsReadOnly}" />
-        </Grid>
-        <ControlTemplate.Triggers>
-            <Trigger SourceName="PART_Popup" Property="HasDropShadow" Value="true">
-                <Setter TargetName="shadow" Property="Margin" Value="0,0,5,5" />
-                <Setter TargetName="shadow" Property="Color" Value="#71000000" />
-            </Trigger>
-            <Trigger Property="IsEnabled" Value="false">
-                <Setter TargetName="PART_EditableTextBox" Property="Opacity" Value="0.5" />
-            </Trigger>
-        </ControlTemplate.Triggers>
-    </ControlTemplate>
-
-    <Style x:Key="Editable_Data_ComboBoxStyle" TargetType="{x:Type ComboBox}">
-        <Setter Property="IsEditable" Value="True" />
-        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusVisual}" />
-        <Setter Property="Background" Value="{DynamicResource 全局_背景_白颜色}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource 全局_按钮_黑颜色}" />
-        <Setter Property="Foreground" Value="{DynamicResource 全局_按钮_黑颜色}" />
-        <Setter Property="BorderThickness" Value="2" />
-        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Auto" />
-        <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
-        <Setter Property="Padding" Value="4,0,4,0" />
-        <Setter Property="Stylus.IsFlicksEnabled" Value="False" />
-        <Setter Property="Template" Value="{StaticResource EditableComboBoxTemplate}" />
-        <Style.Triggers>
-            <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="BorderBrush" Value="{DynamicResource 全局_按钮_蓝颜色}" />
-            </Trigger>
-            <Trigger Property="IsKeyboardFocusWithin" Value="True">
-                <Setter Property="BorderBrush" Value="{DynamicResource 全局_按钮_蓝颜色}" />
-            </Trigger>
-        </Style.Triggers>
-    </Style>
-
-    <!--  内容滚动条：分别提供垂直和水平模板，并保留标准 PART_Track。  -->
     <Style x:Key="Right_ScrollBarStyle" TargetType="{x:Type ScrollBar}">
-        <Setter Property="Stylus.IsPressAndHoldEnabled" Value="false" />
-        <Setter Property="Stylus.IsFlicksEnabled" Value="false" />
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="BorderBrush" Value="Transparent" />
-        <Setter Property="Foreground" Value="{DynamicResource {x:Static SystemColors.ControlTextBrushKey}}" />
-        <Setter Property="BorderThickness" Value="0,0" />
+        <Setter Property="BorderThickness" Value="0" />
         <Setter Property="Width" Value="{DynamicResource {x:Static SystemParameters.VerticalScrollBarWidthKey}}" />
         <Setter Property="MinWidth" Value="{DynamicResource {x:Static SystemParameters.VerticalScrollBarWidthKey}}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type ScrollBar}">
-                    <Grid
-                        x:Name="Bg"
-                        Margin="2"
-                        SnapsToDevicePixels="true">
-                        <Border
-                            Background="{TemplateBinding Background}"
-                            BorderBrush="{TemplateBinding BorderBrush}"
-                            BorderThickness="{TemplateBinding BorderThickness}"
-                            Visibility="Collapsed" />
-                        <Track
-                            x:Name="PART_Track"
-                            IsDirectionReversed="true"
-                            IsEnabled="{TemplateBinding IsMouseOver}">
+                    <Grid x:Name="SbGrid" Margin="2" SnapsToDevicePixels="True">
+                        <Track x:Name="PART_Track" IsDirectionReversed="True" IsEnabled="{TemplateBinding IsMouseOver}">
                             <Track.DecreaseRepeatButton>
-                                <RepeatButton Command="{x:Static ScrollBar.PageUpCommand}" Style="{StaticResource RepeatButtonTransparent}" />
+                                <RepeatButton x:Name="SbDec" Command="{x:Static ScrollBar.PageUpCommand}" Style="{StaticResource RepeatButtonTransparent}" />
                             </Track.DecreaseRepeatButton>
                             <Track.IncreaseRepeatButton>
-                                <RepeatButton Command="{x:Static ScrollBar.PageDownCommand}" Style="{StaticResource RepeatButtonTransparent}" />
+                                <RepeatButton x:Name="SbInc" Command="{x:Static ScrollBar.PageDownCommand}" Style="{StaticResource RepeatButtonTransparent}" />
                             </Track.IncreaseRepeatButton>
                             <Track.Thumb>
-                                <Thumb Style="{StaticResource ScrollBarThumbVertical}" />
+                                <Thumb Style="{StaticResource ScrollBarThumbStyle}" />
                             </Track.Thumb>
                         </Track>
                     </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="Orientation" Value="Horizontal">
+                            <Setter TargetName="SbGrid" Property="Margin" Value="3.5" />
+                            <Setter TargetName="PART_Track" Property="IsDirectionReversed" Value="False" />
+                            <Setter TargetName="SbDec" Property="Command" Value="{x:Static ScrollBar.PageLeftCommand}" />
+                            <Setter TargetName="SbInc" Property="Command" Value="{x:Static ScrollBar.PageRightCommand}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
@@ -492,44 +127,15 @@
                 <Setter Property="MinWidth" Value="0" />
                 <Setter Property="Height" Value="{DynamicResource {x:Static SystemParameters.HorizontalScrollBarHeightKey}}" />
                 <Setter Property="MinHeight" Value="{DynamicResource {x:Static SystemParameters.HorizontalScrollBarHeightKey}}" />
-                <Setter Property="BorderThickness" Value="0,1" />
-                <Setter Property="Template">
-                    <Setter.Value>
-                        <ControlTemplate TargetType="{x:Type ScrollBar}">
-                            <Grid
-                                x:Name="Bg"
-                                Margin="3.5"
-                                SnapsToDevicePixels="true">
-                                <Border
-                                    Background="{TemplateBinding Background}"
-                                    BorderBrush="{TemplateBinding BorderBrush}"
-                                    BorderThickness="{TemplateBinding BorderThickness}" />
-                                <Track x:Name="PART_Track" IsEnabled="{TemplateBinding IsMouseOver}">
-                                    <Track.DecreaseRepeatButton>
-                                        <RepeatButton Command="{x:Static ScrollBar.PageLeftCommand}" Style="{StaticResource RepeatButtonTransparent}" />
-                                    </Track.DecreaseRepeatButton>
-                                    <Track.IncreaseRepeatButton>
-                                        <RepeatButton Command="{x:Static ScrollBar.PageRightCommand}" Style="{StaticResource RepeatButtonTransparent}" />
-                                    </Track.IncreaseRepeatButton>
-                                    <Track.Thumb>
-                                        <Thumb Style="{StaticResource ScrollBarThumbHorizontal}" />
-                                    </Track.Thumb>
-                                </Track>
-                            </Grid>
-                        </ControlTemplate>
-                    </Setter.Value>
-                </Setter>
             </Trigger>
         </Style.Triggers>
     </Style>
-
-    <!--  ScrollViewer 主模板：组合内容呈现器、两条滚动条和右下角占位。  -->
     <Style x:Key="Vision_Data_List_ScrollViewerStyle" TargetType="{x:Type ScrollViewer}">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type ScrollViewer}">
-                    <Grid x:Name="Grid" Background="{TemplateBinding Background}">
+                    <Grid Background="{TemplateBinding Background}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
@@ -538,64 +144,119 @@
                             <RowDefinition Height="*" />
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
-                        <Rectangle
-                            x:Name="Corner"
-                            Grid.Row="1"
-                            Grid.Column="1"
-                            Fill="{DynamicResource {x:Static SystemColors.ControlBrushKey}}"
-                            Visibility="Collapsed" />
-                        <ScrollContentPresenter
-                            x:Name="PART_ScrollContentPresenter"
-                            Grid.Row="0"
-                            Grid.Column="0"
-                            Margin="{TemplateBinding Padding}"
-                            CanContentScroll="{TemplateBinding CanContentScroll}"
-                            CanHorizontallyScroll="False"
-                            CanVerticallyScroll="False"
-                            Content="{TemplateBinding Content}"
-                            ContentTemplate="{TemplateBinding ContentTemplate}" />
-                        <ScrollBar
-                            x:Name="PART_VerticalScrollBar"
-                            Grid.Row="0"
-                            Grid.Column="1"
-                            AutomationProperties.AutomationId="VerticalScrollBar"
-                            BorderThickness="0"
-                            Cursor="Arrow"
-                            Maximum="{TemplateBinding ScrollableHeight}"
-                            Minimum="0"
-                            Style="{DynamicResource Right_ScrollBarStyle}"
-                            ViewportSize="{TemplateBinding ViewportHeight}"
-                            Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}"
-                            Value="{Binding VerticalOffset, Mode=OneWay, RelativeSource={RelativeSource TemplatedParent}}" />
-                        <ScrollBar
-                            x:Name="PART_HorizontalScrollBar"
-                            Grid.Row="1"
-                            Grid.Column="0"
-                            AutomationProperties.AutomationId="HorizontalScrollBar"
-                            Cursor="Arrow"
-                            Maximum="{TemplateBinding ScrollableWidth}"
-                            Minimum="0"
-                            Orientation="Horizontal"
-                            Style="{DynamicResource Right_ScrollBarStyle}"
-                            ViewportSize="{TemplateBinding ViewportWidth}"
-                            Visibility="{TemplateBinding ComputedHorizontalScrollBarVisibility}"
-                            Value="{Binding HorizontalOffset, Mode=OneWay, RelativeSource={RelativeSource TemplatedParent}}" />
+                        <ScrollContentPresenter x:Name="PART_ScrollContentPresenter" Grid.Row="0" Grid.Column="0" Margin="{TemplateBinding Padding}" CanContentScroll="{TemplateBinding CanContentScroll}" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
+                        <ScrollBar x:Name="PART_VerticalScrollBar" Grid.Row="0" Grid.Column="1" BorderThickness="0" Cursor="Arrow" Maximum="{TemplateBinding ScrollableHeight}" Minimum="0" Style="{DynamicResource Right_ScrollBarStyle}" ViewportSize="{TemplateBinding ViewportHeight}" Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}" Value="{Binding VerticalOffset, Mode=OneWay, RelativeSource={RelativeSource TemplatedParent}}" />
+                        <ScrollBar x:Name="PART_HorizontalScrollBar" Grid.Row="1" Grid.Column="0" Cursor="Arrow" Maximum="{TemplateBinding ScrollableWidth}" Minimum="0" Orientation="Horizontal" Style="{DynamicResource Right_ScrollBarStyle}" ViewportSize="{TemplateBinding ViewportWidth}" Visibility="{TemplateBinding ComputedHorizontalScrollBarVisibility}" Value="{Binding HorizontalOffset, Mode=OneWay, RelativeSource={RelativeSource TemplatedParent}}" />
                     </Grid>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
+    </Style>
+
+    <!--  统一只读与可编辑下拉框模板  -->
+    <Style x:Key="ComboBoxToggleButton" TargetType="{x:Type ToggleButton}">
+        <Setter Property="OverridesDefaultStyle" Value="True" />
+        <Setter Property="IsTabStop" Value="False" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="ClickMode" Value="Press" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type ToggleButton}">
+                    <Border x:Name="root" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="4" SnapsToDevicePixels="True">
+                        <Border Width="24" HorizontalAlignment="Right">
+                            <Grid>
+                                <Path x:Name="arrow" HorizontalAlignment="Center" VerticalAlignment="Center" Data="F1 M 0,0 L 2.667,2.66665 L 5.3334,0 L 5.3334,-1.78168 L 2.6667,0.88501 L0,-1.78168 L0,0 Z" Fill="#FF606060" />
+                                <Image x:Name="ioc" Margin="3" RenderTransformOrigin="0.5,0.5" Source="/Resources/Vision_下拉选择_ioc.png">
+                                    <Image.RenderTransform>
+                                        <RotateTransform Angle="0" />
+                                    </Image.RenderTransform>
+                                </Image>
+                            </Grid>
+                        </Border>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="ioc" Property="RenderTransform" Value="{StaticResource Rotate180}" />
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="root" Property="BorderBrush" Value="{DynamicResource 全局_按钮_绿颜色}" />
+                            <Setter TargetName="root" Property="BorderThickness" Value="2" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="arrow" Property="Fill" Value="Black" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.5" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <ControlTemplate x:Key="ComboBoxTemplate" TargetType="{x:Type ComboBox}">
+        <Grid x:Name="templateRoot" SnapsToDevicePixels="True">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="26" />
+            </Grid.ColumnDefinitions>
+            <Popup x:Name="PART_Popup" Grid.ColumnSpan="2" Margin="1" AllowsTransparency="True" IsOpen="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}" Placement="Bottom" PopupAnimation="{DynamicResource {x:Static SystemParameters.ComboBoxPopupAnimationKey}}">
+                <theme:SystemDropShadowChrome x:Name="shadow" MinWidth="{Binding ActualWidth, ElementName=templateRoot}" MaxHeight="{TemplateBinding MaxDropDownHeight}" Color="Transparent">
+                    <Border x:Name="dropDownBorder" Background="{TemplateBinding Background}" BorderBrush="{DynamicResource {x:Static SystemColors.WindowFrameBrushKey}}" BorderThickness="1">
+                        <ScrollViewer>
+                            <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained" SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
+                        </ScrollViewer>
+                    </Border>
+                </theme:SystemDropShadowChrome>
+            </Popup>
+            <ToggleButton Grid.ColumnSpan="2" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}" Style="{StaticResource ComboBoxToggleButton}" />
+            <ContentPresenter x:Name="contentPresenter" Grid.Column="0" Margin="{TemplateBinding Padding}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" Content="{TemplateBinding SelectionBoxItem}" ContentStringFormat="{TemplateBinding SelectionBoxItemStringFormat}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}" IsHitTestVisible="False" SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
+            <TextBox x:Name="PART_EditableTextBox" Grid.Column="0" Margin="6,2,2,2" HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalContentAlignment="Center" Background="Transparent" BorderThickness="0" CaretBrush="{DynamicResource 全局_按钮_黑颜色}" Focusable="True" FontFamily="{TemplateBinding FontFamily}" FontSize="{TemplateBinding FontSize}" Foreground="{TemplateBinding Foreground}" IsReadOnly="{TemplateBinding IsReadOnly}" Visibility="Collapsed" />
+        </Grid>
+        <ControlTemplate.Triggers>
+            <Trigger Property="IsEditable" Value="True">
+                <Setter TargetName="contentPresenter" Property="Visibility" Value="Collapsed" />
+                <Setter TargetName="PART_EditableTextBox" Property="Visibility" Value="Visible" />
+            </Trigger>
+            <Trigger SourceName="PART_Popup" Property="HasDropShadow" Value="True">
+                <Setter TargetName="shadow" Property="Margin" Value="0,0,5,5" />
+                <Setter TargetName="shadow" Property="Color" Value="#71000000" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="contentPresenter" Property="Opacity" Value="0.5" />
+                <Setter TargetName="PART_EditableTextBox" Property="Opacity" Value="0.5" />
+            </Trigger>
+            <Trigger Property="HasItems" Value="False">
+                <Setter TargetName="dropDownBorder" Property="Height" Value="95" />
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+    <Style x:Key="Data_ComboBoxStyle" TargetType="{x:Type ComboBox}">
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusVisual}" />
+        <Setter Property="Background" Value="{DynamicResource 全局_背景_白颜色}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource 全局_按钮_黑颜色}" />
+        <Setter Property="Foreground" Value="{DynamicResource 全局_按钮_黑颜色}" />
+        <Setter Property="BorderThickness" Value="2" />
+        <Setter Property="Padding" Value="5,0" />
+        <Setter Property="ScrollViewer.CanContentScroll" Value="True" />
+        <Setter Property="Template" Value="{StaticResource ComboBoxTemplate}" />
         <Style.Triggers>
-            <Trigger Property="IsEnabled" Value="false">
-                <Setter Property="Foreground" Value="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}" />
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="BorderBrush" Value="{DynamicResource 全局_按钮_蓝颜色}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="Editable_Data_ComboBoxStyle" BasedOn="{StaticResource Data_ComboBoxStyle}" TargetType="{x:Type ComboBox}">
+        <Setter Property="IsEditable" Value="True" />
+        <Setter Property="Padding" Value="4,0" />
+        <Style.Triggers>
+            <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                <Setter Property="BorderBrush" Value="{DynamicResource 全局_按钮_蓝颜色}" />
             </Trigger>
         </Style.Triggers>
     </Style>
 
-
-
-    <!--  Server 设备列表项模板：保持内容拉伸，并表达启用/禁用状态。  -->
+    <!--  列表项、OEE 切换器、轮播进度条及顶栏下拉按钮  -->
     <Style x:Key="ListBoxItemStyle1" TargetType="{x:Type ListBoxItem}">
-        <Setter Property="SnapsToDevicePixels" Value="True" />
         <Setter Property="Padding" Value="0" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderBrush" Value="Transparent" />
@@ -604,18 +265,8 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type ListBoxItem}">
-                    <Border
-                        x:Name="Bd"
-                        Margin="0,0,0,10"
-                        Padding="{TemplateBinding Padding}"
-                        Background="{TemplateBinding Background}"
-                        BorderBrush="{TemplateBinding BorderBrush}"
-                        BorderThickness="{TemplateBinding BorderThickness}"
-                        SnapsToDevicePixels="true">
-                        <ContentPresenter
-                            HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                            VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
-                            SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
+                    <Border x:Name="Bd" Margin="0,0,0,10" Padding="{TemplateBinding Padding}" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" SnapsToDevicePixels="True">
+                        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsEnabled" Value="False">
@@ -626,8 +277,6 @@
             </Setter.Value>
         </Setter>
     </Style>
-
-    <!--  OEE 指标单选按钮：BorderBrush 为指标强调色，Background 为选中浅色背景。  -->
     <Style x:Key="OeeMetricRadioButtonStyle" TargetType="{x:Type RadioButton}">
         <Setter Property="Margin" Value="0,0,8,0" />
         <Setter Property="Padding" Value="14,10" />
@@ -640,62 +289,20 @@
         <Setter Property="FontWeight" Value="Bold" />
         <Setter Property="FontSize" Value="18" />
         <Setter Property="Cursor" Value="Hand" />
-        <Setter Property="SnapsToDevicePixels" Value="True" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type RadioButton}">
-                    <Grid
-                        x:Name="LayoutRoot"
-                        Background="Transparent"
-                        UseLayoutRounding="True">
-                        <Border
-                            x:Name="SelectionBorder"
-                            Background="{TemplateBinding Background}"
-                            BorderBrush="{TemplateBinding BorderBrush}"
-                            BorderThickness="2"
-                            CornerRadius="8"
-                            Opacity="0" />
-
-                        <Grid Margin="{TemplateBinding Padding}">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-
-                            <Ellipse
-                                x:Name="MetricIndicator"
-                                Width="14"
-                                Height="14"
-                                VerticalAlignment="Center"
-                                Fill="Transparent"
-                                Stroke="{TemplateBinding BorderBrush}"
-                                StrokeThickness="2" />
-
-                            <ContentPresenter
-                                x:Name="MetricContent"
-                                Grid.Column="1"
-                                Margin="10,0,0,0"
-                                HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
-                                Content="{TemplateBinding Content}"
-                                ContentStringFormat="{TemplateBinding ContentStringFormat}"
-                                ContentTemplate="{TemplateBinding ContentTemplate}"
-                                RecognizesAccessKey="True"
-                                TextElement.FontFamily="{TemplateBinding FontFamily}"
-                                TextElement.FontSize="{TemplateBinding FontSize}"
-                                TextElement.FontWeight="{TemplateBinding FontWeight}"
-                                TextElement.Foreground="{TemplateBinding Foreground}" />
-                        </Grid>
+                    <Grid x:Name="LayoutRoot" Background="Transparent" UseLayoutRounding="True">
+                        <Border x:Name="SelectionBorder" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="2" CornerRadius="8" Opacity="0" />
+                        <StackPanel Margin="{TemplateBinding Padding}" Orientation="Horizontal">
+                            <Ellipse x:Name="MetricIndicator" Width="14" Height="14" VerticalAlignment="Center" Fill="Transparent" Stroke="{TemplateBinding BorderBrush}" StrokeThickness="2" />
+                            <ContentPresenter x:Name="MetricContent" Margin="10,0,0,0" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" RecognizesAccessKey="True" TextElement.FontFamily="{TemplateBinding FontFamily}" TextElement.FontSize="{TemplateBinding FontSize}" TextElement.FontWeight="{TemplateBinding FontWeight}" TextElement.Foreground="{TemplateBinding Foreground}" />
+                        </StackPanel>
                     </Grid>
-
                     <ControlTemplate.Triggers>
-                        <MultiTrigger>
-                            <MultiTrigger.Conditions>
-                                <Condition Property="IsChecked" Value="False" />
-                                <Condition Property="IsMouseOver" Value="True" />
-                            </MultiTrigger.Conditions>
+                        <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="SelectionBorder" Property="Opacity" Value="0.35" />
-                        </MultiTrigger>
+                        </Trigger>
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="SelectionBorder" Property="Opacity" Value="1" />
                             <Setter TargetName="MetricContent" Property="TextElement.Foreground" Value="{Binding BorderBrush, RelativeSource={RelativeSource TemplatedParent}}" />
@@ -709,9 +316,6 @@
             </Setter.Value>
         </Setter>
     </Style>
-
-
-    <!--  OEE趋势指标自动轮播进度条：仅保留轨道与进度，不显示文字。  -->
     <Style x:Key="OeeRotationProgressBarStyle" TargetType="{x:Type ProgressBar}">
         <Setter Property="Height" Value="6" />
         <Setter Property="Background" Value="#FFE5E9ED" />
@@ -719,24 +323,12 @@
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="Focusable" Value="False" />
         <Setter Property="IsTabStop" Value="False" />
-        <Setter Property="SnapsToDevicePixels" Value="True" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type ProgressBar}">
-                    <Grid
-                        x:Name="ProgressRoot"
-                        ClipToBounds="True"
-                        SnapsToDevicePixels="True"
-                        UseLayoutRounding="True">
-                        <Border
-                            x:Name="PART_Track"
-                            Background="{TemplateBinding Background}"
-                            CornerRadius="3" />
-                        <Border
-                            x:Name="PART_Indicator"
-                            HorizontalAlignment="Left"
-                            Background="{TemplateBinding Foreground}"
-                            CornerRadius="3" />
+                    <Grid x:Name="ProgressRoot" ClipToBounds="True" UseLayoutRounding="True">
+                        <Border x:Name="PART_Track" Background="{TemplateBinding Background}" CornerRadius="3" />
+                        <Border x:Name="PART_Indicator" HorizontalAlignment="Left" Background="{TemplateBinding Foreground}" CornerRadius="3" />
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsEnabled" Value="False">
@@ -747,9 +339,6 @@
             </Setter.Value>
         </Setter>
     </Style>
-
-
-    <!--  客户端命令栏 Popup 按钮：右侧箭头指示开合，底部状态条标识当前展开项。  -->
     <Style x:Key="PopupCompareButtonStyle" TargetType="ToggleButton">
         <Setter Property="Width" Value="84" />
         <Setter Property="Height" Value="38" />
@@ -764,64 +353,32 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ToggleButton">
-                    <Border
-                        x:Name="ButtonBorder"
-                        Background="{TemplateBinding Background}"
-                        BorderBrush="{TemplateBinding BorderBrush}"
-                        BorderThickness="{TemplateBinding BorderThickness}"
-                        CornerRadius="6">
+                    <Border x:Name="ButtonBorder" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6">
                         <Grid>
-                            <ContentPresenter
-                                Margin="7,0,19,0"
-                                HorizontalAlignment="Center"
-                                VerticalAlignment="Center" />
-
-                            <Border
-                                x:Name="Arrow"
-                                Width="7"
-                                Height="7"
-                                Margin="0,-3,8,0"
-                                HorizontalAlignment="Right"
-                                VerticalAlignment="Center"
-                                BorderBrush="{TemplateBinding Foreground}"
-                                BorderThickness="0,0,1.5,1.5"
-                                RenderTransformOrigin="0.5,0.5">
+                            <ContentPresenter Margin="7,0,19,0" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <Border x:Name="Arrow" Width="7" Height="7" Margin="0,-3,8,0" HorizontalAlignment="Right" VerticalAlignment="Center" BorderBrush="{TemplateBinding Foreground}" BorderThickness="0,0,1.5,1.5" RenderTransformOrigin="0.5,0.5">
                                 <Border.RenderTransform>
                                     <RotateTransform Angle="45" />
                                 </Border.RenderTransform>
                             </Border>
-
-                            <Border
-                                x:Name="ActiveIndicator"
-                                Height="3"
-                                VerticalAlignment="Bottom"
-                                Background="#49698C"
-                                CornerRadius="1.5,1.5,0,0"
-                                Visibility="Collapsed" />
+                            <Border x:Name="ActiveIndicator" Height="3" VerticalAlignment="Bottom" Background="#49698C" CornerRadius="1.5,1.5,0,0" Visibility="Collapsed" />
                         </Grid>
                     </Border>
-
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="ButtonBorder" Property="Background" Value="#F0F3F6" />
                             <Setter TargetName="ButtonBorder" Property="BorderBrush" Value="#D4DBE3" />
                             <Setter Property="Foreground" Value="#344F6D" />
                         </Trigger>
-
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="ButtonBorder" Property="Background" Value="#EDF2F7" />
                             <Setter TargetName="ButtonBorder" Property="BorderBrush" Value="#C7D2DF" />
                             <Setter TargetName="ActiveIndicator" Property="Visibility" Value="Visible" />
                             <Setter TargetName="Arrow" Property="Margin" Value="0,3,8,0" />
-                            <Setter TargetName="Arrow" Property="RenderTransform">
-                                <Setter.Value>
-                                    <RotateTransform Angle="225" />
-                                </Setter.Value>
-                            </Setter>
+                            <Setter TargetName="Arrow" Property="RenderTransform" Value="{StaticResource Rotate225}" />
                             <Setter Property="Foreground" Value="#344F6D" />
                             <Setter Property="FontWeight" Value="SemiBold" />
                         </Trigger>
-
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.45" />
                         </Trigger>
@@ -831,106 +388,50 @@
         </Setter>
     </Style>
 
-    <!--  水平 Slider 默认 Thumb。  -->
+    <!--  滑块、文本框、复选框与拨动开关  -->
     <ControlTemplate x:Key="SliderThumbHorizontalDefault" TargetType="{x:Type Thumb}">
-        <Grid
-            HorizontalAlignment="Center"
-            VerticalAlignment="Center"
-            UseLayoutRounding="True">
-            <Border
-                x:Name="grip"
-                Width=" 20"
-                Height=" 20"
-                VerticalAlignment="Center"
-                Background="{DynamicResource 全局_按钮_蓝颜色}"
-                CornerRadius=" 10"
-                SnapsToDevicePixels="True"
-                UseLayoutRounding="True" />
-        </Grid>
+        <Border x:Name="grip" Width="20" Height="20" VerticalAlignment="Center" Background="{DynamicResource 全局_按钮_蓝颜色}" CornerRadius="10" SnapsToDevicePixels="True" UseLayoutRounding="True" />
         <ControlTemplate.Triggers>
-            <Trigger Property="IsMouseOver" Value="true">
+            <Trigger Property="IsMouseOver" Value="True">
                 <Setter TargetName="grip" Property="BorderBrush" Value="{DynamicResource 全局_按钮_绿颜色}" />
                 <Setter TargetName="grip" Property="BorderThickness" Value="3" />
             </Trigger>
-            <Trigger Property="IsDragging" Value="true">
+            <Trigger Property="IsDragging" Value="True">
                 <Setter Property="Effect" Value="{DynamicResource 全局背景阴影}" />
                 <Setter TargetName="grip" Property="Background" Value="{DynamicResource 全局_按钮_绿颜色}" />
             </Trigger>
-            <Trigger Property="IsEnabled" Value="false">
+            <Trigger Property="IsEnabled" Value="False">
                 <Setter TargetName="grip" Property="Opacity" Value="0.5" />
             </Trigger>
         </ControlTemplate.Triggers>
     </ControlTemplate>
-
-    <!--  水平 Slider 轨道：参数弹层当前实际使用的方向。  -->
-    <ControlTemplate x:Key="SliderHorizontal" TargetType="{x:Type Slider}">
-        <Border
-            x:Name="border"
-            Background="{TemplateBinding Background}"
-            BorderBrush="{TemplateBinding BorderBrush}"
-            BorderThickness="{TemplateBinding BorderThickness}"
-            SnapsToDevicePixels="True">
-            <Grid>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" MinHeight="{TemplateBinding MinHeight}" />
-                </Grid.RowDefinitions>
-                <Border
-                    x:Name="TrackBackground"
-                    Grid.Row="0"
-                    Height="4.0"
-                    Margin="5,0"
-                    VerticalAlignment="Center"
-                    Background="{DynamicResource 全局_按钮_灰颜色}"
-                    BorderBrush="#FFD6D6D6"
-                    BorderThickness="0"
-                    CornerRadius="3">
-                    <Canvas Margin="-6,-1">
-                        <Rectangle
-                            x:Name="PART_SelectionRange"
-                            Height="4.0"
-                            Fill="{DynamicResource {x:Static SystemColors.HighlightBrushKey}}"
-                            Visibility="Hidden" />
-                    </Canvas>
-                </Border>
-                <Track x:Name="PART_Track" Grid.Row="0">
-                    <Track.DecreaseRepeatButton>
-                        <RepeatButton Command="{x:Static Slider.DecreaseLarge}" Style="{StaticResource RepeatButtonTransparent}" />
-                    </Track.DecreaseRepeatButton>
-                    <Track.IncreaseRepeatButton>
-                        <RepeatButton Command="{x:Static Slider.IncreaseLarge}" Style="{StaticResource RepeatButtonTransparent}" />
-                    </Track.IncreaseRepeatButton>
-                    <Track.Thumb>
-                        <Thumb
-                            x:Name="Thumb"
-                            Width="auto"
-                            Height="auto"
-                            VerticalAlignment="Center"
-                            Focusable="False"
-                            OverridesDefaultStyle="True"
-                            Template="{StaticResource SliderThumbHorizontalDefault}" />
-                    </Track.Thumb>
-                </Track>
-            </Grid>
-        </Border>
-        <ControlTemplate.Triggers>
-            <Trigger Property="IsSelectionRangeEnabled" Value="true">
-                <Setter TargetName="PART_SelectionRange" Property="Visibility" Value="Visible" />
-            </Trigger>
-            <Trigger Property="IsKeyboardFocused" Value="true">
-                <Setter TargetName="Thumb" Property="Foreground" Value="Blue" />
-            </Trigger>
-        </ControlTemplate.Triggers>
-    </ControlTemplate>
-
     <Style x:Key="Vision_SliderStyle" TargetType="{x:Type Slider}">
-        <Setter Property="Stylus.IsPressAndHoldEnabled" Value="false" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderBrush" Value="Transparent" />
         <Setter Property="Foreground" Value="#FFE5E5E5" />
-        <Setter Property="Template" Value="{DynamicResource SliderHorizontal}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type Slider}">
+                    <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" SnapsToDevicePixels="True">
+                        <Grid>
+                            <Border Height="4" Margin="5,0" VerticalAlignment="Center" Background="{DynamicResource 全局_按钮_灰颜色}" CornerRadius="3" />
+                            <Track x:Name="PART_Track">
+                                <Track.DecreaseRepeatButton>
+                                    <RepeatButton Command="{x:Static Slider.DecreaseLarge}" Style="{StaticResource RepeatButtonTransparent}" />
+                                </Track.DecreaseRepeatButton>
+                                <Track.IncreaseRepeatButton>
+                                    <RepeatButton Command="{x:Static Slider.IncreaseLarge}" Style="{StaticResource RepeatButtonTransparent}" />
+                                </Track.IncreaseRepeatButton>
+                                <Track.Thumb>
+                                    <Thumb Width="Auto" Height="Auto" VerticalAlignment="Center" Focusable="False" OverridesDefaultStyle="True" Template="{StaticResource SliderThumbHorizontalDefault}" />
+                                </Track.Thumb>
+                            </Track>
+                        </Grid>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
-
-    <!--  数值/地址 TextBox 的统一边框与焦点状态。  -->
     <Style x:Key="Vision_TextBoxStyle" TargetType="{x:Type TextBox}">
         <Setter Property="Background" Value="{DynamicResource {x:Static SystemColors.WindowBrushKey}}" />
         <Setter Property="BorderBrush" Value="{DynamicResource 全局_按钮_黑颜色}" />
@@ -939,99 +440,61 @@
         <Setter Property="KeyboardNavigation.TabNavigation" Value="None" />
         <Setter Property="HorizontalContentAlignment" Value="Left" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
-        <Setter Property="AllowDrop" Value="true" />
-        <Setter Property="ScrollViewer.PanningMode" Value="VerticalFirst" />
-        <Setter Property="Stylus.IsFlicksEnabled" Value="False" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type TextBox}">
-                    <Border
-                        x:Name="border"
-                        Background="{TemplateBinding Background}"
-                        BorderBrush="{TemplateBinding BorderBrush}"
-                        BorderThickness="{TemplateBinding BorderThickness}"
-                        CornerRadius="4"
-                        SnapsToDevicePixels="True">
-                        <ScrollViewer
-                            x:Name="PART_ContentHost"
-                            Focusable="false"
-                            HorizontalScrollBarVisibility="Hidden"
-                            VerticalScrollBarVisibility="Hidden" />
+                    <Border x:Name="border" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="4" SnapsToDevicePixels="True">
+                        <ScrollViewer x:Name="PART_ContentHost" Focusable="False" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden" />
                     </Border>
                     <ControlTemplate.Triggers>
-                        <Trigger Property="IsEnabled" Value="false">
+                        <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="border" Property="Opacity" Value="0.5" />
                         </Trigger>
                         <Trigger Property="Text" Value="Null">
                             <Setter Property="BorderBrush" Value="{DynamicResource 全局_按钮_红颜色}" />
                         </Trigger>
-                        <Trigger Property="IsMouseOver" Value="true">
+                        <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="border" Property="BorderBrush" Value="{DynamicResource 全局_按钮_蓝颜色}" />
                         </Trigger>
-                        <Trigger Property="IsKeyboardFocused" Value="true">
-                            <Setter TargetName="border" Property="BorderThickness" Value="2" />
+                        <Trigger Property="IsKeyboardFocused" Value="True">
                             <Setter TargetName="border" Property="BorderBrush" Value="{DynamicResource 全局_按钮_蓝颜色}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
-        <Style.Triggers>
-            <MultiTrigger>
-                <MultiTrigger.Conditions>
-                    <Condition Property="IsInactiveSelectionHighlightEnabled" Value="true" />
-                    <Condition Property="IsSelectionActive" Value="false" />
-                </MultiTrigger.Conditions>
-                <Setter Property="SelectionBrush" Value="{DynamicResource {x:Static SystemColors.InactiveSelectionHighlightBrushKey}}" />
-            </MultiTrigger>
-        </Style.Triggers>
     </Style>
-
     <Style x:Key="CheckBoxStyle1" TargetType="{x:Type CheckBox}">
         <Setter Property="HorizontalContentAlignment" Value="Center" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
-        <Setter Property="Background" Value="#FFFFFFFF" />
+        <Setter Property="Background" Value="White" />
         <Setter Property="BorderBrush" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="Effect" Value="{DynamicResource 全局背景阴影}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type CheckBox}">
-                    <Border
-                        x:Name="templateRoot"
-                        Background="{TemplateBinding Background}"
-                        BorderBrush="{TemplateBinding BorderBrush}"
-                        BorderThickness="{TemplateBinding BorderThickness}"
-                        CornerRadius=" 4"
-                        SnapsToDevicePixels="true">
-                        <ContentPresenter
-                            x:Name="contentPresenter"
-                            Margin="{TemplateBinding Padding}"
-                            HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                            VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
-                            Focusable="False"
-                            RecognizesAccessKey="True"
-                            SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
+                    <Border x:Name="root" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="4" SnapsToDevicePixels="True">
+                        <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" Focusable="False" RecognizesAccessKey="True" />
                     </Border>
                     <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="true">
-                            <Setter TargetName="templateRoot" Property="BorderThickness" Value="2" />
-                            <Setter TargetName="templateRoot" Property="BorderBrush" Value="{DynamicResource 全局_按钮_黑颜色}" />
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="root" Property="BorderThickness" Value="2" />
+                            <Setter TargetName="root" Property="BorderBrush" Value="{DynamicResource 全局_按钮_黑颜色}" />
                         </Trigger>
-                        <Trigger Property="IsEnabled" Value="false">
+                        <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.5" />
                         </Trigger>
-                        <Trigger Property="IsChecked" Value="true">
-                            <Setter TargetName="templateRoot" Property="Background" Value="{DynamicResource 全局_按钮_棕色颜色}" />
-                            <Setter TargetName="templateRoot" Property="BorderThickness" Value="2" />
-                            <Setter TargetName="templateRoot" Property="BorderBrush" Value="{DynamicResource 全局_按钮_深蓝颜色}" />
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="root" Property="Background" Value="{DynamicResource 全局_按钮_棕色颜色}" />
+                            <Setter TargetName="root" Property="BorderThickness" Value="2" />
+                            <Setter TargetName="root" Property="BorderBrush" Value="{DynamicResource 全局_按钮_深蓝颜色}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
     </Style>
-
     <Style x:Key="Window_ToggleButtonStyle" TargetType="{x:Type ToggleButton}">
         <Setter Property="Validation.ErrorTemplate" Value="{x:Null}" />
         <Setter Property="Background" Value="Transparent" />
@@ -1044,52 +507,24 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type ToggleButton}">
-                    <Border
-                        x:Name="B1"
-                        Background="{TemplateBinding Background}"
-                        BorderBrush="{TemplateBinding BorderBrush}"
-                        BorderThickness="{TemplateBinding BorderThickness}"
-                        CornerRadius="4">
+                    <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="4">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
-                            <Border
-                                x:Name="border_Bottom"
-                                Grid.Column=" 0"
-                                Margin="1"
-                                Background="{DynamicResource 全局_按钮_绿颜色}"
-                                BorderBrush="Transparent"
-                                BorderThickness="{Binding ElementName=border, Path=BorderThickness}"
-                                CornerRadius="{Binding ElementName=B1, Path=CornerRadius}" />
-                            <Border
-                                x:Name="border"
-                                Grid.Column=" 0"
-                                Grid.ColumnSpan=" 2"
-                                SnapsToDevicePixels="true">
-                                <ContentPresenter
-                                    x:Name="contentPresenter"
-                                    Grid.Column=" 0"
-                                    Grid.ColumnSpan=" 2"
-                                    Margin="{TemplateBinding Padding}"
-                                    HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                    VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
-                                    Focusable="False"
-                                    RecognizesAccessKey="True"
-                                    SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
-                            </Border>
+                            <Border x:Name="indicator" Grid.Column="0" Margin="1" Background="{DynamicResource 全局_按钮_绿颜色}" CornerRadius="4" />
+                            <ContentPresenter Grid.Column="0" Grid.ColumnSpan="2" Margin="{TemplateBinding Padding}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" Focusable="False" RecognizesAccessKey="True" />
                         </Grid>
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsChecked" Value="False">
-                            <Setter TargetName="border_Bottom" Property="Grid.Column" Value="1" />
-                            <Setter TargetName="border_Bottom" Property="Background" Value="{DynamicResource 全局_按钮_绿颜色}" />
+                            <Setter TargetName="indicator" Property="Grid.Column" Value="1" />
                         </Trigger>
-                        <Trigger Property="IsMouseOver" Value="true">
+                        <Trigger Property="IsMouseOver" Value="True">
                             <Setter Property="BorderBrush" Value="{DynamicResource 全局_按钮_蓝颜色}" />
                         </Trigger>
-                        <Trigger Property="IsEnabled" Value="false">
+                        <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.5" />
                         </Trigger>
                     </ControlTemplate.Triggers>
@@ -1098,54 +533,8 @@
         </Setter>
     </Style>
 
-    <!--  设置弹层共享外壳样式：统一标题栏、内容区边框、滚动容器、页脚容器和保存按钮外观。  -->
-    <Style x:Key="SettingsPopupHeaderBorderStyle" TargetType="Border">
-        <Setter Property="Panel.ZIndex" Value="1" />
-        <Setter Property="Background" Value="{DynamicResource 全局_按钮_白颜色}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource 全局_背景_蓝颜色}" />
-        <Setter Property="BorderThickness" Value="3,3,3,0" />
-        <Setter Property="CornerRadius" Value="12,12,0,0" />
-        <Setter Property="Effect" Value="{DynamicResource 全局背景阴影}" />
-    </Style>
-    <Style x:Key="SettingsPopupTitleStyle" TargetType="TextBlock">
-        <Setter Property="VerticalAlignment" Value="Center" />
-        <Setter Property="FontFamily" Value="{DynamicResource 全局_文字_中文字体}" />
-        <Setter Property="FontSize" Value="19" />
-        <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="Foreground" Value="#344F6D" />
-    </Style>
-    <Style x:Key="SettingsPopupSubtitleStyle" TargetType="TextBlock">
-        <Setter Property="Margin" Value="18,3,0,0" />
-        <Setter Property="VerticalAlignment" Value="Center" />
-        <Setter Property="FontFamily" Value="{DynamicResource 全局_文字_中文字体}" />
-        <Setter Property="FontSize" Value="13" />
-        <Setter Property="Foreground" Value="#8793A2" />
-    </Style>
-    <Style x:Key="SettingsPopupBodyBorderStyle" TargetType="Border">
-        <Setter Property="Background" Value="Transparent" />
-        <Setter Property="BorderBrush" Value="{DynamicResource 全局_背景_蓝颜色}" />
-        <Setter Property="BorderThickness" Value="3,0,3,0" />
-    </Style>
-    <Style x:Key="SettingsPopupScrollViewerStyle" TargetType="ScrollViewer">
-        <Setter Property="Background" Value="{DynamicResource 全局_背景_灰白颜色}" />
-        <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
-        <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
-    </Style>
-    <Style x:Key="SettingsPopupFooterBorderStyle" TargetType="Border">
-        <Setter Property="Background" Value="{DynamicResource 全局_按钮_白颜色}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource 全局_背景_蓝颜色}" />
-        <Setter Property="BorderThickness" Value="3,0,3,3" />
-        <Setter Property="CornerRadius" Value="0,0,12,12" />
-    </Style>
-    <Style x:Key="SettingsPopupFooterHintStyle" TargetType="TextBlock">
-        <Setter Property="VerticalAlignment" Value="Center" />
-        <Setter Property="FontSize" Value="12" />
-        <Setter Property="Foreground" Value="#8793A2" />
-    </Style>
-    <Style
-        x:Key="SettingsPopupSaveButtonStyle"
-        BasedOn="{StaticResource Halcon_Window_Button}"
-        TargetType="Button">
+    <!--  设置弹层按钮与导航公共样式  -->
+    <Style x:Key="SettingsPopupSaveButtonStyle" BasedOn="{StaticResource Halcon_Window_Button}" TargetType="Button">
         <Setter Property="Width" Value="102" />
         <Setter Property="Height" Value="36" />
         <Setter Property="Background" Value="{DynamicResource 全局_按钮_蓝颜色}" />
@@ -1153,39 +542,18 @@
         <Setter Property="FontFamily" Value="{DynamicResource 全局_文字_中文字体}" />
         <Setter Property="FontSize" Value="13" />
         <Setter Property="FontWeight" Value="SemiBold" />
-    </Style>
-    <Style
-        x:Key="SettingsPopupSecondaryButtonStyle"
-        BasedOn="{StaticResource Halcon_Window_Button}"
-        TargetType="Button">
-        <Setter Property="Width" Value="88" />
-        <Setter Property="Height" Value="36" />
-        <Setter Property="Background" Value="{DynamicResource 全局_按钮_灰蓝颜色}" />
-        <Setter Property="Foreground" Value="White" />
-        <Setter Property="FontFamily" Value="{DynamicResource 全局_文字_中文字体}" />
-        <Setter Property="FontSize" Value="13" />
-        <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Cursor" Value="Hand" />
     </Style>
-    <Style
-        x:Key="SettingsPopupInlineActionButtonStyle"
-        BasedOn="{StaticResource Halcon_Window_Button}"
-        TargetType="Button">
+    <Style x:Key="SettingsPopupSecondaryButtonStyle" BasedOn="{StaticResource SettingsPopupSaveButtonStyle}" TargetType="Button">
+        <Setter Property="Width" Value="88" />
+        <Setter Property="Background" Value="{DynamicResource 全局_按钮_灰蓝颜色}" />
+    </Style>
+    <Style x:Key="SettingsPopupInlineActionButtonStyle" BasedOn="{StaticResource SettingsPopupSaveButtonStyle}" TargetType="Button">
+        <Setter Property="Width" Value="Auto" />
         <Setter Property="Height" Value="28" />
         <Setter Property="Padding" Value="12,0" />
         <Setter Property="Background" Value="{DynamicResource 全局_按钮_灰蓝颜色}" />
-        <Setter Property="Foreground" Value="White" />
-        <Setter Property="FontFamily" Value="{DynamicResource 全局_文字_中文字体}" />
         <Setter Property="FontSize" Value="12" />
-        <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="Cursor" Value="Hand" />
-    </Style>
-
-    <!--  设置弹层二级菜单共享样式：左侧分类导航栏、分组标题、分隔线与状态胶囊。  -->
-    <Style x:Key="SettingsPopupNavRailBorderStyle" TargetType="Border">
-        <Setter Property="Background" Value="#F4F6F8" />
-        <Setter Property="BorderBrush" Value="#D8E0E7" />
-        <Setter Property="BorderThickness" Value="0,1,1,1" />
     </Style>
     <Style x:Key="SettingsPopupNavItemStyle" TargetType="RadioButton">
         <Setter Property="Height" Value="38" />
@@ -1200,22 +568,14 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="RadioButton">
-                    <Border
-                        x:Name="NavBorder"
-                        Padding="{TemplateBinding Padding}"
-                        Background="Transparent"
-                        CornerRadius="8">
+                    <Border x:Name="NavBorder" Padding="{TemplateBinding Padding}" Background="Transparent" CornerRadius="8">
                         <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
                     </Border>
                     <ControlTemplate.Triggers>
-                        <MultiTrigger>
-                            <MultiTrigger.Conditions>
-                                <Condition Property="IsMouseOver" Value="True" />
-                                <Condition Property="IsChecked" Value="False" />
-                            </MultiTrigger.Conditions>
+                        <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="NavBorder" Property="Background" Value="#E6ECF2" />
                             <Setter Property="Foreground" Value="{DynamicResource 全局_按钮_蓝颜色}" />
-                        </MultiTrigger>
+                        </Trigger>
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="NavBorder" Property="Background" Value="{DynamicResource 全局_背景_蓝颜色}" />
                             <Setter TargetName="NavBorder" Property="Effect" Value="{DynamicResource 全局背景阴影}" />
@@ -1244,5 +604,278 @@
         <Setter Property="Height" Value="1" />
         <Setter Property="Margin" Value="0,10,0,8" />
         <Setter Property="Background" Value="#CFD7E0" />
+    </Style>
+    <Style x:Key="PopupFieldLabelStyle" TargetType="TextBlock">
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="FontFamily" Value="{DynamicResource 全局_文字_中文字体}" />
+        <Setter Property="FontSize" Value="16" />
+        <Setter Property="Foreground" Value="{DynamicResource 全局_按钮_黑颜色}" />
+    </Style>
+    <Style x:Key="SectionPanelStyle" TargetType="StackPanel">
+        <Setter Property="Visibility" Value="Collapsed" />
+        <Style.Triggers>
+            <DataTrigger Value="True">
+                <DataTrigger.Binding>
+                    <MultiBinding Converter="{StaticResource MultiIndexEqualsConverter}">
+                        <Binding Path="SelectedSectionIndex" />
+                        <Binding Path="Tag" RelativeSource="{RelativeSource Self}" />
+                    </MultiBinding>
+                </DataTrigger.Binding>
+                <Setter Property="Visibility" Value="Visible" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style x:Key="NavDotEllipseStyle" TargetType="Ellipse">
+        <Setter Property="Width" Value="7" />
+        <Setter Property="Height" Value="7" />
+        <Setter Property="HorizontalAlignment" Value="Right" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Fill" Value="#2C8659" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsChecked, RelativeSource={RelativeSource AncestorType=RadioButton}}" Value="True">
+                <Setter Property="Fill" Value="White" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <!--  OEE 与状态离线联动样式及卡片样式  -->
+    <Style x:Key="Offline_Dim_Image" TargetType="Border">
+        <Setter Property="Opacity" Value="1" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding Mes_Robot_Info_Model_Data.Socket_Robot_Connect_State}" Value="{x:Static Robot:Socket_Robot_Connect_State_Enum.Disconnected}">
+                <Setter Property="Opacity" Value="0.2" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="OeeCardShellStyle" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource 全局_背景_白颜色}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource 全局_按钮_蓝颜色}" />
+        <Setter Property="BorderThickness" Value="3" />
+        <Setter Property="CornerRadius" Value="10" />
+        <Setter Property="Effect" Value="{DynamicResource 全局背景阴影}" />
+    </Style>
+    <Style x:Key="OeeSectionBadgeStyle" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource 全局_背景_蓝颜色}" />
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="Effect" Value="{DynamicResource 全局背景阴影}" />
+    </Style>
+    <Style x:Key="OeeSectionBadgeTextStyle" TargetType="TextBlock">
+        <Setter Property="Margin" Value="5,0" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="FontFamily" Value="{DynamicResource 全局_文字_中文字体}" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Foreground" Value="{DynamicResource 全局_背景_白颜色}" />
+    </Style>
+    <Style x:Key="StatusBarCaptionStyle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{DynamicResource 全局_文字_中文字体}" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Foreground" Value="#8793A2" />
+    </Style>
+
+    <!--  原生 WPF 弹层外壳、表单行、明细卡片及无外观视图默认隐式样式  -->
+    <Style x:Key="SettingsPopupHeaderStyle" TargetType="Border">
+        <Setter Property="Height" Value="60" />
+        <Setter Property="Panel.ZIndex" Value="1" />
+        <Setter Property="Background" Value="{DynamicResource 全局_按钮_白颜色}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource 全局_背景_蓝颜色}" />
+        <Setter Property="BorderThickness" Value="3,3,3,0" />
+        <Setter Property="CornerRadius" Value="12,12,0,0" />
+        <Setter Property="Effect" Value="{DynamicResource 全局背景阴影}" />
+    </Style>
+    <Style x:Key="SettingsPopupFooterStyle" TargetType="Border">
+        <Setter Property="Height" Value="60" />
+        <Setter Property="Background" Value="{DynamicResource 全局_按钮_白颜色}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource 全局_背景_蓝颜色}" />
+        <Setter Property="BorderThickness" Value="3,0,3,3" />
+        <Setter Property="CornerRadius" Value="0,0,12,12" />
+    </Style>
+    <Style x:Key="SettingsPopupBodyStyle" TargetType="Border">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="{DynamicResource 全局_背景_蓝颜色}" />
+        <Setter Property="BorderThickness" Value="3,0,3,0" />
+    </Style>
+    <Style x:Key="SettingsPopupNavRailStyle" TargetType="Border">
+        <Setter Property="Width" Value="148" />
+        <Setter Property="Background" Value="#F4F6F8" />
+        <Setter Property="BorderBrush" Value="#D8E0E7" />
+        <Setter Property="BorderThickness" Value="0,1,1,1" />
+    </Style>
+    <Style x:Key="SettingsPopupContentAreaStyle" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource 全局_背景_灰白颜色}" />
+        <Setter Property="BorderBrush" Value="#DDE3E9" />
+        <Setter Property="BorderThickness" Value="0,1,0,1" />
+    </Style>
+    <Style x:Key="SettingsPopupTitleStyle" TargetType="TextBlock">
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="FontFamily" Value="{DynamicResource 全局_文字_中文字体}" />
+        <Setter Property="FontSize" Value="19" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="#344F6D" />
+    </Style>
+    <Style x:Key="SettingsPopupSubtitleStyle" TargetType="TextBlock">
+        <Setter Property="Margin" Value="18,3,0,0" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="FontFamily" Value="{DynamicResource 全局_文字_中文字体}" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Foreground" Value="#8793A2" />
+    </Style>
+    <Style x:Key="SettingsPopupFooterHintStyle" TargetType="TextBlock">
+        <Setter Property="Margin" Value="0,0,16,0" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Foreground" Value="#8793A2" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style x:Key="LabeledFieldRowStyle" TargetType="HeaderedContentControl">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="HeaderedContentControl">
+                    <Grid Height="35" Margin="0,8" Background="{TemplateBinding Background}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="85" />
+                            <ColumnDefinition />
+                            <ColumnDefinition Width="30" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Style="{StaticResource PopupFieldLabelStyle}" Text="{TemplateBinding Header}" />
+                        <ContentPresenter Grid.Column="1" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="StatusDetailCardStyle" TargetType="HeaderedContentControl">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="HeaderedContentControl">
+                    <Border Padding="10,8" Background="White" BorderBrush="#D5DCE4" BorderThickness="1" CornerRadius="8">
+                        <StackPanel>
+                            <TextBlock x:Name="CardTitle" Style="{StaticResource StatusBarCaptionStyle}" Text="{TemplateBinding Header}" />
+                            <ContentPresenter />
+                        </StackPanel>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="HasHeader" Value="False">
+                            <Setter TargetName="CardTitle" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style TargetType="{x:Type mesView:OEE_UI}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type mesView:OEE_UI}">
+                    <StackPanel Background="Transparent">
+                        <mesView:OEE_Top_Summary Height="250" />
+                        <mesView:OEE_Monthly_Trend Height="300" />
+                    </StackPanel>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style TargetType="{x:Type mesView:Slider_Field_Row}">
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Stretch" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type mesView:Slider_Field_Row}">
+                    <Grid Height="35" Margin="0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="{Binding LabelColumnWidth}" />
+                            <ColumnDefinition />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="38" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Style="{StaticResource PopupFieldLabelStyle}" Text="{Binding Label}" />
+                        <Slider Grid.Column="1" Margin="5" VerticalAlignment="Center" IsSnapToTickEnabled="True" Maximum="{Binding Maximum}" Minimum="{Binding Minimum}" SmallChange="{Binding Step}" Style="{DynamicResource Vision_SliderStyle}" TickFrequency="{Binding Step}" Value="{Binding Value, Mode=TwoWay}" />
+                        <TextBox Grid.Column="2" Width="190" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Background="Transparent" BorderBrush="{DynamicResource 全局_按钮_黑颜色}" BorderThickness="2" FontFamily="{DynamicResource 全局_文字_数字字体}" FontSize="18" Style="{DynamicResource Vision_TextBoxStyle}" Text="{Binding ValueText, Mode=TwoWay}" />
+                        <TextBlock Grid.Column="3" HorizontalAlignment="Center" VerticalAlignment="Center" FontFamily="{DynamicResource 全局_文字_中文字体}" FontSize="16" Foreground="{DynamicResource 全局_按钮_黑颜色}" Text="{Binding Unit}" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style TargetType="{x:Type mesView:Toggle_Field_Row}">
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Stretch" />
+        <Setter Property="ToolTip" Value="{Binding ToolTip}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type mesView:Toggle_Field_Row}">
+                    <HeaderedContentControl Background="Transparent" Header="{Binding Label}" Style="{StaticResource LabeledFieldRowStyle}">
+                        <ToggleButton Width="200" HorizontalAlignment="Right" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Center" Focusable="{Binding IsInteractive}" IsChecked="{Binding IsChecked, Mode=TwoWay}" IsHitTestVisible="{Binding IsInteractive}" Style="{DynamicResource Window_ToggleButtonStyle}">
+                            <UniformGrid Columns="2">
+                                <Label Padding="0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Content="{Binding OnText}" FontSize="14" />
+                                <Label Padding="0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Content="{Binding OffText}" FontSize="14" />
+                            </UniformGrid>
+                        </ToggleButton>
+                    </HeaderedContentControl>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style TargetType="{x:Type mesView:Client_Process_Settings_View}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type mesView:Client_Process_Settings_View}">
+                    <DockPanel Width="500">
+                        <Border DockPanel.Dock="Top" Style="{StaticResource SettingsPopupHeaderStyle}">
+                            <StackPanel Margin="22,0,18,0" HorizontalAlignment="Left" VerticalAlignment="Center" Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource SettingsPopupTitleStyle}" Text="工艺设置" />
+                                <TextBlock Style="{StaticResource SettingsPopupSubtitleStyle}" Text="生产节拍、目标产量与 OEE 阈值" />
+                            </StackPanel>
+                        </Border>
+                        <Border DockPanel.Dock="Bottom" Style="{StaticResource SettingsPopupFooterStyle}">
+                            <DockPanel Margin="22,8">
+                                <Button DockPanel.Dock="Right" Command="{Binding SaveCommand}" Content="保存参数" Style="{StaticResource SettingsPopupSaveButtonStyle}" />
+                                <TextBlock Style="{StaticResource SettingsPopupFooterHintStyle}" Text="工艺参数调整后点击保存，重启软件后生效" />
+                            </DockPanel>
+                        </Border>
+                        <Border Style="{StaticResource SettingsPopupBodyStyle}">
+                            <Border Style="{StaticResource SettingsPopupContentAreaStyle}">
+                                <ScrollViewer Background="{DynamicResource 全局_背景_灰白颜色}" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                                    <StackPanel Margin="10" Orientation="Vertical">
+                                        <mesView:Toggle_Field_Row DataContext="{Binding ScrollControl}" />
+                                        <ItemsControl ItemsSource="{Binding Sliders}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <mesView:Slider_Field_Row />
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </ScrollViewer>
+                            </Border>
+                        </Border>
+                    </DockPanel>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style TargetType="{x:Type mesView:Client_Text_Monitor_View}">
+        <Setter Property="Height" Value="450" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type mesView:Client_Text_Monitor_View}">
+                    <Border Width="1000" Background="{DynamicResource 全局_背景_蓝颜色}" BorderBrush="#C5CED9" BorderThickness="3" ClipToBounds="True" CornerRadius="12">
+                        <DockPanel>
+                            <Border DockPanel.Dock="Top" Height="50" Background="{DynamicResource 全局_按钮_浅蓝颜色}" CornerRadius="12,12,0,0" Effect="{DynamicResource 全局背景阴影}">
+                                <StackPanel Margin="14,0" VerticalAlignment="Center" Orientation="Horizontal">
+                                    <Ellipse Width="7" Height="7" Margin="0,0,9,0" Fill="#68C391" />
+                                    <TextBlock FontSize="16" Foreground="#D4DDE7" Text="{Binding StatusText}" />
+                                </StackPanel>
+                            </Border>
+                            <ScrollViewer x:Name="PART_ScrollViewer" Margin="5" Background="Transparent" HorizontalScrollBarVisibility="Disabled" Style="{DynamicResource Vision_Data_List_ScrollViewerStyle}" VerticalScrollBarVisibility="Auto">
+                                <TextBox x:Name="PART_TextBox" Padding="14,10" HorizontalAlignment="Stretch" VerticalAlignment="Top" AcceptsReturn="True" AcceptsTab="True" Background="Transparent" BorderThickness="0" FontFamily="Consolas, Microsoft YaHei UI" FontSize="14" Foreground="#C6D2DF" HorizontalScrollBarVisibility="Disabled" IsReadOnly="True" Language="zh-cn" Text="{Binding ContentText, Mode=OneWay}" TextWrapping="Wrap" VerticalScrollBarVisibility="Disabled" />
+                            </ScrollViewer>
+                        </DockPanel>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 </ResourceDictionary>

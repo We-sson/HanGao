@@ -2,7 +2,6 @@ using System.ComponentModel;
 using System.Globalization;
 using System.Reflection;
 using System.Windows.Data;
-using RobotSimulator.Models;
 
 namespace RobotSimulator.Controls;
 
@@ -14,20 +13,13 @@ public sealed class EnumDescriptionConverter : IValueConverter
     {
         if (value is null) return string.Empty;
         if (value is not Enum item) return value.ToString() ?? string.Empty;
-
-        var description = item.GetType().GetField(item.ToString())
-            ?.GetCustomAttribute<DescriptionAttribute>()?.Description;
+        var description = item.GetType().GetField(item.ToString())?.GetCustomAttribute<DescriptionAttribute>()?.Description;
         if (!string.IsNullOrEmpty(description)) return description;
-
-        if (RobotModelCatalog.TryGetDisplayName(item, out var displayName)) return displayName;
-        return item.ToString();
+        return RobotModelCatalog.TryGetDisplayName(item, out var displayName) ? displayName : item.ToString();
     }
 
     /// <summary>将枚举或值转换为界面展示文本。</summary>
-    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
-        GetDescription(value);
-
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => GetDescription(value);
     /// <summary>该转换器只用于显示文本格式化，不支持反向写回源值。</summary>
-    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
-        Binding.DoNothing;
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
 }

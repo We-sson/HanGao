@@ -1,4 +1,3 @@
-using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -40,10 +39,7 @@ public sealed class PoseConfiguration
     public double C { get; set; }
 
     /// <summary>判断六个位姿分量是否均为有限数值。</summary>
-    public bool IsFinite() =>
-        double.IsFinite(X) && double.IsFinite(Y) && double.IsFinite(Z)
-        && double.IsFinite(A) && double.IsFinite(B) && double.IsFinite(C);
-
+    public bool IsFinite() => double.IsFinite(X) && double.IsFinite(Y) && double.IsFinite(Z) && double.IsFinite(A) && double.IsFinite(B) && double.IsFinite(C);
     /// <summary>创建当前位姿的深拷贝。</summary>
     public PoseConfiguration Clone() => new() { X = X, Y = Y, Z = Z, A = A, B = B, C = C };
 }
@@ -52,14 +48,11 @@ public sealed class PoseConfiguration
 public sealed class OrientationConfiguration
 {
     /// <summary>绕 Z 轴的 A 角，单位度。</summary>
-    [JsonRequired]
-    public double A { get; init; }
+    [JsonRequired] public double A { get; init; }
     /// <summary>绕 Y 轴的 B 角，单位度。</summary>
-    [JsonRequired]
-    public double B { get; init; }
+    [JsonRequired] public double B { get; init; }
     /// <summary>绕 X 轴的 C 角，单位度。</summary>
-    [JsonRequired]
-    public double C { get; init; }
+    [JsonRequired] public double C { get; init; }
 }
 
 /// <summary>内置机器人的型号记录，没有外部配置路径。</summary>
@@ -79,17 +72,13 @@ public sealed class JointConfiguration
     /// <summary>当前机器人目录中的关节 STEP 文件名。</summary>
     public required string ModelFile { get; init; }
     /// <summary>最小示教器绝对角度，单位度。</summary>
-    [JsonRequired]
-    public double Minimum { get; init; }
+    [JsonRequired] public double Minimum { get; init; }
     /// <summary>最大示教器绝对角度，单位度。</summary>
-    [JsonRequired]
-    public double Maximum { get; init; }
+    [JsonRequired] public double Maximum { get; init; }
     /// <summary>启动和复位角度，单位度。</summary>
-    [JsonRequired]
-    public double HomeAngle { get; init; }
+    [JsonRequired] public double HomeAngle { get; init; }
     /// <summary>原始 STEP 的示教器角度；实际模型转角等于当前角度减去此值。</summary>
-    [JsonRequired]
-    public double ModelReferenceAngle { get; init; }
+    [JsonRequired] public double ModelReferenceAngle { get; init; }
     /// <summary>CAD 全局坐标下旋转轴线上的一点，单位 mm。</summary>
     public required VectorConfiguration AxisOrigin { get; init; }
     /// <summary>按右手规则决定正转方向的非零向量。</summary>
@@ -100,14 +89,56 @@ public sealed class JointConfiguration
 public sealed class VectorConfiguration
 {
     /// <summary>X 坐标或方向分量。</summary>
-    [JsonRequired]
-    public double X { get; init; }
+    [JsonRequired] public double X { get; init; }
     /// <summary>Y 坐标或方向分量。</summary>
-    [JsonRequired]
-    public double Y { get; init; }
+    [JsonRequired] public double Y { get; init; }
     /// <summary>Z 坐标或方向分量。</summary>
-    [JsonRequired]
-    public double Z { get; init; }
+    [JsonRequired] public double Z { get; init; }
+}
+
+/// <summary>单轴运行时状态（纯数据与限幅规则，无属性通知依赖）；只有当前角度可修改。</summary>
+public sealed class RobotJointState(int index, JointConfiguration configuration)
+{
+    private readonly JointConfiguration _configuration = configuration ?? throw new ArgumentNullException(nameof(configuration));
+    private double _angle = configuration.HomeAngle;
+
+    /// <summary>0～5 的关节索引，与场景六轴顺序一致。</summary>
+    public int Index { get; } = index;
+    /// <summary>模型关节名称，例如 J1。</summary>
+    public string Name => _configuration.Name;
+    /// <summary>示教器轴名称，例如 A1。</summary>
+    public string ControllerAxis => $"A{Index + 1}";
+    /// <summary>便于对应模型与示教器的显示名称。</summary>
+    public string DisplayName => $"{ControllerAxis} / {Name}";
+    /// <summary>内嵌关节模型文件名。</summary>
+    public string ModelFile => _configuration.ModelFile;
+    /// <summary>固定最小角度，单位度。</summary>
+    public double Minimum => _configuration.Minimum;
+    /// <summary>固定最大角度，单位度。</summary>
+    public double Maximum => _configuration.Maximum;
+    /// <summary>固定初始与复位角度，单位度。</summary>
+    public double HomeAngle => _configuration.HomeAngle;
+    /// <summary>原始 CAD 姿态的参考角，单位度，运行时不可校准。</summary>
+    public double ModelReferenceAngle => _configuration.ModelReferenceAngle;
+    /// <summary>固定旋转轴参考点的全局 X 坐标，单位 mm。</summary>
+    public double AxisOriginX => _configuration.AxisOrigin.X;
+    /// <summary>固定旋转轴参考点的全局 Y 坐标，单位 mm。</summary>
+    public double AxisOriginY => _configuration.AxisOrigin.Y;
+    /// <summary>固定旋转轴参考点的全局 Z 坐标，单位 mm。</summary>
+    public double AxisOriginZ => _configuration.AxisOrigin.Z;
+    /// <summary>固定旋转方向的 X 分量。</summary>
+    public double AxisDirectionX => _configuration.AxisDirection.X;
+    /// <summary>固定旋转方向的 Y 分量。</summary>
+    public double AxisDirectionY => _configuration.AxisDirection.Y;
+    /// <summary>固定旋转方向的 Z 分量。</summary>
+    public double AxisDirectionZ => _configuration.AxisDirection.Z;
+
+    /// <summary>当前示教器角度，单位度；自动限幅到固定行程并拒绝非有限数值。</summary>
+    public double Angle
+    {
+        get => _angle;
+        set { if (double.IsFinite(value)) _angle = Math.Clamp(value, Minimum, Maximum); }
+    }
 }
 
 /// <summary>只读机器人配置入口，不提供外部加载、保存、覆盖或旧版迁移。</summary>
@@ -117,8 +148,7 @@ public static class RobotConfigurationStore
     public static RobotConfiguration LoadBuiltIn(string modelId)
     {
         using var stream = ModelResources.OpenRobot(modelId, $"{modelId}.robot.json");
-        var configuration = JsonSerializer.Deserialize<RobotConfiguration>(stream, AttachmentConfigurationStore.JsonOptions)
-            ?? throw new InvalidDataException("内置机器人配置内容为空。");
+        var configuration = JsonSerializer.Deserialize<RobotConfiguration>(stream, AttachmentConfigurationStore.JsonOptions) ?? throw new InvalidDataException("内置机器人配置内容为空。");
         Validate(configuration);
         return configuration;
     }
@@ -134,18 +164,13 @@ public static class RobotConfigurationStore
     /// <summary>开发配置有误时尽早给出原因，避免非法数据进入原生几何接口。</summary>
     internal static void Validate(RobotConfiguration configuration)
     {
-        if (string.IsNullOrWhiteSpace(configuration.Brand) || string.IsNullOrWhiteSpace(configuration.ModelName)
-            || string.IsNullOrWhiteSpace(configuration.BaseFile)
-            || configuration.Joints is null || configuration.Joints.Count != 6)
+        if (string.IsNullOrWhiteSpace(configuration.Brand) || string.IsNullOrWhiteSpace(configuration.ModelName) || string.IsNullOrWhiteSpace(configuration.BaseFile) || configuration.Joints is null || configuration.Joints.Count != 6)
             throw new InvalidDataException("机器人必须具有品牌、型号名称、基座和 J1～J6 六个关节。");
-        if (!double.IsFinite(configuration.J23CouplingFactor))
-            throw new InvalidDataException("J2/J3 耦合系数必须是有限数值。");
-        for (var index = 0; index < configuration.Joints.Count; index++)
-            ValidateJoint(configuration.Joints[index], index);
+        if (!double.IsFinite(configuration.J23CouplingFactor)) throw new InvalidDataException("J2/J3 耦合系数必须是有限数值。");
+        for (var index = 0; index < configuration.Joints.Count; index++) ValidateJoint(configuration.Joints[index], index);
         ValidateVector(configuration.FlangeOrigin, "法兰中心");
-        var orientation = configuration.FlangeOrientation;
-        if (orientation is null || !double.IsFinite(orientation.A) || !double.IsFinite(orientation.B) || !double.IsFinite(orientation.C))
-            throw new InvalidDataException("法兰方向的 ABC 必须是有限数值。");
+        var o = configuration.FlangeOrientation;
+        if (o is null || !double.IsFinite(o.A) || !double.IsFinite(o.B) || !double.IsFinite(o.C)) throw new InvalidDataException("法兰方向的 ABC 必须是有限数值。");
     }
 
     /// <summary>向导逐轴检查和完整配置读取共用同一套数值与轴线校验。</summary>
@@ -153,16 +178,13 @@ public static class RobotConfigurationStore
     {
         if (joint is null || joint.Name != $"J{index + 1}" || string.IsNullOrWhiteSpace(joint.ModelFile))
             throw new InvalidDataException($"第 {index + 1} 个关节的名称或模型文件无效。");
-        if (!double.IsFinite(joint.Minimum) || !double.IsFinite(joint.Maximum)
-            || !double.IsFinite(joint.HomeAngle) || !double.IsFinite(joint.ModelReferenceAngle)
-            || joint.Minimum >= joint.Maximum || joint.HomeAngle < joint.Minimum || joint.HomeAngle > joint.Maximum)
+        if (!double.IsFinite(joint.Minimum) || !double.IsFinite(joint.Maximum) || !double.IsFinite(joint.HomeAngle) || !double.IsFinite(joint.ModelReferenceAngle) || joint.Minimum >= joint.Maximum || joint.HomeAngle < joint.Minimum || joint.HomeAngle > joint.Maximum)
             throw new InvalidDataException($"{joint.Name} 的行程、初始角或 CAD 参考角无效。");
         ValidateVector(joint.AxisOrigin, $"{joint.Name} 轴心");
         ValidateVector(joint.AxisDirection, $"{joint.Name} 方向");
-        var direction = joint.AxisDirection;
-        var length = Math.Sqrt(direction.X * direction.X + direction.Y * direction.Y + direction.Z * direction.Z);
-        if (!double.IsFinite(length) || length < 1e-9)
-            throw new InvalidDataException($"{joint.Name} 的方向向量不能为零或无限大。");
+        var d = joint.AxisDirection;
+        var length = Math.Sqrt(d.X * d.X + d.Y * d.Y + d.Z * d.Z);
+        if (!double.IsFinite(length) || length < 1e-9) throw new InvalidDataException($"{joint.Name} 的方向向量不能为零或无限大。");
     }
 
     /// <summary>检查全局坐标或方向中的 XYZ。</summary>

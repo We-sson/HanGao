@@ -1,10 +1,5 @@
-﻿<ResourceDictionary
-    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:lvc="clr-namespace:LiveChartsCore.SkiaSharpView.WPF;assembly=LiveChartsCore.SkiaSharpView.WPF">
-
-
-    <!--  仪表前景弧：显示实时百分比、关闭悬停位移，并把标签固定在圆心。  -->
+﻿<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:lvc="clr-namespace:LiveChartsCore.SkiaSharpView.WPF;assembly=LiveChartsCore.SkiaSharpView.WPF">
+    <!--  OEE 仪表前景弧与背景弧统一样式  -->
     <Style x:Key="General_GaugeStyle" TargetType="lvc:XamlGaugeSeries">
         <Setter Property="CornerRadius" Value="5" />
         <Setter Property="DataLabelsFormatter" Value="{Binding Work_Factor_Seried.LabelFormatter}" />
@@ -15,17 +10,16 @@
         <Setter Property="HoverPushout" Value="0" />
         <Setter Property="InnerRadius" Value="28" />
         <Setter Property="IsHoverable" Value="False" />
-        <Setter Property="OuterRadiusOffset" Value=" 0" />
+        <Setter Property="OuterRadiusOffset" Value="0" />
         <Setter Property="RelativeInnerRadius" Value="0" />
         <Setter Property="RelativeOuterRadius" Value="0" />
         <Setter Property="SeriesName" Value="%" />
         <Setter Property="ShowDataLabels" Value="True" />
     </Style>
-    <!--  仪表背景弧：与前景共用内外半径，灰色部分表示目标范围内尚未达到的比例。  -->
     <Style x:Key="General_GaugeBackgroundStyle" TargetType="lvc:XamlGaugeBackgroundSeries">
         <Setter Property="Fill" Value="#DDDDDD" />
         <Setter Property="CornerRadius" Value="5" />
-        <Setter Property="InnerRadius" Value=" 28" />
+        <Setter Property="InnerRadius" Value="28" />
         <Setter Property="OuterRadiusOffset" Value="0" />
         <Setter Property="RelativeOuterRadius" Value="0" />
     </Style>

@@ -1,0 +1,20 @@
+// MES 上位机全局隐式命名空间声明，集中管理跨模块高频基础与 MVVM 类型导入。
+global using System.Collections.ObjectModel;
+global using System.ComponentModel;
+global using System.Globalization;
+global using System.IO;
+global using System.Net;
+global using System.Net.Sockets;
+global using System.Text;
+global using System.Windows;
+global using System.Windows.Controls;
+global using System.Windows.Data;
+global using System.Windows.Media;
+global using System.Windows.Threading;
+global using System.Xml.Serialization;
+global using CommunityToolkit.Mvvm.ComponentModel;
+global using CommunityToolkit.Mvvm.Input;
+global using Roboto_Socket_Library;
+global using Roboto_Socket_Library.Model;
+global using Robot_Info_Mes.Model;
+global using Robot_Info_Mes.ViewModel;

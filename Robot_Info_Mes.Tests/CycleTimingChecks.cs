@@ -22,6 +22,7 @@ internal static class CycleTimingChecks
 
         CheckPairedBidirectionalAndIdleGap();
         CheckPairedOrder();
+        CheckSurroundFourChannelIndependent();
         CheckDisconnect();
         CheckShortIdleAndWork();
         CheckLoadFactors();
@@ -236,6 +237,129 @@ internal static class CycleTimingChecks
         simultaneous.Robot_Info_Data = Packet(process);
         Check(simultaneous.Robot_Work_ABCD_Number == 2 && simultaneous.Robot_Work_ABCD_Cycle_List.Count == 3,
             "AB和CD同包完成应保留两件和两条独立节拍。");
+    }
+
+    static void CheckSurroundFourChannelIndependent()
+    {
+        Robot_Process_Int_Enum[] surrounds =
+        [
+            Robot_Process_Int_Enum.Panel_Surround_7,
+            Robot_Process_Int_Enum.Panel_Surround_8,
+            Robot_Process_Int_Enum.Panel_Surround_9,
+            Robot_Process_Int_Enum.Spot_Surround_1,
+            Robot_Process_Int_Enum.Spot_Surround_2
+        ];
+
+        // 1. 全部 5 个围边工艺 A、B、C、D 各自独立计件并写入对应区节拍显示。
+        foreach (var process in surrounds)
+        {
+            var model = CreateModel();
+            var channels = new (string Name, Func<Robot_Mes_Info_Data_Receive> On, Func<Time_Model> ChannelTimer, Func<Time_Model> DisplayTimer)[]
+            {
+                ("A", () => Packet(process, a: true), () => model.Robot_Work_A_Cycle, () => model.Robot_Work_AB_Cycle),
+                ("B", () => Packet(process, b: true), () => model.Robot_Work_B_Cycle, () => model.Robot_Work_AB_Cycle),
+                ("C", () => Packet(process, c: true), () => model.Robot_Work_C_Cycle, () => model.Robot_Work_CD_Cycle),
+                ("D", () => Packet(process, d: true), () => model.Robot_Work_D_Cycle, () => model.Robot_Work_CD_Cycle)
+            };
+            int expectedCount = 0;
+            foreach (var ch in channels)
+            {
+                model.Robot_Info_Data = ch.On();
+                Thread.Sleep(15);
+                model.Robot_Info_Data = Packet(process);
+                expectedCount++;
+                TimeSpan elapsed = ch.ChannelTimer().Timer.Elapsed;
+                Check(elapsed > TimeSpan.Zero
+                      && ch.DisplayTimer().Timer_UI == elapsed
+                      && model.Robot_Work_ABCD_Number == expectedCount
+                      && model.Work_Number_Pallets == expectedCount
+                      && model.Robot_Work_ABCD_Cycle_List.ElementAtOrDefault(expectedCount) == elapsed.TotalSeconds,
+                    $"{process} 通道 {ch.Name} 未独立计件并更新对应区节拍。");
+            }
+            model.CancelActiveCycles();
+        }
+
+        // 2. 同包同时完成 A+B 或 C+D 时分别写入两个独立样本索引且产量/栈板均 +2。
+        const Robot_Process_Int_Enum sampleProcess = Robot_Process_Int_Enum.Panel_Surround_9;
+        var abSimultaneous = CreateModel();
+        abSimultaneous.Robot_Info_Data = Packet(sampleProcess, a: true, b: true);
+        Thread.Sleep(15);
+        abSimultaneous.Robot_Info_Data = Packet(sampleProcess);
+        Check(abSimultaneous.Robot_Work_ABCD_Number == 2
+              && abSimultaneous.Work_Number_Pallets == 2
+              && abSimultaneous.Robot_Work_ABCD_Cycle_List.Count == 3
+              && (abSimultaneous.Robot_Work_ABCD_Cycle_List[1] ?? 0) > 0
+              && (abSimultaneous.Robot_Work_ABCD_Cycle_List[2] ?? 0) > 0,
+            "围边工艺 A+B 同包完成未分别记录两条独立节拍样本。");
+
+        var cdSimultaneous = CreateModel();
+        cdSimultaneous.Robot_Info_Data = Packet(sampleProcess, c: true, d: true);
+        Thread.Sleep(15);
+        cdSimultaneous.Robot_Info_Data = Packet(sampleProcess);
+        Check(cdSimultaneous.Robot_Work_ABCD_Number == 2
+              && cdSimultaneous.Work_Number_Pallets == 2
+              && cdSimultaneous.Robot_Work_ABCD_Cycle_List.Count == 3
+              && (cdSimultaneous.Robot_Work_ABCD_Cycle_List[1] ?? 0) > 0
+              && (cdSimultaneous.Robot_Work_ABCD_Cycle_List[2] ?? 0) > 0,
+            "围边工艺 C+D 同包完成未分别记录两条独立节拍样本。");
+
+        // 3. B/D 通道在途中切换 T1/Error 或断线应作废不计件，回零解锁后下一轮恢复计件。
+        foreach (bool isB in new[] { true, false })
+        {
+            foreach (var abortMode in new[] { KUKA_Mode_OP_Enum.T1, KUKA_Mode_OP_Enum.Error })
+            {
+                var abortedModel = CreateModel();
+                abortedModel.Robot_Info_Data = Packet(sampleProcess, b: isB, d: !isB);
+                Thread.Sleep(15);
+                abortedModel.Robot_Info_Data = Packet(sampleProcess, b: isB, d: !isB, mode: abortMode);
+                abortedModel.Robot_Info_Data = Packet(sampleProcess, b: isB, d: !isB);
+                abortedModel.Robot_Info_Data = Packet(sampleProcess);
+                Check(abortedModel.Robot_Work_ABCD_Number == 0
+                      && !abortedModel.Robot_Work_B_Cycle.Timer.IsRunning
+                      && !abortedModel.Robot_Work_D_Cycle.Timer.IsRunning,
+                    $"围边通道 {(isB ? "B" : "D")} 在 {abortMode} 中断后不应计件或继续计时。");
+                abortedModel.Robot_Info_Data = Packet(sampleProcess, b: isB, d: !isB);
+                abortedModel.Robot_Info_Data = Packet(sampleProcess);
+                Check(abortedModel.Robot_Work_ABCD_Number == 1,
+                    $"围边通道 {(isB ? "B" : "D")} 在 {abortMode} 中断回零后未能恢复计件。");
+            }
+
+            var disconnectedModel = CreateModel();
+            disconnectedModel.Robot_Info_Data = Packet(sampleProcess, b: isB, d: !isB);
+            Thread.Sleep(15);
+            disconnectedModel.Socket_Robot_Connect_State = Socket_Robot_Connect_State_Enum.Disconnected;
+            disconnectedModel.Socket_Robot_Connect_State = Socket_Robot_Connect_State_Enum.Connected;
+            var displayAfterDisconnect = isB ? disconnectedModel.Robot_Work_AB_Cycle.Timer_UI : disconnectedModel.Robot_Work_CD_Cycle.Timer_UI;
+            Check(displayAfterDisconnect == TimeSpan.Zero, $"围边通道 {(isB ? "B" : "D")} 断线后应清零显示节拍。");
+            disconnectedModel.Robot_Info_Data = Packet(sampleProcess, b: isB, d: !isB);
+            disconnectedModel.Robot_Info_Data = Packet(sampleProcess);
+            Check(disconnectedModel.Robot_Work_ABCD_Number == 0, $"围边通道 {(isB ? "B" : "D")} 断线重连后高电平未回零不应计件。");
+            disconnectedModel.Robot_Info_Data = Packet(sampleProcess, b: isB, d: !isB);
+            disconnectedModel.Robot_Info_Data = Packet(sampleProcess);
+            Check(disconnectedModel.Robot_Work_ABCD_Number == 1, $"围边通道 {(isB ? "B" : "D")} 断线恢复后下一轮未正常计件。");
+        }
+
+        // 4. 围边工艺 B/D 运行时计入实时负荷率；非围边 Panel_Welding_1 仍忽略 B/D。
+        var factors = new Work_Factor_Seried_Model();
+        var loadModel = CreateModel();
+        loadModel.Robot_Info_Data = Packet(sampleProcess, b: true);
+        loadModel.Robot_Work_B_Cycle.Timer_UI = TimeSpan.FromSeconds(12);
+        Check(factors.Get_Work_Cycle_Load_Factor(sampleProcess, ref loadModel.Robot_Work_A_Cycle, ref loadModel.Robot_Work_B_Cycle, ref loadModel.Robot_Work_C_Cycle, ref loadModel.Robot_Work_D_Cycle, 30) == 40,
+            "围边工艺 B 通道运行时未计入实时节拍负荷率。");
+        loadModel.Robot_Info_Data = Packet(sampleProcess, d: true);
+        loadModel.Robot_Work_D_Cycle.Timer_UI = TimeSpan.FromSeconds(18);
+        Check(factors.Get_Work_Cycle_Load_Factor(sampleProcess, ref loadModel.Robot_Work_A_Cycle, ref loadModel.Robot_Work_B_Cycle, ref loadModel.Robot_Work_C_Cycle, ref loadModel.Robot_Work_D_Cycle, 30) == 60,
+            "围边工艺 D 通道运行时未计入实时节拍负荷率。");
+        loadModel.CancelActiveCycles();
+
+        var nonSurround = CreateModel();
+        nonSurround.Robot_Info_Data = Packet(Robot_Process_Int_Enum.Panel_Welding_1, b: true);
+        Thread.Sleep(15);
+        nonSurround.Robot_Info_Data = Packet(Robot_Process_Int_Enum.Panel_Welding_1);
+        nonSurround.Robot_Info_Data = Packet(Robot_Process_Int_Enum.Panel_Welding_1, d: true);
+        Thread.Sleep(15);
+        nonSurround.Robot_Info_Data = Packet(Robot_Process_Int_Enum.Panel_Welding_1);
+        Check(nonSurround.Robot_Work_ABCD_Number == 0, "非围边工艺 Panel_Welding_1 应继续忽略 B/D 信号。");
     }
 
     static void CheckDisconnect()

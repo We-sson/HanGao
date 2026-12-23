@@ -1,961 +1,568 @@
-﻿using Generic_Extension;
-using PropertyChanged;
-using Roboto_Socket_Library.Model;
-using System.Collections.ObjectModel;
-using System.Diagnostics;
-using System.Net;
-using System.Windows.Threading;
-using System.Xml.Serialization;
+﻿using System.Diagnostics;
+using Generic_Extension;
 using static Roboto_Socket_Library.Model.Roboto_Socket_Model;
 
-namespace Robot_Info_Mes.Model
+namespace Robot_Info_Mes.Model;
+
+/// <summary>单台机器人在 MES 中的运行状态、节拍、产量与累计计时聚合模型。</summary>
+[Serializable]
+public partial class Mes_Robot_Info_Model : ObservableObject
 {
-    /// <summary>
-    /// 单台机器人在 MES 中的运行状态聚合模型。
-    /// </summary>
-    /// <remarks>
-    /// 它既保存可持久化的产量、节拍和累计时长，也持有只在本次进程有效的计时器与通信状态。
-    /// 每次写入 <see cref="Robot_Info_Data"/> 时，会依据机器人模式及工位信号推进节拍状态机。
-    /// </remarks>
-    [Serializable]
-    [AddINotifyPropertyChangedInterface]
-    public class Mes_Robot_Info_Model
+    /// <summary>设备示意图内嵌包资源根路径。</summary>
+    private const string ResourceBaseUri = "pack://application:,,,/Robot_Info_Mes;component/Resources/";
+
+    /// <summary>R 边双向成对节拍通道的阶段状态。</summary>
+    private enum PairedCycleStage
     {
+        /// <summary>双工位均空闲且等待新一轮开始。</summary>
+        Idle,
+        /// <summary>首工位正在执行首段节拍。</summary>
+        FirstRunning,
+        /// <summary>首工位已完成并等待次工位启动。</summary>
+        FirstDone,
+        /// <summary>首工位完成后次工位正在执行末段节拍。</summary>
+        SecondRunningAfterFirst,
+        /// <summary>次工位正在执行首段节拍。</summary>
+        SecondRunning,
+        /// <summary>次工位已完成并等待首工位启动。</summary>
+        SecondDone,
+        /// <summary>次工位完成后首工位正在执行末段节拍。</summary>
+        FirstRunningAfterSecond,
+        /// <summary>异常中断后等待双工位信号归零恢复。</summary>
+        WaitForIdle
+    }
 
+    /// <summary>单信号沿触发通道的运行状态、异常锁存与上一帧电平。</summary>
+    private struct SingleCycleState
+    {
+        /// <summary>是否处于在途计时周期。</summary>
+        public bool Active;
+        /// <summary>是否因中断退出自动模式而锁定，需等待信号回零解锁。</summary>
+        public bool Aborted;
+        /// <summary>上一帧收到的工位信号电平。</summary>
+        public bool LastSignal;
+    }
 
-        /// <summary>
-        /// 创建默认离线的设备模型并开始离线计时。
-        /// </summary>
-        public Mes_Robot_Info_Model()
+    private PairedCycleStage _abPairedStage, _cdPairedStage;
+    private SingleCycleState _workAState, _workBState, _workCState, _workDState;
+    private bool _abDisplaySecond, _cdDisplaySecond;
+    private string _imageSource = string.Empty;
+
+    /// <summary>创建默认离线的设备模型并启动离线时长计时。</summary>
+    public Mes_Robot_Info_Model() => Robot_Offline_Time.Start();
+
+    /// <summary>最近一次机器人上报快照；写入时推进模式计时、工位节拍与节拍外时间。</summary>
+    public Robot_Mes_Info_Data_Receive Robot_Info_Data
+    {
+        get;
+        set
         {
-            // 创建模型时默认尚未收到机器人数据，因此立即累计离线时长。
-            Robot_Offline_Time.Start();
-
+            Advance_Robot_Info_Data(value);
+            if (SetProperty(ref field, value)) OnPropertyChanged(nameof(Image_Source));
         }
+    } = new();
 
-
-        private Robot_Mes_Info_Data_Receive _Robot_Info_Data = new();
-
-        /// <summary>
-        /// 最近一次机器人上报快照；setter 同时驱动模式计时、工位节拍、产量和节拍外时间统计。
-        /// </summary>
-        public Robot_Mes_Info_Data_Receive Robot_Info_Data
+    /// <summary>当前机器人链路状态；切换时同步控制离线计时并在断线时作废在途节拍。</summary>
+    [XmlIgnore] public Socket_Robot_Connect_State_Enum Socket_Robot_Connect_State
+    {
+        get;
+        set
         {
-            get { return _Robot_Info_Data; }
-            set
-            {
-                Advance_Robot_Info_Data(value);
-                // 无论是否连接，都保留最后收到/设置的原始快照供界面显示和后续重连使用。
-                _Robot_Info_Data = value;
-            }
-        }
-
-        /// <summary>
-        /// 用最新报文推进模式计时、工位节拍、产量和节拍外时间统计，但不替换界面绑定的快照。
-        /// 运动报文每帧只有 J1～J6 变化时由通信线程调用，让节拍秒数继续走动而不必整批刷新绑定。
-        /// </summary>
-        public void Advance_Robot_Info_Data(Robot_Mes_Info_Data_Receive value)
-        {
-            // 只有通信已确认连接时才把输入当作有效生产事件，避免离线默认值推进状态机。
-            if (Socket_Robot_Connect_State != Socket_Robot_Connect_State_Enum.Connected)
-                return;
-
-            if (_Robot_Info_Data.Robot_Process_Int != value.Robot_Process_Int)
+            if (!SetProperty(ref field, value)) return;
+            if (value == Socket_Robot_Connect_State_Enum.Connected) Robot_Offline_Time.Stop();
+            else if (value == Socket_Robot_Connect_State_Enum.Disconnected)
             {
                 CancelActiveCycles();
-            }
-
-            UpdateModeTimers(value.Mes_Robot_Mode);
-
-            int abCompleted = 0;
-            int cdCompleted = 0;
-
-            // 不同产线的工艺信号定义不同，需选择对应的节拍状态机。
-            if (IsPairedCycleProcess(value.Robot_Process_Int))
-            {
-                // R 边支持 A↔B（A→B 或 B→A）及 C↔D（C→D 或 D→C）双侧顺序与两面间空闲间隔完成一件产品；先累加 AB 增量保证同包完成时序号不冲突。
-                Robot_Work_AB_Cycle.Timer_UI = UpdatePairedCycle(value.Mes_Robot_Mode, value.Mes_Work_A_State, value.Mes_Work_B_State, ref _abPairedStage, Robot_Work_A_Cycle, Robot_Work_B_Cycle, ref abCompleted);
-                Robot_Work_ABCD_Number += abCompleted;
-
-                Robot_Work_CD_Cycle.Timer_UI = UpdatePairedCycle(value.Mes_Robot_Mode, value.Mes_Work_C_State, value.Mes_Work_D_State, ref _cdPairedStage, Robot_Work_C_Cycle, Robot_Work_D_Cycle, ref cdCompleted);
-                Robot_Work_ABCD_Number += cdCompleted;
-            }
-            else if (IsSingleCycleProcess(value.Robot_Process_Int))
-            {
-                // 围边、面板、激光及点焊工艺使用单信号上升/下降沿完成周期；AB 路读取 A，CD 路读取 C。
-                Robot_Work_AB_Cycle.Timer_UI = Robot_Surrounding_Process_Work_State_Update(value.Mes_Robot_Mode, value.Mes_Work_A_State, ref Robot_Work_A_Cycle_State, Robot_Work_A_Cycle, ref abCompleted, ref Robot_Work_AB_Cycle_Aborted, ref Robot_Work_AB_Last_State);
-                Robot_Work_ABCD_Number += abCompleted;
-
-                Robot_Work_CD_Cycle.Timer_UI = Robot_Surrounding_Process_Work_State_Update(value.Mes_Robot_Mode, value.Mes_Work_C_State, ref Robot_Work_C_Cycle_State, Robot_Work_C_Cycle, ref cdCompleted, ref Robot_Work_CD_Cycle_Aborted, ref Robot_Work_CD_Last_State);
-                Robot_Work_ABCD_Number += cdCompleted;
-            }
-
-            // 两个状态机返回的是“本次上报新完成”的增量；产品总数已在各分支中先累加，这里只累计栈板数。
-            Work_Number_Pallets += abCompleted + cdCompleted;
-            UpdateTimeOutside();
-
-            // “作业时间”要求自动模式且至少一个生产区域有效；“运行时间”则由初始化后持续累计。
-            if (value.Mes_Robot_Mode == KUKA_Mode_OP_Enum.Run && (value.Mes_Work_A_State || value.Mes_Work_B_State || value.Mes_Work_C_State || value.Mes_Work_D_State))
-            {
-                Robot_Work_Time.Start();
-                Robot_Work_All_Time.Start();
-            }
-            else
-            {
-                Robot_Work_Time.StopCycle();
-                Robot_Work_All_Time.StopCycle();
+                Robot_Offline_Time.Reset();
             }
         }
+    } = Socket_Robot_Connect_State_Enum.Disconnected;
 
-        /// <summary>按机器人运行模式切换调试与故障累计计时器。</summary>
-        private void UpdateModeTimers(KUKA_Mode_OP_Enum mode)
-        {
-            // 机器人模式决定调试/故障计时；实际作业计时还需结合工位占用信号。
-            switch (mode)
-            {
-                case KUKA_Mode_OP_Enum.T1:
-                    Robot_Error_Time.StopCycle();
-                    Robot_Error_All_Time.StopCycle();
-                    Robot_Debug_Time.Start();
-                    Robot_Debug_All_Time.Start();
-                    break;
-                case KUKA_Mode_OP_Enum.Error:
-                    Robot_Debug_Time.StopCycle();
-                    Robot_Debug_All_Time.StopCycle();
-                    Robot_Error_Time.Start();
-                    Robot_Error_All_Time.Start();
-                    break;
-                default:
-                    // 离开 T1 或 Error 时立即采样，其他模式不沿用此前的调试或故障计时。
-                    Robot_Debug_Time.StopCycle();
-                    Robot_Debug_All_Time.StopCycle();
-                    Robot_Error_Time.StopCycle();
-                    Robot_Error_All_Time.StopCycle();
-                    break;
-            }
-        }
+    /// <summary>最近一次收到有效数据的本机时间。</summary>
+    [ObservableProperty, XmlIgnore] public partial DateTime Socket_Last_Update_Time { get; set; }
 
-        /// <summary>统计两轮生产周期之间的节拍外空闲时长，并在新周期开始时写入序号列表。</summary>
-        private void UpdateTimeOutside()
-        {
-            if (Robot_Work_ABCD_Number == 0)
-                return;
+    /// <summary>相邻两次有效报文的到达间隔。</summary>
+    [ObservableProperty, XmlIgnore] public partial TimeSpan Socket_Cycle_Time { get; set; }
 
-            bool anyCycleRunning = Robot_Work_A_Cycle.Timer.IsRunning
-                || Robot_Work_B_Cycle.Timer.IsRunning
-                || Robot_Work_C_Cycle.Timer.IsRunning
-                || Robot_Work_D_Cycle.Timer.IsRunning;
-            // 成对工艺两面之间的回位等待属于单件内部间隙，不计入两件产品之间的节拍外空闲时长。
-            bool anyCycleInProgress = anyCycleRunning
-                || IsPairedHalfDone(_abPairedStage)
-                || IsPairedHalfDone(_cdPairedStage);
+    /// <summary>本地状态快照最后一次写入 XML 的时间，也是跨日清理的判断基准。</summary>
+    [ObservableProperty] public partial DateTime File_Update_Time { get; set; }
 
-            // 完工的当前报文立即开始空闲计时，不能等下一份报文才开始累计。
-            if (!Robot_Time_Outside.Timer.IsRunning && !anyCycleInProgress)
-            {
-                Robot_Time_Outside.Reset();
-                return;
-            }
-
-            // 任一新周期开始时结束空闲区间，并按当前累计产量索引保存该段节拍外时间。
-            if (Robot_Time_Outside.Timer.IsRunning && anyCycleInProgress)
-            {
-                Robot_Time_Outside.StopCycle();
-                Robot_Time_Outside.Time_Offset = TimeSpan.Zero;
-                Robot_Robot_Time_Outside_List.AddDataAt(Robot_Work_ABCD_Number, Math.Round(Robot_Time_Outside.Timer_Sec, 2));
-                Robot_Robot_Time_Outside_List_Mean = Math.Round(Robot_Robot_Time_Outside_List.AverageOutNull() ?? 0, 2);
-            }
-        }
-
-
-
-
-        private Socket_Robot_Connect_State_Enum _Socket_Robot_Connect_State = Socket_Robot_Connect_State_Enum.Disconnected;
-
-        /// <summary>
-        /// 当前机器人链路状态；状态切换同时控制离线计时器。
-        /// </summary>
-        [XmlIgnore]
-        public Socket_Robot_Connect_State_Enum Socket_Robot_Connect_State
-        {
-            get { return _Socket_Robot_Connect_State; }
-            set
-            {
-                if (_Socket_Robot_Connect_State == value) return;
-                switch (value)
-                {
-                    case Socket_Robot_Connect_State_Enum.Connected:
-                        // 收到有效连接后冻结离线累计值，界面仍可显示本次离线持续时间。
-                        Robot_Offline_Time.Stop();
-                        break;
-                    case Socket_Robot_Connect_State_Enum.Disconnected:
-                        CancelActiveCycles();
-                        // Reset 会清零并启动，开始计量这一轮断线持续时间。
-                        Robot_Offline_Time.Reset();
-
-
-                        break;
-
-                }
-
-
-                _Socket_Robot_Connect_State = value;
-            }
-        }
-
-
-        /// <summary>
-        /// 最近一次收到有效数据的本机时间，用于计算通信周期及 Server 端超时判断。
-        /// </summary>
-        [XmlIgnore]
-        public DateTime Socket_Last_Update_Time { set; get; } = new DateTime();
-
-
-
-        /// <summary>
-        /// 相邻两次有效报文的到达间隔；仅代表本次运行，不从 XML 恢复。
-        /// </summary>
-        [XmlIgnore]
-        public TimeSpan Socket_Cycle_Time { set; get; } = new TimeSpan();
-
-
-
-        /// <summary>
-        /// 本地状态快照最后一次写入 XML 的时间，也是跨日清理的判断基准。
-        /// </summary>
-        public DateTime File_Update_Time { set; get; } = new DateTime();
-
-        private const string ResourceBaseUri = "pack://application:,,,/Robot_Info_Mes;component/Resources/";
-        private string _Image_Source = string.Empty;
-
-        /// <summary>R 边工艺支持 A↔B 与 C↔D 双向成对信号（两面之间允许空闲间隔）完成一件产品。</summary>
-        public static bool IsPairedCycleProcess(Robot_Process_Int_Enum process)
-            => process is Robot_Process_Int_Enum.R_Side_7 or Robot_Process_Int_Enum.R_Side_8 or Robot_Process_Int_Enum.R_Side_9;
-
-        /// <summary>其余已支持工艺用单个电平的上升/下降沿完成一件产品。</summary>
-        public static bool IsSingleCycleProcess(Robot_Process_Int_Enum process)
-            => process is Robot_Process_Int_Enum.Panel_Surround_7 or Robot_Process_Int_Enum.Panel_Surround_8
-                or Robot_Process_Int_Enum.Panel_Surround_9 or Robot_Process_Int_Enum.Panel_Welding_1
-                or Robot_Process_Int_Enum.Panel_Welding_2 or Robot_Process_Int_Enum.LaserCutting_1
-                or Robot_Process_Int_Enum.Spot_Surround_1 or Robot_Process_Int_Enum.Spot_Surround_2
-                or Robot_Process_Int_Enum.Spot_Sink_8 or Robot_Process_Int_Enum.Spot_Sink_9;
-
-        /// <summary>
-        /// 根据生产工艺返回设备示意图资源路径，供 OEE 设备卡背景绑定。
-        /// </summary>
-        [XmlIgnore]
-        public string Image_Source
-        {
-            get
-            {
-                // 工艺枚举是稳定的设备身份，因此可直接映射到随程序发布的资源图片；未知工艺沿用上次图片。
-                _Image_Source = Robot_Info_Data.Robot_Process_Int switch
-                {
-                    Robot_Process_Int_Enum.R_Side_7 => ResourceBaseUri + "7线R边.png",
-                    Robot_Process_Int_Enum.R_Side_8 => ResourceBaseUri + "8线R边.png",
-                    Robot_Process_Int_Enum.R_Side_9 => ResourceBaseUri + "9线R边.png",
-                    Robot_Process_Int_Enum.Panel_Surround_7 => ResourceBaseUri + "7线围边.png",
-                    Robot_Process_Int_Enum.Panel_Surround_8 => ResourceBaseUri + "8线围边.png",
-                    Robot_Process_Int_Enum.Panel_Surround_9 => ResourceBaseUri + "9线围边.png",
-                    Robot_Process_Int_Enum.Panel_Welding_1 => ResourceBaseUri + "1楼面板.png",
-                    Robot_Process_Int_Enum.Panel_Welding_2 => ResourceBaseUri + "2楼面板.jpg",
-                    Robot_Process_Int_Enum.LaserCutting_1 => ResourceBaseUri + "光华拉伸激光切割_1.jpg",
-                    Robot_Process_Int_Enum.Spot_Surround_1 => ResourceBaseUri + "光华点焊围边焊接_1.jpg",
-                    Robot_Process_Int_Enum.Spot_Sink_8 => ResourceBaseUri + "8线激光点焊.jpg",
-                    Robot_Process_Int_Enum.Spot_Sink_9 => ResourceBaseUri + "9线激光点焊.jpg",
-                    _ => _Image_Source
-                };
-                return _Image_Source;
-            }
-            set { _Image_Source = value; }
-        }
-
-
-        /// <summary>
-        /// A 区当前周期计时器；仅为运行期状态，不单独持久化。
-        /// </summary>
-        [XmlIgnore]
-
-        public Time_Model Robot_Work_A_Cycle = new();
-        /// <summary>
-        /// B 区当前周期计时器；仅为运行期状态，不单独持久化。
-        /// </summary>
-        [XmlIgnore]
-
-        public Time_Model Robot_Work_B_Cycle = new();
-        /// <summary>
-        /// C 区当前周期计时器；仅为运行期状态，不单独持久化。
-        /// </summary>
-        [XmlIgnore]
-        public Time_Model Robot_Work_C_Cycle = new();
-        /// <summary>
-        /// D 区当前周期计时器；仅为运行期状态，不单独持久化。
-        /// </summary>
-        [XmlIgnore]
-        public Time_Model Robot_Work_D_Cycle = new();
-        /// <summary>
-        /// AB 路合成节拍；R 边工艺为 A+B，总体工艺则为 A 单周期。
-        /// </summary>
-
-        public Time_Model Robot_Work_AB_Cycle { set; get; } = new();
-        /// <summary>
-        /// CD 路合成节拍；R 边工艺为 C+D，总体工艺则为 C 单周期。
-        /// </summary>
-
-        public Time_Model Robot_Work_CD_Cycle { set; get; } = new();
-
-
-
-        /// <summary>
-        /// 两个有效生产周期之间没有工位作业的间隔时间。
-        /// </summary>
-        public Time_Model Robot_Time_Outside { set; get; } = new();
-
-
-        /// <summary>
-        /// 按产品序号保存的历史节拍，空值表示该索引尚无采样。
-        /// </summary>
-        public ObservableCollection<double?> Robot_Work_ABCD_Cycle_List { set; get; } = new();
-
-        /// <summary>
-        /// 按产品序号保存的节拍外时间，用于趋势图第六条曲线。
-        /// </summary>
-        public ObservableCollection<double?> Robot_Robot_Time_Outside_List { set; get; } = new();
-
-
-
-
-
-        
-
-
-
-        /// <summary>
-        /// 节拍集合中平均数
-        /// </summary>
-        public double Robot_Work_ABCD_Cycle_Mean { set; get; } = 0;
-
-
-
-        /// <summary>
-        /// 节拍外时间平均数
-        /// </summary>
-        public double Robot_Robot_Time_Outside_List_Mean { set; get; } = 0;
-
-
-
-
-
-        // 四个状态位记录对应区域在当前产品周期中是否已经被激活过。
-        private bool Robot_Work_A_Cycle_State = false;
-
-        private bool Robot_Work_C_Cycle_State = false;
-
-
-        // 两条 R 边通道分别跟踪双向成对周期（A↔B、C↔D，允许两面之间存在空闲间隔）以及异常后等待空闲阶段。
-        private enum PairedCycleStage
-        {
-            Idle,
-            FirstRunning,
-            FirstDone,
-            SecondRunningAfterFirst,
-            SecondRunning,
-            SecondDone,
-            FirstRunningAfterSecond,
-            WaitForIdle
-        }
-        private PairedCycleStage _abPairedStage;
-        private PairedCycleStage _cdPairedStage;
-
-        // 单工位周期若中途退出 Run，会锁定到 MES 信号回落，防止恢复后误计为完整产品。
-        private bool Robot_Work_AB_Cycle_Aborted = false;
-        private bool Robot_Work_CD_Cycle_Aborted = false;
-
-        // 保存上一次 MES 电平，用于可靠识别 false→true 开始沿和 true→false 完成沿。
-        private bool Robot_Work_AB_Last_State = false;
-        private bool Robot_Work_CD_Last_State = false;
-
-        /// <summary>
-        /// 当日累计完成产品数，供 OEE 性能稼动率和历史曲线使用。
-        /// </summary>
-        public int Robot_Work_ABCD_Number { set; get; } = 0;
-
-
-
-        /// <summary>
-        /// 操作班次内的栈板计数；可由界面独立清零，不影响当日产量。
-        /// </summary>
-        public int Work_Number_Pallets { set; get; } = 0;
-
-
-
-
-        /// <summary>
-        /// 当前一次通信中断已经持续的时间。
-        /// </summary>
-        [XmlIgnore]
-        public Time_Model Robot_Offline_Time { set; get; } = new();
-
-
-        /// <summary>
-        /// 机器人当天故障模式累计时间。
-        /// </summary>
-
-        public Time_Model Robot_Error_Time { set; get; } = new();
-
-
-        /// <summary>
-        /// 机器人当天手动调试模式累计时间。
-        /// </summary>
-
-        public Time_Model Robot_Debug_Time { set; get; } = new();
-
-
-        /// <summary>
-        /// 机器人当天在自动模式且工位信号有效的实际作业时间。
-        /// </summary>
-
-        public Time_Model Robot_Work_Time { set; get; } = new();
-        /// <summary>
-        /// 软件当天运行时间；初始化后持续计时，作为可用率分母。
-        /// </summary>
-
-        public Time_Model Robot_Run_Time { set; get; } = new();
-
-        /// <summary>
-        /// 跨日累计的实际作业时间，重启后通过 Time_Offset 接续。
-        /// </summary>
-        public Time_Model Robot_Work_All_Time { set; get; } = new();
-
-        /// <summary>
-        /// 跨日累计的软件运行时间。
-        /// </summary>
-        public Time_Model Robot_Run_All_Time { set; get; } = new();
-
-
-
-        /// <summary>
-        /// 跨日累计的手动调试时间。
-        /// </summary>
-        public Time_Model Robot_Debug_All_Time { set; get; } = new();
-
-
-        /// <summary>
-        /// 跨日累计的故障时间。
-        /// </summary>
-        public Time_Model Robot_Error_All_Time { set; get; } = new();
-
-
-        /// <summary>判断成对节拍通道是否处于首面已完成、等待另一面开始的中间间隙阶段。</summary>
-        private static bool IsPairedHalfDone(PairedCycleStage stage)
-            => stage is PairedCycleStage.FirstDone or PairedCycleStage.SecondDone;
-
-        /// <summary>判断成对节拍通道当前是否持有尚未完工的在途周期。</summary>
-        private static bool IsPairedInProgress(PairedCycleStage stage)
-            => stage is not (PairedCycleStage.Idle or PairedCycleStage.WaitForIdle);
-
-        /// <summary>记录已完工成对产品的合成节拍并刷新均值与完成计数。</summary>
-        private void RecordCompletedPairedCycle(Time_Model first, Time_Model second, ref int completed)
-        {
-            Robot_Work_ABCD_Cycle_List.AddDataAt(
-                Robot_Work_ABCD_Number + 1,
-                (first.Timer_UI + second.Timer_UI).TotalSeconds);
-            Robot_Work_ABCD_Cycle_Mean = Math.Round(Robot_Work_ABCD_Cycle_List.AverageOutNull() ?? 0, 2);
-            completed++;
-        }
-
-        /// <summary>按 A→B 或 B→A（以及 C→D / D→C，允许两面之间存在空闲间隔）确认一个 R 边产品。</summary>
-        private TimeSpan UpdatePairedCycle(
-            KUKA_Mode_OP_Enum mode, bool firstActive, bool secondActive, ref PairedCycleStage stage,
-            Time_Model first, Time_Model second, ref int completed)
-        {
-            bool idle = !firstActive && !secondActive;
-            bool inFirst = mode == KUKA_Mode_OP_Enum.Run && firstActive && !secondActive;
-            bool inSecond = mode == KUKA_Mode_OP_Enum.Run && !firstActive && secondActive;
-
-            switch (stage)
-            {
-                case PairedCycleStage.Idle when idle:
-                case PairedCycleStage.FirstRunning when inFirst:
-                case PairedCycleStage.SecondRunningAfterFirst when inSecond:
-                case PairedCycleStage.SecondRunning when inSecond:
-                case PairedCycleStage.FirstRunningAfterSecond when inFirst:
-                case PairedCycleStage.FirstDone when idle && mode != KUKA_Mode_OP_Enum.Error:
-                case PairedCycleStage.SecondDone when idle && mode != KUKA_Mode_OP_Enum.Error:
-                    break;
-                case PairedCycleStage.Idle when inFirst:
-                case PairedCycleStage.FirstDone when inFirst:
-                    second.Timer_UI = TimeSpan.Zero;
-                    first.Reset();
-                    stage = PairedCycleStage.FirstRunning;
-                    break;
-                case PairedCycleStage.Idle when inSecond:
-                case PairedCycleStage.SecondDone when inSecond:
-                    first.Timer_UI = TimeSpan.Zero;
-                    second.Reset();
-                    stage = PairedCycleStage.SecondRunning;
-                    break;
-                case PairedCycleStage.FirstRunning when idle && mode == KUKA_Mode_OP_Enum.Run:
-                    first.StopCycle();
-                    stage = PairedCycleStage.FirstDone;
-                    break;
-                case PairedCycleStage.SecondRunning when idle && mode == KUKA_Mode_OP_Enum.Run:
-                    second.StopCycle();
-                    stage = PairedCycleStage.SecondDone;
-                    break;
-                case PairedCycleStage.FirstRunning when inSecond:
-                case PairedCycleStage.FirstDone when inSecond:
-                    first.StopCycle();
-                    second.Reset();
-                    stage = PairedCycleStage.SecondRunningAfterFirst;
-                    break;
-                case PairedCycleStage.SecondRunning when inFirst:
-                case PairedCycleStage.SecondDone when inFirst:
-                    second.StopCycle();
-                    first.Reset();
-                    stage = PairedCycleStage.FirstRunningAfterSecond;
-                    break;
-                case PairedCycleStage.SecondRunningAfterFirst when idle && mode == KUKA_Mode_OP_Enum.Run:
-                    second.StopCycle();
-                    RecordCompletedPairedCycle(first, second, ref completed);
-                    stage = PairedCycleStage.Idle;
-                    break;
-                case PairedCycleStage.FirstRunningAfterSecond when idle && mode == KUKA_Mode_OP_Enum.Run:
-                    first.StopCycle();
-                    RecordCompletedPairedCycle(first, second, ref completed);
-                    stage = PairedCycleStage.Idle;
-                    break;
-                default:
-                    // 异常报文（双侧同时有效、作业中切换 T1/Error、半件等待期间发生 Error、A-B-A/B-A-B 回跳等）丢弃在途节拍，等待两区空闲后接收下一件。
-                    if (IsPairedInProgress(stage))
-                        ClearCycleTimers(first, second);
-                    stage = idle ? PairedCycleStage.Idle : PairedCycleStage.WaitForIdle;
-                    break;
-            }
-
-            return first.LiveElapsed + second.LiveElapsed;
-        }
-
-        /// <summary>清除被作废产品的两段显示值，并保持计时停止。</summary>
-        private static void ClearCycleTimers(Time_Model first, Time_Model second)
-        {
-            first.Stop();
-            second.Stop();
-            first.Timer_UI = TimeSpan.Zero;
-            second.Timer_UI = TimeSpan.Zero;
-        }
-
-        /// <summary>作废在途产品并冻结生产状态时长，避免报文中断期间继续累计。</summary>
-        internal void CancelActiveCycles()
-        {
-            CancelActiveCycle(ref _abPairedStage, ref Robot_Work_A_Cycle_State, ref Robot_Work_AB_Cycle_Aborted,
-                Robot_Work_A_Cycle, Robot_Work_B_Cycle, Robot_Work_AB_Cycle);
-            CancelActiveCycle(ref _cdPairedStage, ref Robot_Work_C_Cycle_State, ref Robot_Work_CD_Cycle_Aborted,
-                Robot_Work_C_Cycle, Robot_Work_D_Cycle, Robot_Work_CD_Cycle);
-            Robot_Work_Time.StopCycle();
-            Robot_Work_All_Time.StopCycle();
-            Robot_Error_Time.StopCycle();
-            Robot_Error_All_Time.StopCycle();
-            Robot_Debug_Time.StopCycle();
-            Robot_Debug_All_Time.StopCycle();
-            Robot_Time_Outside.StopCycle();
-        }
-
-        /// <summary>只作废当前通道的在途周期，已完成产品及其历史保持可查询。</summary>
-        private static void CancelActiveCycle(
-            ref PairedCycleStage stage, ref bool singleActive, ref bool singleAborted,
-            Time_Model first, Time_Model second, Time_Model total)
-        {
-            bool pairedActive = IsPairedInProgress(stage);
-            if (!pairedActive && !singleActive) return;
-
-            if (pairedActive) stage = PairedCycleStage.WaitForIdle;
-            if (singleActive)
-            {
-                singleActive = false;
-                singleAborted = true;
-            }
-            ClearCycleTimers(first, second);
-            total.Timer_UI = TimeSpan.Zero;
-        }
-
-        /// <summary>
-        /// 推进围边/面板等“单个 MES 信号完成一件产品”的沿触发节拍状态机。
-        /// </summary>
-        /// <remarks>
-        /// 当前实现只使用第一路状态和第一只计时器；第二路参数为与成对状态机保持统一调用形态而保留。
-        /// 离开 Run 会将本周期标为中断，必须等信号回落后才能开始下一周期。
-        /// </remarks>
-        /// <param name="KUKA_Mode_OP">当前机器人模式。</param>
-        /// <param name="_Mes_Work_A_State">用于计件的 MES 工位电平。</param>
-        /// <param name="_Robot_Work_A_Cycle_State">当前周期是否正在进行。</param>
-        /// <param name="_Robot_Work_A_Cycle">本路节拍计时器。</param>
-        /// <param name="_Robot_Work_AB_Number">本次调用产生的产品增量。</param>
-        /// <param name="aborted">周期是否因退出 Run 而中断。</param>
-        /// <param name="lastMes">上一次 MES 电平。</param>
-        /// <returns>当前第一路周期计时。</returns>
-        public TimeSpan Robot_Surrounding_Process_Work_State_Update(
-          KUKA_Mode_OP_Enum KUKA_Mode_OP,
-          bool _Mes_Work_A_State,
-          ref bool _Robot_Work_A_Cycle_State,
-          Time_Model _Robot_Work_A_Cycle,
-          ref int _Robot_Work_AB_Number,
-          ref bool aborted,       // 中断标记
-          ref bool lastMes        // 上一次 MES 状态
-      )
-        {
-            // 已进入周期：等待正常下降沿完成，或因退出自动模式将该周期作废。
-            if (_Robot_Work_A_Cycle_State)
-            {
-                if (KUKA_Mode_OP != KUKA_Mode_OP_Enum.Run)
-                {
-                    // 中途退出 Run：停止计时并锁定，不计入产量及平均节拍。
-                    _Robot_Work_A_Cycle.Stop();
-                    _Robot_Work_A_Cycle_State = false;
-                    aborted = true;
-                }
-                else if (!_Mes_Work_A_State && lastMes) // MES true→false
-                {
-                    // 正常下降沿表示工艺完成；保存本次节拍并产生一个产量增量。
-                    _Robot_Work_A_Cycle.StopCycle();
-                    Robot_Work_ABCD_Cycle_List.AddDataAt(Robot_Work_ABCD_Number+1, _Robot_Work_A_Cycle.Timer_Sec);
-                    Robot_Work_ABCD_Cycle_Mean = Math.Round(Robot_Work_ABCD_Cycle_List.AverageOutNull() ?? 0,2);
-
-                    _Robot_Work_AB_Number++;
-                    _Robot_Work_A_Cycle_State = false;
-                }
-            }
-            else // 空闲：先处理上次中断解锁，再识别新周期的上升沿。
-            {
-                // 被中断后必须等现场信号真正回零，避免仍为高电平时把剩余过程当成新产品。
-                if (aborted && !_Mes_Work_A_State)
-                    aborted = false;
-
-                // 自动模式下的 false→true 才能开始新周期。
-                if (!aborted && KUKA_Mode_OP == KUKA_Mode_OP_Enum.Run && _Mes_Work_A_State && !lastMes)
-                {
-                    _Robot_Work_A_Cycle.Reset();
-                    _Robot_Work_A_Cycle_State = true;
-                }
-            }
-
-            // 保存本次电平，供下次调用进行边沿判断。
-            lastMes = _Mes_Work_A_State;
-
-            return _Robot_Work_A_Cycle.LiveElapsed;
-        }
-
-
-
-        /// <summary>
-        /// 若文件记录日与当前日不同，清空“当日”计时、产量和采样列表；累计计时不受影响。
-        /// </summary>
-        public void Check_Day_Int_Time() => Check_Day_Int_Time(DateTime.Now);
-
-        /// <summary>
-        /// 使用指定时间执行日切判断；测试可传入固定时间，运行时传入本机当前时间。
-        /// </summary>
-        public void Check_Day_Int_Time(DateTime now)
-        {
-            // 必须比较完整日期：跨月后可能出现“几号相同”的情况，只比 Day 会漏掉清空。
-            if (File_Update_Time.Date != now.Date)
-            {
-                Robot_Error_Time.ResetDaily();
-                Robot_Debug_Time.ResetDaily();
-                Robot_Work_Time.ResetDaily();
-                Robot_Run_Time.ResetDaily();
-                Robot_Time_Outside.ResetDaily();
-                Robot_Work_ABCD_Number = 0;
-                Robot_Work_ABCD_Cycle_Mean = 0;
-                Robot_Robot_Time_Outside_List_Mean = 0;
-                Work_Number_Pallets = 0;
-                Robot_Work_ABCD_Cycle_List.Clear();
-                Robot_Robot_Time_Outside_List.Clear();
-
-            }
-
-
-
-
-
-
-        }
-
-    }
-
-    /// <summary>
-    /// Server 端按月持久化的总快照，包含所有已知工艺设备及最后保存时间。
-    /// </summary>
-    [Serializable]
-    [AddINotifyPropertyChangedInterface]
-    public class Mes_Server_Info_Data
+    /// <summary>根据生产工艺返回设备示意图资源 URI。</summary>
+    [XmlIgnore] public string Image_Source
     {
-        /// <summary>
-        /// 创建空的 Server 设备汇总快照。
-        /// </summary>
-        public Mes_Server_Info_Data()
+        get => _imageSource = Robot_Info_Data.Robot_Process_Int switch
         {
-
-        }
-
-        /// <summary>
-        /// Server 汇总文件最后一次保存时间，用于识别跨月并清空新月趋势。
-        /// </summary>
-        public DateTime File_Update_Time { set; get; } = new DateTime();
-
-
-
-        /// <summary>
-        /// 看板设备列表；每个工艺编号对应一个状态与趋势容器。
-        /// </summary>
-        public ObservableCollection<Mes_Server_Info_List_Model> Mes_Server_Model_List { set; get; } = new ObservableCollection<Mes_Server_Info_List_Model>();
-
-
-
+            Robot_Process_Int_Enum.R_Side_7 => ResourceBaseUri + "7线R边.png",
+            Robot_Process_Int_Enum.R_Side_8 => ResourceBaseUri + "8线R边.png",
+            Robot_Process_Int_Enum.R_Side_9 => ResourceBaseUri + "9线R边.png",
+            Robot_Process_Int_Enum.Panel_Surround_7 => ResourceBaseUri + "7线围边.png",
+            Robot_Process_Int_Enum.Panel_Surround_8 => ResourceBaseUri + "8线围边.png",
+            Robot_Process_Int_Enum.Panel_Surround_9 => ResourceBaseUri + "9线围边.png",
+            Robot_Process_Int_Enum.Panel_Welding_1 => ResourceBaseUri + "1楼面板.png",
+            Robot_Process_Int_Enum.Panel_Welding_2 => ResourceBaseUri + "2楼面板.jpg",
+            Robot_Process_Int_Enum.LaserCutting_1 => ResourceBaseUri + "光华拉伸激光切割_1.jpg",
+            Robot_Process_Int_Enum.Spot_Surround_1 => ResourceBaseUri + "光华点焊围边焊接_1.jpg",
+            Robot_Process_Int_Enum.Spot_Sink_8 => ResourceBaseUri + "8线激光点焊.jpg",
+            Robot_Process_Int_Enum.Spot_Sink_9 => ResourceBaseUri + "9线激光点焊.jpg",
+            _ => _imageSource,
+        };
+        set => SetProperty(ref _imageSource, value);
     }
 
+    /// <summary>A 区运行期当前周期计时器。</summary>
+    [XmlIgnore] public Time_Model Robot_Work_A_Cycle = new();
 
-    /// <summary>
-    /// 看板中的单个设备项目，把连接端点、实时设备数据和图表数据组合到同一 DataContext。
-    /// </summary>
-    [Serializable]
-    [AddINotifyPropertyChangedInterface]
-    public class Mes_Server_Info_List_Model
+    /// <summary>B 区运行期当前周期计时器。</summary>
+    [XmlIgnore] public Time_Model Robot_Work_B_Cycle = new();
+
+    /// <summary>C 区运行期当前周期计时器。</summary>
+    [XmlIgnore] public Time_Model Robot_Work_C_Cycle = new();
+
+    /// <summary>D 区运行期当前周期计时器。</summary>
+    [XmlIgnore] public Time_Model Robot_Work_D_Cycle = new();
+
+    /// <summary>AB 路合成节拍计时器。</summary>
+    [ObservableProperty] public partial Time_Model Robot_Work_AB_Cycle { get; set; } = new();
+
+    /// <summary>CD 路合成节拍计时器。</summary>
+    [ObservableProperty] public partial Time_Model Robot_Work_CD_Cycle { get; set; } = new();
+
+    /// <summary>两轮生产周期之间的节拍外空闲间隔计时器。</summary>
+    [ObservableProperty] public partial Time_Model Robot_Time_Outside { get; set; } = new();
+
+    /// <summary>按产品序号保存的单件历史节拍秒数集合。</summary>
+    [ObservableProperty] public partial ObservableCollection<double?> Robot_Work_ABCD_Cycle_List { get; set; } = [];
+
+    /// <summary>按产品序号保存的节拍外间隔秒数集合。</summary>
+    [ObservableProperty] public partial ObservableCollection<double?> Robot_Robot_Time_Outside_List { get; set; } = [];
+
+    /// <summary>当日历史节拍均值。</summary>
+    [ObservableProperty] public partial double Robot_Work_ABCD_Cycle_Mean { get; set; }
+
+    /// <summary>当日节拍外间隔均值。</summary>
+    [ObservableProperty] public partial double Robot_Robot_Time_Outside_List_Mean { get; set; }
+
+    /// <summary>当日累计完成产品数。</summary>
+    [ObservableProperty] public partial int Robot_Work_ABCD_Number { get; set; }
+
+    /// <summary>班次内独立可清零的栈板计数。</summary>
+    [ObservableProperty] public partial int Work_Number_Pallets { get; set; }
+
+    /// <summary>当前通信中断持续时长。</summary>
+    [ObservableProperty] public partial Time_Model Robot_Offline_Time { get; set; } = new();
+
+    /// <summary>当日故障时长。</summary>
+    [ObservableProperty] public partial Time_Model Robot_Error_Time { get; set; } = new();
+
+    /// <summary>当日调试时长。</summary>
+    [ObservableProperty] public partial Time_Model Robot_Debug_Time { get; set; } = new();
+
+    /// <summary>当日有效作业时长。</summary>
+    [ObservableProperty] public partial Time_Model Robot_Work_Time { get; set; } = new();
+
+    /// <summary>当日软件累计运行时长。</summary>
+    [ObservableProperty] public partial Time_Model Robot_Run_Time { get; set; } = new();
+
+    /// <summary>历史累计有效作业时长。</summary>
+    [ObservableProperty] public partial Time_Model Robot_Work_All_Time { get; set; } = new();
+
+    /// <summary>历史累计运行时长。</summary>
+    [ObservableProperty] public partial Time_Model Robot_Run_All_Time { get; set; } = new();
+
+    /// <summary>历史累计调试时长。</summary>
+    [ObservableProperty] public partial Time_Model Robot_Debug_All_Time { get; set; } = new();
+
+    /// <summary>历史累计故障时长。</summary>
+    [ObservableProperty] public partial Time_Model Robot_Error_All_Time { get; set; } = new();
+
+    /// <summary>判断是否为支持 A↔B / C↔D 双向成对周期的 R 边工艺。</summary>
+    public static bool IsPairedCycleProcess(Robot_Process_Int_Enum process)
+        => process is Robot_Process_Int_Enum.R_Side_7 or Robot_Process_Int_Enum.R_Side_8 or Robot_Process_Int_Enum.R_Side_9;
+
+    /// <summary>判断是否为 A/B 与 C/D 四路各自独立单信号触发周期的围边工艺。</summary>
+    public static bool IsSurroundCycleProcess(Robot_Process_Int_Enum process)
+        => process is Robot_Process_Int_Enum.Panel_Surround_7 or Robot_Process_Int_Enum.Panel_Surround_8 or Robot_Process_Int_Enum.Panel_Surround_9
+            or Robot_Process_Int_Enum.Spot_Surround_1 or Robot_Process_Int_Enum.Spot_Surround_2;
+
+    /// <summary>判断是否为单个电平沿触发周期的围边、面板、激光及点焊工艺。</summary>
+    public static bool IsSingleCycleProcess(Robot_Process_Int_Enum process) => Enum.IsDefined(process) && !IsPairedCycleProcess(process);
+
+    /// <summary>使用最新报文推进模式计时、工位节拍、产量与节拍外时间统计。</summary>
+    public void Advance_Robot_Info_Data(Robot_Mes_Info_Data_Receive value)
     {
-        /// <summary>
-        /// 创建包含默认设备状态和默认图表模型的看板项目。
-        /// </summary>
-        public Mes_Server_Info_List_Model()
+        if (Socket_Robot_Connect_State != Socket_Robot_Connect_State_Enum.Connected) return;
+        if (Robot_Info_Data.Robot_Process_Int != value.Robot_Process_Int) CancelActiveCycles();
+        TogglePair(Robot_Debug_Time, Robot_Debug_All_Time, value.Mes_Robot_Mode == KUKA_Mode_OP_Enum.T1);
+        TogglePair(Robot_Error_Time, Robot_Error_All_Time, value.Mes_Robot_Mode == KUKA_Mode_OP_Enum.Error);
+        int abDone = 0, cdDone = 0;
+        if (IsPairedCycleProcess(value.Robot_Process_Int))
         {
-
+            Robot_Work_AB_Cycle.Timer_UI = UpdatePairedCycle(value.Mes_Robot_Mode, value.Mes_Work_A_State, value.Mes_Work_B_State, ref _abPairedStage, Robot_Work_A_Cycle, Robot_Work_B_Cycle, ref abDone);
+            Robot_Work_ABCD_Number += abDone;
+            Robot_Work_CD_Cycle.Timer_UI = UpdatePairedCycle(value.Mes_Robot_Mode, value.Mes_Work_C_State, value.Mes_Work_D_State, ref _cdPairedStage, Robot_Work_C_Cycle, Robot_Work_D_Cycle, ref cdDone);
+            Robot_Work_ABCD_Number += cdDone;
         }
-        /// <summary>
-        /// 最近一次上报该设备的远端地址，用于 Socket 断开时反查并标记对应设备离线。
-        /// </summary>
-        [XmlIgnore]
-        public IPEndPoint? Connetc_Mes_IP { set; get; } = null;
-
-        /// <summary>
-        /// 单台机器人的实时状态、节拍、产量及计时数据。
-        /// </summary>
-        public Mes_Robot_Info_Model Mes_Robot_Info_Model_Data { set; get; } = new();
-
-        /// <summary>
-        /// 与该设备对应的 OEE 指标、月度序列和图表显示状态。
-        /// </summary>
-        public Work_Factor_Seried_Model Work_Factor_Seried { set; get; } = new Work_Factor_Seried_Model();
-
-
-
+        else if (IsSurroundCycleProcess(value.Robot_Process_Int))
+        {
+            Robot_Work_AB_Cycle.Timer_UI = UpdateSurroundChannel(value.Mes_Robot_Mode, value.Mes_Work_A_State, value.Mes_Work_B_State, ref _workAState, ref _workBState, Robot_Work_A_Cycle, Robot_Work_B_Cycle, ref _abDisplaySecond, ref abDone);
+            Robot_Work_CD_Cycle.Timer_UI = UpdateSurroundChannel(value.Mes_Robot_Mode, value.Mes_Work_C_State, value.Mes_Work_D_State, ref _workCState, ref _workDState, Robot_Work_C_Cycle, Robot_Work_D_Cycle, ref _cdDisplaySecond, ref cdDone);
+        }
+        else if (IsSingleCycleProcess(value.Robot_Process_Int))
+        {
+            Robot_Work_AB_Cycle.Timer_UI = Robot_Surrounding_Process_Work_State_Update(value.Mes_Robot_Mode, value.Mes_Work_A_State, ref _workAState.Active, Robot_Work_A_Cycle, ref abDone, ref _workAState.Aborted, ref _workAState.LastSignal);
+            Robot_Work_ABCD_Number += abDone;
+            Robot_Work_CD_Cycle.Timer_UI = Robot_Surrounding_Process_Work_State_Update(value.Mes_Robot_Mode, value.Mes_Work_C_State, ref _workCState.Active, Robot_Work_C_Cycle, ref cdDone, ref _workCState.Aborted, ref _workCState.LastSignal);
+            Robot_Work_ABCD_Number += cdDone;
+        }
+        Work_Number_Pallets += abDone + cdDone;
+        UpdateTimeOutside();
+        TogglePair(Robot_Work_Time, Robot_Work_All_Time, value.Mes_Robot_Mode == KUKA_Mode_OP_Enum.Run && (value.Mes_Work_A_State || value.Mes_Work_B_State || value.Mes_Work_C_State || value.Mes_Work_D_State));
     }
 
-
-
-    /// <summary>
-    /// 可暂停、可持久化当前显示值的计时模型。
-    /// </summary>
-    /// <remarks>
-    /// <see cref="Stopwatch"/> 提供单调计时，<see cref="DispatcherTimer"/> 仅负责把结果约每 250 ms 投影到 UI 属性。
-    /// 从 XML 恢复后，调用方把已保存的 <see cref="Timer_UI"/> 放入 <see cref="Time_Offset"/> 再继续计时。
-    /// </remarks>
-    [Serializable]
-    [AddINotifyPropertyChangedInterface]
-    public class Time_Model
+    /// <summary>推进围边、面板等单信号沿触发节拍状态机。</summary>
+    public TimeSpan Robot_Surrounding_Process_Work_State_Update(KUKA_Mode_OP_Enum mode, bool workState, ref bool cycleActive, Time_Model cycleTimer, ref int completed, ref bool aborted, ref bool lastMes)
     {
-        /// <summary>
-        /// 创建停止状态的计时器并注册 UI 刷新回调。
-        /// </summary>
-        public Time_Model()
+        if (cycleActive && mode != KUKA_Mode_OP_Enum.Run)
         {
-            // UI 刷新频率和实际计时精度分离；DispatcherTimer 延迟不会丢失 Stopwatch 已累计的时间。
-            Time_Update.Interval = new TimeSpan(0, 0, 0, 0, UpdateInterval);
-
-            Time_Update.Tick += (s, e) =>
-            {
-                // 恢复值与本次进程的经过时间相加，形成连续的显示/持久化值。
-                var elapsed = Time_Offset + Timer.Elapsed;
-                // 定时刷新可合并小变化，周期结束和复位的显式赋值仍必须精确。
-                if (Math.Abs((elapsed - Timer_UI).TotalMilliseconds) >= 100)
-                    Timer_UI = elapsed;
-            };
-            Stop();
+            cycleTimer.Stop();
+            cycleActive = false;
+            aborted = true;
         }
-
-        // UI 刷新间隔（毫秒）；界面只显示到秒，250ms 足够且能减少 UI 线程刷新压力。
-        private const int UpdateInterval = 250;
-
-        /// <summary>
-        /// 本轮开始/复位时的墙上时钟，仅供诊断，不参与耗时计算。
-        /// </summary>
-        [XmlIgnore, DoNotNotify]
-        public DateTime LastTime { set; get; }
-
-        /// <summary>
-        /// 负责精确累计本轮经过时间的单调计时器。
-        /// </summary>
-        [XmlIgnore]
-        public Stopwatch Timer { set; get; } = new();
-
-        // DispatcherTimer 在 UI 线程更新绑定属性，避免后台线程直接触碰 WPF 绑定目标。
-        private DispatcherTimer Time_Update { get; } = new(
-            DispatcherPriority.Normal,
-            System.Windows.Application.Current?.Dispatcher ?? Dispatcher.CurrentDispatcher);
-
-        internal TimeSpan LiveElapsed => Timer.IsRunning ? Time_Offset + Timer.Elapsed : Timer_UI;
-
-
-        private TimeSpan _Timer_UI = TimeSpan.Zero;
-
-        /// <summary>
-        /// 对外显示并持久化的总时长；赋值时同步计算各常用单位，供 XAML 和 OEE 公式直接绑定。
-        /// </summary>
-        public TimeSpan Timer_UI
+        else if (cycleActive && !workState && lastMes)
         {
-            get { return _Timer_UI; }
-            set
+            cycleTimer.StopCycle();
+            RecordCycleSample(cycleTimer.Timer_Sec, ref completed);
+            cycleActive = false;
+        }
+        else if (!cycleActive)
+        {
+            if (aborted && !workState) aborted = false;
+            if (!aborted && mode == KUKA_Mode_OP_Enum.Run && workState && !lastMes)
             {
-                if (value == _Timer_UI) return;
-
-                Timer_Sec = value.TotalSeconds;
-                Timer_Millisecond = value.TotalMilliseconds;
-                Timer_Minute = value.TotalMinutes;
-                Timer_Hours = value.TotalHours;
-
-                _Timer_UI = value;
+                cycleTimer.Reset();
+                cycleActive = true;
             }
         }
-
-        /// <summary>
-        /// 从文件恢复的历史时长偏移；当前 Stopwatch 的经过时间会在刷新时叠加到它上面。
-        /// </summary>
-        [XmlIgnore]
-        public TimeSpan Time_Offset { set; get; } = TimeSpan.Zero;
-        /// <summary>总秒数的便捷投影，仅供运行期计算和显示。</summary>
-        [XmlIgnore]
-        public double Timer_Sec { set; get; }
-        /// <summary>总毫秒数的便捷投影。</summary>
-        [XmlIgnore]
-        public double Timer_Millisecond { set; get; }
-        /// <summary>总分钟数的便捷投影。</summary>
-        [XmlIgnore]
-        public double Timer_Minute { set; get; }
-        /// <summary>总小时数的便捷投影。</summary>
-        [XmlIgnore]
-        public double Timer_Hours { set; get; }
-
-        /// <summary>
-        /// 统一在 Dispatcher 上以低优先级启停 UI 刷新定时器，避免高频通信线程阻塞在界面线程上。
-        /// </summary>
-        private void SetUiTimerEnabled(bool enabled)
-        {
-            Dispatcher dispatcher = Time_Update.Dispatcher;
-            if (dispatcher.HasShutdownStarted || dispatcher.HasShutdownFinished)
-            {
-                return;
-            }
-
-            if (dispatcher.CheckAccess())
-            {
-                Time_Update.IsEnabled = enabled;
-            }
-            else
-            {
-                dispatcher.BeginInvoke(
-                    DispatcherPriority.Normal,
-                    new Action(() =>
-                    {
-                        if (!dispatcher.HasShutdownStarted && !dispatcher.HasShutdownFinished)
-                        {
-                            Time_Update.IsEnabled = enabled;
-                        }
-                    }));
-            }
-        }
-
-        /// <summary>启动计时器并同步开启关联的 UI 显示刷新定时器。</summary>
-        public void Start()
-        {
-            if (Timer.IsRunning)
-            {
-                return;
-            }
-
-            Timer.Start();
-            SetUiTimerEnabled(true);
-
-            LastTime = DateTime.Now;
-        }
-
-        /// <summary>
-        /// 暂停实际计时和 UI 刷新；当前 <see cref="Timer_UI"/> 保持最后一次值。
-        /// </summary>
-        public void Stop()
-        {
-            if (!Timer.IsRunning && !Time_Update.IsEnabled)
-            {
-                return;
-            }
-
-            Timer.Stop();
-            SetUiTimerEnabled(false);
-
-        }
-
-        /// <summary>冻结实际的周期耗时，避免节拍记录漏掉最后一次界面刷新后的时间。</summary>
-        internal void StopCycle()
-        {
-            var wasRunning = Timer.IsRunning;
-            Stop();
-            if (wasRunning)
-                Timer_UI = Time_Offset + Timer.Elapsed;
-        }
-
-
-
-        /// <summary>
-        /// 清零本轮 Stopwatch 和显示值后立即重新启动，适合从某个状态边沿开始新计时区间。
-        /// </summary>
-        /// <remarks>该方法不是“清零并保持停止”；需要保持停止时应在调用后再次执行 <see cref="Stop"/>。</remarks>
-        public void Reset()
-        {
-            Timer.Restart();
-            SetUiTimerEnabled(true);
-
-            Timer_UI = TimeSpan.Zero;
-
-            LastTime = DateTime.Now;
-
-
-        }
-
-        /// <summary>
-        /// 清零“当日”累计并保持原来的运行状态；跨日累计计时器不能调用。
-        /// </summary>
-        public void ResetDaily()
-        {
-            bool wasRunning = Timer.IsRunning;
-
-            // 先停止，避免 Stopwatch.Reset 后 UI 定时器仍把旧偏移量写回 Timer_UI。
-            Timer.Stop();
-            Timer.Reset();
-            SetUiTimerEnabled(false);
-            Time_Offset = TimeSpan.Zero;
-            Timer_UI = TimeSpan.Zero;
-            LastTime = DateTime.Now;
-
-            if (wasRunning)
-            {
-                Timer.Start();
-                SetUiTimerEnabled(true);
-            }
-        }
-
-
+        lastMes = workState;
+        return cycleTimer.LiveElapsed;
     }
 
+    /// <summary>推进围边工艺同区两路独立单信号（A/B 或 C/D）状态机并返回当前区节拍显示。</summary>
+    private TimeSpan UpdateSurroundChannel(KUKA_Mode_OP_Enum mode, bool firstSignal, bool secondSignal, ref SingleCycleState firstState, ref SingleCycleState secondState, Time_Model firstTimer, Time_Model secondTimer, ref bool displaySecond, ref int completed)
+    {
+        bool firstWasActive = firstState.Active, secondWasActive = secondState.Active;
+        int firstDone = 0, secondDone = 0;
+        TimeSpan firstElapsed = Robot_Surrounding_Process_Work_State_Update(mode, firstSignal, ref firstState.Active, firstTimer, ref firstDone, ref firstState.Aborted, ref firstState.LastSignal);
+        Robot_Work_ABCD_Number += firstDone;
+        TimeSpan secondElapsed = Robot_Surrounding_Process_Work_State_Update(mode, secondSignal, ref secondState.Active, secondTimer, ref secondDone, ref secondState.Aborted, ref secondState.LastSignal);
+        Robot_Work_ABCD_Number += secondDone;
+        completed += firstDone + secondDone;
+        if (firstState.Active && !secondState.Active) displaySecond = false;
+        else if (secondState.Active && !firstState.Active) displaySecond = true;
+        else if (firstState.Active && secondState.Active)
+        {
+            if (!secondWasActive) displaySecond = true;
+            else if (!firstWasActive) displaySecond = false;
+        }
+        else if (secondDone > 0) displaySecond = true;
+        else if (firstDone > 0) displaySecond = false;
+        return displaySecond ? secondElapsed : firstElapsed;
+    }
 
+    /// <summary>作废在途产品并冻结生产状态计时器。</summary>
+    internal void CancelActiveCycles()
+    {
+        CancelChannel(ref _abPairedStage, ref _workAState, ref _workBState, ref _abDisplaySecond, Robot_Work_A_Cycle, Robot_Work_B_Cycle, Robot_Work_AB_Cycle);
+        CancelChannel(ref _cdPairedStage, ref _workCState, ref _workDState, ref _cdDisplaySecond, Robot_Work_C_Cycle, Robot_Work_D_Cycle, Robot_Work_CD_Cycle);
+        foreach (Time_Model t in new[] { Robot_Work_Time, Robot_Work_All_Time, Robot_Error_Time, Robot_Error_All_Time, Robot_Debug_Time, Robot_Debug_All_Time, Robot_Time_Outside }) t.StopCycle();
+    }
 
+    /// <summary>按当前系统时间检查并执行日切统计清零。</summary>
+    public void Check_Day_Int_Time() => Check_Day_Int_Time(DateTime.Now);
 
+    /// <summary>按指定时间对比文件更新日并在跨日时清零当日计时、产量与节拍列表。</summary>
+    public void Check_Day_Int_Time(DateTime now)
+    {
+        if (File_Update_Time.Date == now.Date) return;
+        foreach (Time_Model t in new[] { Robot_Error_Time, Robot_Debug_Time, Robot_Work_Time, Robot_Run_Time, Robot_Time_Outside }) t.ResetDaily();
+        Robot_Work_ABCD_Number = Work_Number_Pallets = 0;
+        Robot_Work_ABCD_Cycle_Mean = Robot_Robot_Time_Outside_List_Mean = 0;
+        Robot_Work_ABCD_Cycle_List.Clear();
+        Robot_Robot_Time_Outside_List.Clear();
+    }
 
+    /// <summary>成对启动或冻结当日与历史累计计时器。</summary>
+    private static void TogglePair(Time_Model daily, Time_Model allTime, bool active)
+    {
+        if (active)
+        {
+            daily.Start();
+            allTime.Start();
+        }
+        else
+        {
+            daily.StopCycle();
+            allTime.StopCycle();
+        }
+    }
 
+    /// <summary>统计两轮生产周期之间的节拍外空闲间隔。</summary>
+    private void UpdateTimeOutside()
+    {
+        if (Robot_Work_ABCD_Number == 0) return;
+        bool inProgress = Robot_Work_A_Cycle.Timer.IsRunning || Robot_Work_B_Cycle.Timer.IsRunning || Robot_Work_C_Cycle.Timer.IsRunning || Robot_Work_D_Cycle.Timer.IsRunning
+            || _abPairedStage is PairedCycleStage.FirstDone or PairedCycleStage.SecondDone
+            || _cdPairedStage is PairedCycleStage.FirstDone or PairedCycleStage.SecondDone;
+        if (!Robot_Time_Outside.Timer.IsRunning && !inProgress)
+        {
+            Robot_Time_Outside.Reset();
+            return;
+        }
+        if (!Robot_Time_Outside.Timer.IsRunning || !inProgress) return;
+        Robot_Time_Outside.StopCycle();
+        Robot_Time_Outside.Time_Offset = TimeSpan.Zero;
+        Robot_Robot_Time_Outside_List.AddDataAt(Robot_Work_ABCD_Number, Math.Round(Robot_Time_Outside.Timer_Sec, 2));
+        Robot_Robot_Time_Outside_List_Mean = Math.Round(Robot_Robot_Time_Outside_List.AverageOutNull() ?? 0, 2);
+    }
+
+    /// <summary>推进 R 边 A↔B 或 C↔D 双向成对周期状态机。</summary>
+    private TimeSpan UpdatePairedCycle(KUKA_Mode_OP_Enum mode, bool firstActive, bool secondActive, ref PairedCycleStage stage, Time_Model first, Time_Model second, ref int completed)
+    {
+        bool idle = !firstActive && !secondActive, run = mode == KUKA_Mode_OP_Enum.Run;
+        bool inFirst = run && firstActive && !secondActive, inSecond = run && !firstActive && secondActive;
+        stage = stage switch
+        {
+            PairedCycleStage.Idle when idle => PairedCycleStage.Idle,
+            PairedCycleStage.FirstRunning when inFirst => PairedCycleStage.FirstRunning,
+            PairedCycleStage.SecondRunningAfterFirst when inSecond => PairedCycleStage.SecondRunningAfterFirst,
+            PairedCycleStage.SecondRunning when inSecond => PairedCycleStage.SecondRunning,
+            PairedCycleStage.FirstRunningAfterSecond when inFirst => PairedCycleStage.FirstRunningAfterSecond,
+            PairedCycleStage.FirstDone when idle && mode != KUKA_Mode_OP_Enum.Error => PairedCycleStage.FirstDone,
+            PairedCycleStage.SecondDone when idle && mode != KUKA_Mode_OP_Enum.Error => PairedCycleStage.SecondDone,
+            PairedCycleStage.Idle or PairedCycleStage.FirstDone when inFirst => BeginFirstLeg(second, first, PairedCycleStage.FirstRunning),
+            PairedCycleStage.Idle or PairedCycleStage.SecondDone when inSecond => BeginFirstLeg(first, second, PairedCycleStage.SecondRunning),
+            PairedCycleStage.FirstRunning when idle && run => StopToStage(first, PairedCycleStage.FirstDone),
+            PairedCycleStage.SecondRunning when idle && run => StopToStage(second, PairedCycleStage.SecondDone),
+            PairedCycleStage.FirstRunning or PairedCycleStage.FirstDone when inSecond => HandoffLeg(first, second, PairedCycleStage.SecondRunningAfterFirst),
+            PairedCycleStage.SecondRunning or PairedCycleStage.SecondDone when inFirst => HandoffLeg(second, first, PairedCycleStage.FirstRunningAfterSecond),
+            PairedCycleStage.SecondRunningAfterFirst when idle && run => CompletePairedLeg(second, first, ref completed),
+            PairedCycleStage.FirstRunningAfterSecond when idle && run => CompletePairedLeg(first, second, ref completed),
+            _ => ResetUnexpectedStage(stage, first, second, idle),
+        };
+        return first.LiveElapsed + second.LiveElapsed;
+    }
+
+    /// <summary>清零对侧显示并开启首段节拍计时。</summary>
+    private static PairedCycleStage BeginFirstLeg(Time_Model other, Time_Model start, PairedCycleStage next)
+    {
+        other.Timer_UI = TimeSpan.Zero;
+        start.Reset();
+        return next;
+    }
+
+    /// <summary>冻结单段计时并切换到指定完成等待阶段。</summary>
+    private static PairedCycleStage StopToStage(Time_Model timer, PairedCycleStage next)
+    {
+        timer.StopCycle();
+        return next;
+    }
+
+    /// <summary>冻结前段计时并切换启动后段工位计时。</summary>
+    private static PairedCycleStage HandoffLeg(Time_Model prev, Time_Model nextTimer, PairedCycleStage next)
+    {
+        prev.StopCycle();
+        nextTimer.Reset();
+        return next;
+    }
+
+    /// <summary>结束成对第二工位计时并记录两段之和为单件节拍。</summary>
+    private PairedCycleStage CompletePairedLeg(Time_Model active, Time_Model other, ref int completed)
+    {
+        active.StopCycle();
+        RecordCycleSample((other.Timer_UI + active.Timer_UI).TotalSeconds, ref completed);
+        return PairedCycleStage.Idle;
+    }
+
+    /// <summary>在异常切态或中途停机时复位未完工节拍计时器。</summary>
+    private static PairedCycleStage ResetUnexpectedStage(PairedCycleStage current, Time_Model first, Time_Model second, bool idle)
+    {
+        if (current is not (PairedCycleStage.Idle or PairedCycleStage.WaitForIdle)) ClearCycleTimers(first, second);
+        return idle ? PairedCycleStage.Idle : PairedCycleStage.WaitForIdle;
+    }
+
+    /// <summary>记录已完工单件节拍秒数并刷新平均值与件数。</summary>
+    private void RecordCycleSample(double seconds, ref int completed)
+    {
+        Robot_Work_ABCD_Cycle_List.AddDataAt(Robot_Work_ABCD_Number + 1, seconds);
+        Robot_Work_ABCD_Cycle_Mean = Math.Round(Robot_Work_ABCD_Cycle_List.AverageOutNull() ?? 0, 2);
+        completed++;
+    }
+
+    /// <summary>清除被作废产品的两段计时与显示值。</summary>
+    private static void ClearCycleTimers(Time_Model first, Time_Model second)
+    {
+        first.Stop();
+        second.Stop();
+        first.Timer_UI = second.Timer_UI = TimeSpan.Zero;
+    }
+
+    /// <summary>作废单条工艺通道在途周期并清零显示节拍。</summary>
+    private static void CancelChannel(ref PairedCycleStage stage, ref SingleCycleState firstState, ref SingleCycleState secondState, ref bool displaySecond, Time_Model first, Time_Model second, Time_Model total)
+    {
+        bool pairedActive = stage is not (PairedCycleStage.Idle or PairedCycleStage.WaitForIdle);
+        if (!pairedActive && !firstState.Active && !secondState.Active) return;
+        if (pairedActive) stage = PairedCycleStage.WaitForIdle;
+        AbortSingleState(ref firstState);
+        AbortSingleState(ref secondState);
+        displaySecond = false;
+        ClearCycleTimers(first, second);
+        total.Timer_UI = TimeSpan.Zero;
+    }
+
+    /// <summary>若单信号通道处于在途计时态，则清除运行标志并置中断锁定。</summary>
+    private static void AbortSingleState(ref SingleCycleState state)
+    {
+        if (!state.Active) return;
+        state.Active = false;
+        state.Aborted = true;
+    }
+}
+
+/// <summary>Server 端按月持久化的多设备总快照。</summary>
+[Serializable]
+public partial class Mes_Server_Info_Data : ObservableObject
+{
+    /// <summary>Server 汇总文件最后一次保存时间。</summary>
+    [ObservableProperty] public partial DateTime File_Update_Time { get; set; }
+
+    /// <summary>看板各工艺设备状态与趋势项目列表。</summary>
+    [ObservableProperty] public partial ObservableCollection<Mes_Server_Info_List_Model> Mes_Server_Model_List { get; set; } = [];
+}
+
+/// <summary>看板中的单个设备项目。</summary>
+[Serializable]
+public partial class Mes_Server_Info_List_Model : ObservableObject
+{
+    /// <summary>最近一次上报该设备的远端端点。</summary>
+    [ObservableProperty, XmlIgnore] public partial IPEndPoint? Connetc_Mes_IP { get; set; }
+
+    /// <summary>单台机器人实时状态、节拍与计时数据。</summary>
+    [ObservableProperty] public partial Mes_Robot_Info_Model Mes_Robot_Info_Model_Data { get; set; } = new();
+
+    /// <summary>对应设备的 OEE 指标与趋势图数据模型。</summary>
+    [ObservableProperty] public partial Work_Factor_Seried_Model Work_Factor_Seried { get; set; } = new();
+}
+
+/// <summary>基于 Stopwatch 与低频 DispatcherTimer 投影的可暂停持久化计时器。</summary>
+[Serializable]
+public partial class Time_Model : ObservableObject
+{
+    private readonly DispatcherTimer _uiTimer = new(DispatcherPriority.Normal, System.Windows.Application.Current?.Dispatcher ?? Dispatcher.CurrentDispatcher);
+
+    /// <summary>创建停止态计时器并绑定 250ms UI 投影周期。</summary>
+    public Time_Model()
+    {
+        _uiTimer.Interval = TimeSpan.FromMilliseconds(250);
+        _uiTimer.Tick += (_, _) =>
+        {
+            TimeSpan elapsed = Time_Offset + Timer.Elapsed;
+            if (Math.Abs((elapsed - Timer_UI).TotalMilliseconds) >= 100) Timer_UI = elapsed;
+        };
+        Stop();
+    }
+
+    /// <summary>最近启动或复位时的墙上时钟（不参与时长计算）。</summary>
+    [XmlIgnore] public DateTime LastTime { get; set; }
+
+    /// <summary>精确累计本轮经过时间的单调计时器。</summary>
+    [XmlIgnore] public Stopwatch Timer { get; set; } = new();
+
+    /// <summary>含历史恢复偏移的实时精确耗时。</summary>
+    internal TimeSpan LiveElapsed => Timer.IsRunning ? Time_Offset + Timer.Elapsed : Timer_UI;
+
+    /// <summary>对外显示与持久化的总时长，赋值时同步投影各常用时间单位。</summary>
+    public TimeSpan Timer_UI
+    {
+        get;
+        set
+        {
+            if (!SetProperty(ref field, value)) return;
+            Timer_Sec = value.TotalSeconds;
+            Timer_Millisecond = value.TotalMilliseconds;
+            Timer_Minute = value.TotalMinutes;
+            Timer_Hours = value.TotalHours;
+        }
+    } = TimeSpan.Zero;
+
+    /// <summary>从持久化恢复的历史偏移时长。</summary>
+    [ObservableProperty, XmlIgnore] public partial TimeSpan Time_Offset { get; set; } = TimeSpan.Zero;
+
+    /// <summary>总秒数投影。</summary>
+    [ObservableProperty, XmlIgnore] public partial double Timer_Sec { get; set; }
+
+    /// <summary>总毫秒数投影。</summary>
+    [ObservableProperty, XmlIgnore] public partial double Timer_Millisecond { get; set; }
+
+    /// <summary>总分钟数投影。</summary>
+    [ObservableProperty, XmlIgnore] public partial double Timer_Minute { get; set; }
+
+    /// <summary>总小时数投影。</summary>
+    [ObservableProperty, XmlIgnore] public partial double Timer_Hours { get; set; }
+
+    /// <summary>启动计时器与 UI 定时投影。</summary>
+    public void Start()
+    {
+        if (Timer.IsRunning) return;
+        Timer.Start();
+        SetUiTimer(true);
+        LastTime = DateTime.Now;
+    }
+
+    /// <summary>暂停计时与 UI 投影，保留当前展示值。</summary>
+    public void Stop()
+    {
+        if (!Timer.IsRunning && !_uiTimer.IsEnabled) return;
+        Timer.Stop();
+        SetUiTimer(false);
+    }
+
+    /// <summary>冻结当前周期精确耗时到显示属性。</summary>
+    internal void StopCycle()
+    {
+        bool wasRunning = Timer.IsRunning;
+        Stop();
+        if (wasRunning) Timer_UI = Time_Offset + Timer.Elapsed;
+    }
+
+    /// <summary>清零本轮耗时与显示并立即重新启动计时。</summary>
+    public void Reset()
+    {
+        Timer.Restart();
+        SetUiTimer(true);
+        Timer_UI = TimeSpan.Zero;
+        LastTime = DateTime.Now;
+    }
+
+    /// <summary>清零当日累计耗时并保持原运行状态。</summary>
+    public void ResetDaily()
+    {
+        bool wasRunning = Timer.IsRunning;
+        if (wasRunning) Timer.Restart();
+        else Timer.Reset();
+        SetUiTimer(wasRunning);
+        Time_Offset = Timer_UI = TimeSpan.Zero;
+        LastTime = DateTime.Now;
+    }
+
+    /// <summary>在关联 Dispatcher 上安全启停 UI 定时刷新。</summary>
+    private void SetUiTimer(bool enabled)
+    {
+        Dispatcher d = _uiTimer.Dispatcher;
+        if (d.HasShutdownStarted || d.HasShutdownFinished) return;
+        if (d.CheckAccess()) _uiTimer.IsEnabled = enabled;
+        else d.BeginInvoke(DispatcherPriority.Normal, new Action(() =>
+        {
+            if (!d.HasShutdownStarted && !d.HasShutdownFinished) _uiTimer.IsEnabled = enabled;
+        }));
+    }
 }
