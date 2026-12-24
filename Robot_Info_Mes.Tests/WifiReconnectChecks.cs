@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.IO;
+using System.Net.NetworkInformation;
 using System.Windows;
 using System.Xml.Serialization;
 using Robot_Info_Mes.Model;
@@ -25,6 +26,7 @@ internal static class WifiReconnectChecks
         CheckRestartAsAdministratorCommandAndWaitPid();
         await CheckBackoffCooldownManualBypassAndReentrancyAsync();
         await CheckSafetyGuardsAndHotReloadAsync();
+        await CheckVirtualAdapterFilteringAndLocationRestrictedFallbackAsync();
         Console.WriteLine("PASS: Wi-Fi strong-binding config, Ping-gated debounce, tiered 1->2->3 recovery, non-admin downgrade, cooldown and guards verified");
     }
 
@@ -694,6 +696,111 @@ internal static class WifiReconnectChecks
         await missingFeature.EvaluateCycleResultAsync(new WifiPingResult(false, -1, "不可达"), "10.30.128.101", false, CancellationToken.None);
         Check(missingProfileFake.SoftReconnectCalls == callsBeforeDisable && !missingFeature.IsAlertBannerVisible,
             "关闭自动保活开关后不应触发自动重连。");
+    }
+
+    /// <summary>验证虚拟无线网卡过滤、降级快照真实状态推导及 Windows 位置权限受限场景的展示与恢复流程。</summary>
+    private static async Task CheckVirtualAdapterFilteringAndLocationRestrictedFallbackAsync()
+    {
+        Check(WindowsWifiControlService.IsVirtualWirelessAdapter("本地连接* 9", "Microsoft Wi-Fi Direct Virtual Adapter"),
+            "应识别中文名称本地连接* 9 与 Microsoft Wi-Fi Direct Virtual Adapter 为虚拟无线网卡。");
+        Check(WindowsWifiControlService.IsVirtualWirelessAdapter("Local Area Connection* 10", "Intel(R) Wi-Fi 6"),
+            "应识别英文名称 Local Area Connection* 10 为虚拟无线网卡。");
+        Check(WindowsWifiControlService.IsVirtualWirelessAdapter("WLAN 3", "Microsoft Hosted Network Virtual Adapter"),
+            "应识别 Hosted Network 虚拟适配器为虚拟无线网卡。");
+        Check(WindowsWifiControlService.IsVirtualWirelessAdapter("WLAN 4", "Generic", @"{5d624f94-8850-40c3-a3fa-a4fd2080baf3}\vwifimp_wfd\5&1234&0&11"),
+            "应识别 vwifimp PnP 设备路径为虚拟无线网卡。");
+        Check(WindowsWifiControlService.IsVirtualWirelessAdapter("WLAN 5", "Generic", @"SWD\MSRRAS\MS_NDISWANIP"),
+            "应识别 SWD\\ 前缀设备为虚拟适配器。");
+        Check(!WindowsWifiControlService.IsVirtualWirelessAdapter("WLAN", "Intel(R) Wi-Fi 6 AX201 160MHz", @"PCI\VEN_8086&DEV_A0F0"),
+            "真实 PCIe 无线网卡不应被误判为虚拟网卡。");
+        Check(!WindowsWifiControlService.IsVirtualWirelessAdapter("WLAN 2", "Realtek 8822BU Wireless LAN 802.11ac USB NIC", @"USB\VID_0BDA&PID_B812"),
+            "真实 USB 无线网卡不应被误判为虚拟网卡。");
+
+        Guid virtualGuid = Guid.Parse("aaaaaaaa-1111-2222-3333-444444444444");
+        Guid physicalGuid = Guid.Parse("bbbbbbbb-1111-2222-3333-444444444444");
+
+        // 1. 现场复现：虚拟网卡 本地连接* 9 在前且 Down，真实物理网卡 WLAN 在线 Up 且持有有效 IPv4。
+        WifiAdapterSnapshot liveUpFallback = WindowsWifiControlService.BuildFallbackSnapshotFromCandidates(
+            preferredAdapterName: null,
+            [
+                new WindowsWifiControlService.FallbackWirelessCandidate(virtualGuid, "本地连接* 9", "Microsoft Wi-Fi Direct Virtual Adapter", true, OperationalStatus.Down, null, false),
+                new WindowsWifiControlService.FallbackWirelessCandidate(physicalGuid, "WLAN", "Intel(R) Wi-Fi 6 AX201 160MHz", true, OperationalStatus.Up, "10.30.128.125", false),
+            ],
+            serviceStopped: false,
+            locationRestricted: true);
+        Check(liveUpFallback.InterfaceGuid == physicalGuid
+              && liveUpFallback.InterfaceName == "WLAN"
+              && liveUpFallback.State == WifiAdapterConnectionState.Connected
+              && liveUpFallback.IPv4Address == "10.30.128.125"
+              && liveUpFallback.IsLocationAccessRestricted
+              && !liveUpFallback.AllWirelessAdapterNames.Contains("本地连接* 9"),
+            "降级快照应过滤虚拟网卡 本地连接* 9，选中在线物理网卡 WLAN 并保留 Connected 与 IPv4。");
+
+        // 2. 物理网卡仅存在于注册表/缓存（IsLive=false）时，才应判定为 Disabled。
+        WifiAdapterSnapshot disabledFallback = WindowsWifiControlService.BuildFallbackSnapshotFromCandidates(
+            preferredAdapterName: null,
+            [
+                new WindowsWifiControlService.FallbackWirelessCandidate(virtualGuid, "本地连接* 9", "Microsoft Wi-Fi Direct Virtual Adapter", true, OperationalStatus.Down, null, false),
+                new WindowsWifiControlService.FallbackWirelessCandidate(physicalGuid, "WLAN", "Intel(R) Wi-Fi 6 AX201 160MHz", false, OperationalStatus.Down, null, false),
+            ],
+            serviceStopped: false,
+            locationRestricted: false);
+        Check(disabledFallback.InterfaceName == "WLAN" && disabledFallback.State == WifiAdapterConnectionState.Disabled,
+            "仅缓存存在且未出现在活动接口列表中的物理无线网卡应判定为 Disabled。");
+
+        // 3. 活动物理网卡处于 Down 时应判定为 Disconnected 而非 Disabled。
+        WifiAdapterSnapshot disconnectedFallback = WindowsWifiControlService.BuildFallbackSnapshotFromCandidates(
+            preferredAdapterName: null,
+            [
+                new WindowsWifiControlService.FallbackWirelessCandidate(physicalGuid, "WLAN", "Intel(R) Wi-Fi 6 AX201 160MHz", true, OperationalStatus.Down, null, false),
+            ],
+            serviceStopped: false,
+            locationRestricted: false);
+        Check(disconnectedFallback.State == WifiAdapterConnectionState.Disconnected,
+            "出现在活动接口列表但 OperationalStatus=Down 的物理无线网卡应判定为 Disconnected。");
+
+        // 4. 位置权限受限时 UI 展示与恢复流不得误报有线/已禁用或缺少配置。
+        var restrictedFake = new FakeWifiControlService
+        {
+            Snapshot = new WifiAdapterSnapshot(
+                physicalGuid,
+                "WLAN",
+                "Intel(R) Wi-Fi 6 AX201 160MHz",
+                WifiAdapterConnectionState.Connected,
+                string.Empty,
+                -1,
+                "10.30.128.125",
+                false,
+                [],
+                ["WLAN"],
+                IsLocationAccessRestricted: true),
+        };
+        var restrictedConfig = new File_Int_Model();
+        restrictedConfig.Mes_Wifi_Reconnect.Auto_Reconnect_Enabled = true;
+        restrictedConfig.Mes_Wifi_Reconnect.Failure_Threshold = 1;
+        var restrictedFeature = CreateFeature(restrictedFake, out _, out _, restrictedConfig);
+
+        await restrictedFeature.EvaluateCycleResultAsync(new WifiPingResult(true, 4, "4 ms"), "10.30.128.83", false, CancellationToken.None);
+        Check(restrictedFeature.VisualState == WifiVisualState.Healthy
+              && restrictedFeature.CapsuleText == "Wi-Fi 已连"
+              && restrictedFeature.StatusHeadline.Contains("Wi-Fi 已连接", StringComparison.Ordinal)
+              && restrictedFeature.StatusHeadline.Contains("定位", StringComparison.Ordinal)
+              && !restrictedFeature.StatusHeadline.Contains("有线", StringComparison.Ordinal)
+              && !restrictedFeature.StatusHeadline.Contains("已禁用", StringComparison.Ordinal)
+              && restrictedFeature.StatusDetailText.Contains("网卡：WLAN", StringComparison.Ordinal)
+              && restrictedFeature.StatusDetailText.Contains("IP：10.30.128.125", StringComparison.Ordinal),
+            $"位置权限受限时应准确显示 Wi-Fi 已连接与定位提示，实际标题={restrictedFeature.StatusHeadline}，胶囊={restrictedFeature.CapsuleText}，详情={restrictedFeature.StatusDetailText}");
+
+        // Ping 失败时不得误报缺少配置，且异常文案不得出现当前连在「」，并应继续发起恢复。
+        restrictedConfig.Mes_Wifi_Reconnect.Failure_Threshold = 2;
+        await restrictedFeature.EvaluateCycleResultAsync(new WifiPingResult(false, -1, "超时"), "10.30.128.83", false, CancellationToken.None);
+        Check(!restrictedFeature.AlertMessage.Contains("缺少", StringComparison.Ordinal)
+              && !restrictedFeature.AlertMessage.Contains("当前连在「」", StringComparison.Ordinal),
+            $"位置权限受限且 Ping 异常时不应输出误导文案，实际={restrictedFeature.AlertMessage}");
+
+        await restrictedFeature.EvaluateCycleResultAsync(new WifiPingResult(false, -1, "超时"), "10.30.128.83", false, CancellationToken.None);
+        Check(restrictedFake.SoftReconnectCalls >= 1,
+            "位置权限受限且 Ping 连续失败达到阈值时不应因配置列表为空而中止恢复。");
     }
 
     private static WifiReconnectFeature CreateFeature(

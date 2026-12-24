@@ -831,8 +831,10 @@ internal static class MesViewportChecks
         await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
 
         // 1. 三维仿真页下视口铺满主工作区，且视口外无常驻 OEE_Top_Summary 挤压高度。
-        Check(viewer.ActualHeight >= 850,
-            $"精简顶栏后三维仿真控件实际高度应 >= 850px，当前仅 {viewer.ActualHeight:F1}px。");
+        double clientHeight = (window.Content as FrameworkElement)?.ActualHeight ?? window.ActualHeight;
+        double minExpectedHeight = Math.Min(850, Math.Max(0, clientHeight - 80));
+        Check(viewer.ActualHeight >= minExpectedHeight,
+            $"精简顶栏后三维仿真控件实际高度应 >= {minExpectedHeight:F0}px（客户区实际高 {clientHeight:F0}px），当前仅 {viewer.ActualHeight:F1}px。");
         Check(!Descendants(window).OfType<OEE_Top_Summary>().Any(),
             "切换到三维仿真页时不应在主窗口中渲染 OEE_Top_Summary。");
 

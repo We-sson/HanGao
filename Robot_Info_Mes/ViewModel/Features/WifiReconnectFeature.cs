@@ -273,7 +273,7 @@ public sealed partial class WifiReconnectFeature : ObservableObject
             return;
         }
         if (TryHandlePassiveBlocker(snap, targetSsid, effectivePingTarget, true)) return;
-        if (snap.State == WifiAdapterConnectionState.Connected && string.Equals(snap.ConnectedSsid, targetSsid, StringComparison.OrdinalIgnoreCase) && !snap.IsApipaAddress && !string.IsNullOrWhiteSpace(snap.IPv4Address) && isKanbanTcpRecentlyHealthy)
+        if (snap.State == WifiAdapterConnectionState.Connected && (string.Equals(snap.ConnectedSsid, targetSsid, StringComparison.OrdinalIgnoreCase) || (snap.IsLocationAccessRestricted && string.IsNullOrEmpty(snap.ConnectedSsid))) && !snap.IsApipaAddress && !string.IsNullOrWhiteSpace(snap.IPv4Address) && isKanbanTcpRecentlyHealthy)
         {
             ResetFailureTracking();
             ApplyHealthyPresentation(snap, targetSsid, effectivePingTarget, "看板 TCP 正常（已抑制禁 Ping 误触）", now);
@@ -329,7 +329,7 @@ public sealed partial class WifiReconnectFeature : ObservableObject
                 snap = await PollSnapshotAsync(static s => IsAdapterActive(s.State), _timing.Tier2AdapterReadyTimeout, token).ConfigureAwait(false);
             }
             string? profile = snap.FindProfileNameForSsid(targetSsid);
-            if (IsAdapterActive(snap.State) && profile is null) return AbortRecovery(snap, targetSsid, effectivePingTarget, WifiVisualState.Degraded, "缺少 Wi-Fi 配置", $"未保存「{targetSsid}」", "缺少系统 Wi-Fi 配置", $"系统未保存强关联 Wi-Fi「{targetSsid}」的配置，请先在 Windows 连接并保存后再重试。", WifiAlertSeverity.Warning);
+            if (IsAdapterActive(snap.State) && !snap.IsLocationAccessRestricted && profile is null) return AbortRecovery(snap, targetSsid, effectivePingTarget, WifiVisualState.Degraded, "缺少 Wi-Fi 配置", $"未保存「{targetSsid}」", "缺少系统 Wi-Fi 配置", $"系统未保存强关联 Wi-Fi「{targetSsid}」的配置，请先在 Windows 连接并保存后再重试。", WifiAlertSeverity.Warning);
             if (IsAdapterActive(snap.State))
             {
                 WifiOperationResult l1 = await RunStageAsync("Wi-Fi 软重连中", "1 级软重连中...", "软重连中...", $"正在执行 1 级恢复：断开并重连强关联 Wi-Fi「{targetSsid}」...", "Wi-Fi 1级", () => _wifiControl.SoftReconnectAsync(snap.InterfaceGuid, snap.InterfaceName, targetSsid, profile, token)).ConfigureAwait(false);
@@ -467,10 +467,13 @@ public sealed partial class WifiReconnectFeature : ObservableObject
         if (!Config.Auto_Reconnect_Enabled)
         {
             lock (_stateLock) _consecutiveFailures = 0;
-            SetStatus(snap, targetSsid, effectivePingTarget, WifiVisualState.Inactive, string.IsNullOrEmpty(snap.ConnectedSsid) ? "Wi-Fi 未连" : snap.ConnectedSsid, "自动重连已关闭", string.Empty, 0, string.Empty, WifiAlertSeverity.Info, false, string.IsNullOrEmpty(snap.IPv4Address) ? $"网卡：{snap.InterfaceName}" : $"网卡：{snap.InterfaceName} · IP：{snap.IPv4Address}");
+            string inactiveCapsule = string.IsNullOrEmpty(snap.ConnectedSsid)
+                ? (snap.State == WifiAdapterConnectionState.Connected ? "Wi-Fi 已连" : "Wi-Fi 未连")
+                : snap.ConnectedSsid;
+            SetStatus(snap, targetSsid, effectivePingTarget, WifiVisualState.Inactive, inactiveCapsule, "自动重连已关闭", string.Empty, 0, string.Empty, WifiAlertSeverity.Info, false, string.IsNullOrEmpty(snap.IPv4Address) ? $"网卡：{snap.InterfaceName}" : $"网卡：{snap.InterfaceName} · IP：{snap.IPv4Address}");
             return true;
         }
-        if (IsAdapterActive(snap.State) && snap.FindProfileNameForSsid(targetSsid) is null)
+        if (IsAdapterActive(snap.State) && !snap.IsLocationAccessRestricted && snap.FindProfileNameForSsid(targetSsid) is null)
         {
             ResetFailureTracking();
             if (!string.Equals(_lastMissingProfileSsid, targetSsid, StringComparison.Ordinal))
@@ -519,11 +522,18 @@ public sealed partial class WifiReconnectFeature : ObservableObject
         string headline = snap.State switch
         {
             WifiAdapterConnectionState.Connected when !string.IsNullOrEmpty(snap.ConnectedSsid) => $"已连接 · {snap.ConnectedSsid}",
+            WifiAdapterConnectionState.Connected => snap.IsLocationAccessRestricted ? "Wi-Fi 已连接（系统未开定位，无法读取名称）" : "Wi-Fi 已连接",
             WifiAdapterConnectionState.Disabled => "有线/网络连通（无线网卡已禁用）",
             WifiAdapterConnectionState.RadioOff => "有线/网络连通（Wi-Fi 开关已关闭）",
             _ => snap.State == WifiAdapterConnectionState.NoAdapter ? "网络连通（无无线网卡）" : "网络连通（无线未连）",
         };
-        string capsule = !string.IsNullOrEmpty(snap.ConnectedSsid) ? snap.ConnectedSsid : snap.State == WifiAdapterConnectionState.NoAdapter ? "有线已连通" : "Wi-Fi 待命";
+        string capsule = !string.IsNullOrEmpty(snap.ConnectedSsid)
+            ? snap.ConnectedSsid
+            : snap.State == WifiAdapterConnectionState.Connected
+                ? "Wi-Fi 已连"
+                : snap.State == WifiAdapterConnectionState.NoAdapter
+                    ? "有线已连通"
+                    : "Wi-Fi 待命";
         SetStatus(snap, targetSsid, pingTarget, WifiVisualState.Healthy, capsule, headline, note, 0, null, WifiAlertSeverity.Info, false, clearExpiredSuccessAt: now);
     }
 
@@ -701,7 +711,7 @@ public sealed partial class WifiReconnectFeature : ObservableObject
         WifiAdapterConnectionState.ServiceStopped => "WLAN AutoConfig 服务未运行",
         WifiAdapterConnectionState.Disconnected => "无线网卡未连接热点",
         WifiAdapterConnectionState.Associating => "无线网卡正在尝试关联热点",
-        _ when !string.Equals(snap.ConnectedSsid, targetSsid, StringComparison.OrdinalIgnoreCase) => $"当前连在「{snap.ConnectedSsid}」而非「{targetSsid}」",
+        _ when !string.IsNullOrEmpty(snap.ConnectedSsid) && !string.Equals(snap.ConnectedSsid, targetSsid, StringComparison.OrdinalIgnoreCase) => $"当前连在「{snap.ConnectedSsid}」而非「{targetSsid}」",
         _ when snap.IsApipaAddress || string.IsNullOrWhiteSpace(snap.IPv4Address) => "无线网卡未获取有效 DHCP IPv4",
         _ => $"Ping 目标({pingResult.DisplayText})",
     };

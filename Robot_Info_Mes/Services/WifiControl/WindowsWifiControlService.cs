@@ -7,6 +7,7 @@ using System.ServiceProcess;
 using ManagedNativeWifi;
 using Microsoft.Win32;
 using Windows.Devices.Radios;
+using Windows.Networking.Connectivity;
 
 namespace Robot_Info_Mes.Services.WifiControl;
 
@@ -19,6 +20,20 @@ public sealed class WindowsWifiControlService : IWifiControlService
     private const string AdapterClassKey = @"SYSTEM\CurrentControlSet\Control\Class\{4d36e972-e325-11ce-bfc1-08002be10318}";
     /// <summary>Windows 网络连接名称映射注册表路径。</summary>
     private const string NetConnKey = @"SYSTEM\CurrentControlSet\Control\Network\{4D36E972-E325-11CE-BFC1-08002BE10318}";
+    /// <summary>虚拟 Wi-Fi Direct / Hosted Network 微型端口驱动类 GUID 前缀。</summary>
+    private const string VirtualWifiPnpPrefix = @"{5d624f94-8850-40c3-a3fa-a4fd2080baf3}\";
+    /// <summary>用于排除虚拟无线或隧道网卡的硬件描述关键字。</summary>
+    private static readonly string[] VirtualDescriptionKeywords =
+    [
+        "Wi-Fi Direct",
+        "Hosted Network",
+        "Virtual WiFi",
+        "Virtual Wi-Fi",
+        "Virtual Adapter",
+        "Loopback",
+        "TAP-Windows",
+        "Wintun",
+    ];
     private readonly ConcurrentDictionary<Guid, CachedAdapter> _knownAdapters = new();
 
     /// <inheritdoc />
@@ -35,32 +50,93 @@ public sealed class WindowsWifiControlService : IWifiControlService
     public WifiAdapterSnapshot QuerySnapshot(string? preferredAdapterName)
     {
         Dictionary<Guid, NetworkInterface> allNics = ReadNetworkInterfacesByGuid();
-        foreach (NetworkInterface nic in allNics.Values.Where(static n => n.NetworkInterfaceType == NetworkInterfaceType.Wireless80211))
-            if (Guid.TryParse(nic.Id, out Guid g)) _knownAdapters[g] = new CachedAdapter(g, nic.Name, nic.Description);
-        foreach (CachedAdapter present in DiscoverPresentRegistryWirelessAdapters()) _knownAdapters.TryAdd(present.Guid, present);
-        if (IsWlanServiceStopped()) return BuildFallbackSnapshot(preferredAdapterName, allNics.Values, serviceStopped: true);
+        foreach (NetworkInterface nic in allNics.Values.Where(IsPhysicalWirelessNic))
+        {
+            if (Guid.TryParse(nic.Id, out Guid g))
+            {
+                _knownAdapters[g] = new CachedAdapter(g, nic.Name, nic.Description);
+            }
+        }
+        foreach (CachedAdapter present in DiscoverPresentRegistryWirelessAdapters())
+        {
+            _knownAdapters.TryAdd(present.Guid, present);
+        }
+        if (IsWlanServiceStopped())
+        {
+            return BuildFallbackSnapshot(preferredAdapterName, allNics, serviceStopped: true, locationRestricted: false);
+        }
+
+        List<InterfaceInfo> interfaces;
         try
         {
-            List<InterfaceInfo> interfaces = NativeWifi.EnumerateInterfaces().ToList();
-            if (interfaces.Count == 0) return BuildFallbackSnapshot(preferredAdapterName, allNics.Values, serviceStopped: IsWlanServiceStopped());
-            Dictionary<Guid, string> names = [];
-            foreach (InterfaceInfo iface in interfaces)
-            {
-                string friendly = allNics.TryGetValue(iface.Id, out NetworkInterface? live) && !string.IsNullOrWhiteSpace(live.Name) ? live.Name : iface.Description;
-                _knownAdapters[iface.Id] = new CachedAdapter(iface.Id, names[iface.Id] = friendly, iface.Description);
-            }
-            string[] allNames = [.. names.Values.Concat(_knownAdapters.Values.Select(static c => c.Name)).Where(static n => !string.IsNullOrWhiteSpace(n)).Distinct(StringComparer.OrdinalIgnoreCase)];
-            InterfaceInfo selected = SelectPreferredInterface(interfaces, names, preferredAdapterName);
-            WifiSavedProfile[] profiles = [.. NativeWifi.EnumerateProfiles().Where(p => p.InterfaceInfo.Id == selected.Id && !string.IsNullOrWhiteSpace(p.Name))
-                .Select(static p => new WifiSavedProfile(p.Name.Trim(), (p.Document?.Ssid?.ToString() ?? p.Name).Trim())).GroupBy(static p => p.ProfileName, StringComparer.OrdinalIgnoreCase).Select(static g => g.First())];
-            (WifiAdapterConnectionState state, string ssid, int signal) = ReadConnectionDetails(selected);
-            if (state != WifiAdapterConnectionState.Connected && NativeWifi.GetRadio(selected.Id) is { } radio)
-                state = radio.RadioStates.Any(static s => !s.IsHardwareOn) ? WifiAdapterConnectionState.HardwareRadioOff : radio.RadioStates.Any(static s => !s.IsSoftwareOn) ? WifiAdapterConnectionState.RadioOff : state;
-            (string? ipv4, bool isApipa) = ReadIPv4Info(allNics.GetValueOrDefault(selected.Id));
-            return new WifiAdapterSnapshot(selected.Id, names[selected.Id], selected.Description, state, ssid, signal, ipv4, isApipa, profiles, allNames);
+            interfaces = NativeWifi.EnumerateInterfaces().ToList();
         }
-        catch (Win32Exception ex) when (ex.NativeErrorCode == 1062) { return BuildFallbackSnapshot(preferredAdapterName, allNics.Values, serviceStopped: true); }
-        catch { return BuildFallbackSnapshot(preferredAdapterName, allNics.Values, serviceStopped: IsWlanServiceStopped()); }
+        catch (Win32Exception ex) when (ex.NativeErrorCode == 1062)
+        {
+            return BuildFallbackSnapshot(preferredAdapterName, allNics, serviceStopped: true, locationRestricted: false);
+        }
+        catch (Exception ex) when (IsAccessDeniedException(ex))
+        {
+            return BuildFallbackSnapshot(preferredAdapterName, allNics, serviceStopped: false, locationRestricted: true);
+        }
+        catch
+        {
+            return BuildFallbackSnapshot(preferredAdapterName, allNics, serviceStopped: IsWlanServiceStopped(), locationRestricted: false);
+        }
+
+        if (interfaces.Count == 0)
+        {
+            return BuildFallbackSnapshot(preferredAdapterName, allNics, serviceStopped: IsWlanServiceStopped(), locationRestricted: false);
+        }
+
+        List<InterfaceInfo> physicalInterfaces = interfaces
+            .Where(iface => !IsVirtualWirelessAdapter(ResolveFriendlyName(iface, allNics), iface.Description))
+            .ToList();
+        if (physicalInterfaces.Count > 0)
+        {
+            interfaces = physicalInterfaces;
+        }
+
+        Dictionary<Guid, string> names = [];
+        List<string> livePhysicalNames = [];
+        foreach (InterfaceInfo iface in interfaces)
+        {
+            string friendly = ResolveFriendlyName(iface, allNics);
+            names[iface.Id] = friendly;
+            if (!IsVirtualWirelessAdapter(friendly, iface.Description))
+            {
+                _knownAdapters[iface.Id] = new CachedAdapter(iface.Id, friendly, iface.Description);
+                livePhysicalNames.Add(friendly);
+            }
+        }
+
+        string[] allNames =
+        [
+            .. livePhysicalNames
+                .Concat(_knownAdapters.Values
+                    .Where(static c => !IsVirtualWirelessAdapter(c.Name, c.Description))
+                    .Select(static c => c.Name))
+                .Where(static n => !string.IsNullOrWhiteSpace(n))
+                .Distinct(StringComparer.OrdinalIgnoreCase),
+        ];
+
+        InterfaceInfo selected = SelectPreferredInterface(interfaces, names, preferredAdapterName);
+        WifiSavedProfile[] profiles = ReadSavedProfiles(selected.Id, out bool profilesRestricted);
+        (WifiAdapterConnectionState state, string ssid, int signal) = ReadConnectionDetails(selected, out bool connRestricted);
+        state = TryReadRadioOverride(selected.Id, state);
+        (string? ipv4, bool isApipa) = ReadIPv4Info(allNics.GetValueOrDefault(selected.Id));
+        return new WifiAdapterSnapshot(
+            selected.Id,
+            names[selected.Id],
+            selected.Description,
+            state,
+            ssid,
+            signal,
+            ipv4,
+            isApipa,
+            profiles,
+            allNames,
+            profilesRestricted || connRestricted);
     }
 
     /// <inheritdoc />
@@ -104,7 +180,10 @@ public sealed class WindowsWifiControlService : IWifiControlService
         catch (Exception ex) { notes.Add($"WinRT Radio 异常：{ex.Message}"); }
         if (interfaceGuid != Guid.Empty)
         {
-            if (NativeWifi.GetRadio(interfaceGuid)?.RadioStates.Any(static s => !s.IsHardwareOn) == true) return Fail("检测到 Wi-Fi 硬件开关已关闭，请先人工打开物理无线开关。");
+            if (TryIsHardwareRadioOff(interfaceGuid))
+            {
+                return Fail("检测到 Wi-Fi 硬件开关已关闭，请先人工打开物理无线开关。");
+            }
             try
             {
                 if (NativeWifi.TurnOnRadio(interfaceGuid))
@@ -113,11 +192,17 @@ public sealed class WindowsWifiControlService : IWifiControlService
                     notes.Add("NativeWifi 已开启软件射频");
                 }
             }
-            catch (UnauthorizedAccessException) { notes.Add("NativeWifi 需要管理员权限"); }
-            catch (Exception ex) { notes.Add($"NativeWifi 异常：{ex.Message}"); }
+            catch (UnauthorizedAccessException)
+            {
+                notes.Add("NativeWifi 需要管理员权限");
+            }
+            catch (Exception ex)
+            {
+                notes.Add($"NativeWifi 异常：{ex.Message}");
+            }
         }
         if (!anyOk) return Fail($"开启 Wi-Fi 软件开关失败：{(notes.Count > 0 ? string.Join("；", notes) : "未能开启无线软件射频开关")}");
-        await WaitUntilAsync(() => NativeWifi.GetRadio(interfaceGuid)?.RadioStates.All(static s => s.IsSoftwareOn) == true, TimeSpan.FromSeconds(5), 250, cancellationToken).ConfigureAwait(false);
+        await WaitUntilAsync(() => TryIsSoftwareRadioOn(interfaceGuid), TimeSpan.FromSeconds(5), 250, cancellationToken).ConfigureAwait(false);
         return Ok($"已确认 Wi-Fi 软件开关开启{(notes.Count > 0 ? $"（{string.Join("；", notes)}）" : string.Empty)}。");
     }
 
@@ -132,12 +217,34 @@ public sealed class WindowsWifiControlService : IWifiControlService
     /// <inheritdoc />
     public async Task<WifiOperationResult> SoftReconnectAsync(Guid interfaceGuid, string interfaceName, string targetSsid, string? profileName, CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(targetSsid) || interfaceGuid == Guid.Empty) return Fail(string.IsNullOrWhiteSpace(targetSsid) ? "目标 SSID 为空，无法执行软重连。" : "未找到可用无线网卡接口。");
+        if (string.IsNullOrWhiteSpace(targetSsid) || interfaceGuid == Guid.Empty)
+        {
+            return Fail(string.IsNullOrWhiteSpace(targetSsid) ? "目标 SSID 为空，无法执行软重连。" : "未找到可用无线网卡接口。");
+        }
         string profile = string.IsNullOrWhiteSpace(profileName) ? targetSsid.Trim() : profileName.Trim();
-        _ = NativeWifi.DisconnectNetwork(interfaceGuid);
-        await Task.Delay(1200, cancellationToken).ConfigureAwait(false);
-        if (await NativeWifi.ConnectNetworkAsync(interfaceGuid, profile, BssType.Any, TimeSpan.FromSeconds(4), cancellationToken).ConfigureAwait(false)) return Ok($"已发起 1 级软重连（配置：{profile}）。");
-        if (string.IsNullOrWhiteSpace(interfaceName)) return Fail("1 级软重连失败（NativeWifi 未能完成连接）。");
+        bool nativeConnected = false;
+        try
+        {
+            _ = NativeWifi.DisconnectNetwork(interfaceGuid);
+            await Task.Delay(1200, cancellationToken).ConfigureAwait(false);
+            nativeConnected = await NativeWifi.ConnectNetworkAsync(interfaceGuid, profile, BssType.Any, TimeSpan.FromSeconds(4), cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch
+        {
+            nativeConnected = false;
+        }
+        if (nativeConnected)
+        {
+            return Ok($"已发起 1 级软重连（配置：{profile}）。");
+        }
+        if (string.IsNullOrWhiteSpace(interfaceName))
+        {
+            return Fail("1 级软重连失败（NativeWifi 未能完成连接）。");
+        }
         ProcessResult fb = await RunProcessAsync("netsh", $"wlan connect name=\"{EscapeArg(profile)}\" ssid=\"{EscapeArg(targetSsid.Trim())}\" interface=\"{EscapeArg(interfaceName)}\"", cancellationToken).ConfigureAwait(false);
         return fb.ExitCode == 0 ? Ok($"已通过 netsh 发起 1 级软重连（配置：{profile}）。") : Fail($"1 级软重连失败（netsh={fb.Summary}）。");
     }
@@ -251,7 +358,43 @@ public sealed class WindowsWifiControlService : IWifiControlService
         catch { return false; }
     }
 
-    /// <summary>从注册表发现当前硬件在位但可能已禁用的 802.11 无线网卡。</summary>
+    /// <summary>判断接口名称、硬件描述或 PnP 设备 ID 是否属于 Wi-Fi Direct / 虚拟无线或隧道网卡。</summary>
+    internal static bool IsVirtualWirelessAdapter(string? name, string? description, string? pnpInstanceId = null)
+    {
+        string desc = description?.Trim() ?? string.Empty;
+        if (VirtualDescriptionKeywords.Any(keyword => desc.Contains(keyword, StringComparison.OrdinalIgnoreCase)))
+        {
+            return true;
+        }
+        string trimmedName = name?.Trim() ?? string.Empty;
+        if (trimmedName.StartsWith("本地连接*", StringComparison.OrdinalIgnoreCase)
+            || trimmedName.StartsWith("Local Area Connection*", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+        string pnp = pnpInstanceId?.Trim() ?? string.Empty;
+        return pnp.StartsWith(VirtualWifiPnpPrefix, StringComparison.OrdinalIgnoreCase)
+            || pnp.Contains("vwifimp", StringComparison.OrdinalIgnoreCase)
+            || pnp.StartsWith(@"SWD\", StringComparison.OrdinalIgnoreCase)
+            || pnp.StartsWith(@"ROOT\", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>判断系统网络接口是否为真实物理 IEEE 802.11 无线网卡。</summary>
+    private static bool IsPhysicalWirelessNic(NetworkInterface nic)
+        => nic.NetworkInterfaceType == NetworkInterfaceType.Wireless80211
+           && !IsVirtualWirelessAdapter(nic.Name, nic.Description);
+
+    /// <summary>判断异常是否表示 Windows 访问被拒或位置隐私限制（ERROR_ACCESS_DENIED）。</summary>
+    private static bool IsAccessDeniedException(Exception ex)
+        => ex is UnauthorizedAccessException || (ex is Win32Exception win32 && win32.NativeErrorCode == 5);
+
+    /// <summary>从活动网卡集合或接口描述解析 WLAN 接口的友好名称。</summary>
+    private static string ResolveFriendlyName(InterfaceInfo iface, Dictionary<Guid, NetworkInterface> allNics)
+        => allNics.TryGetValue(iface.Id, out NetworkInterface? live) && !string.IsNullOrWhiteSpace(live.Name)
+            ? live.Name
+            : iface.Description;
+
+    /// <summary>从注册表发现当前硬件在位但可能已禁用的真实物理 802.11 无线网卡。</summary>
     private static List<CachedAdapter> DiscoverPresentRegistryWirelessAdapters()
     {
         List<CachedAdapter> found = [];
@@ -264,61 +407,313 @@ public sealed class WindowsWifiControlService : IWifiControlService
                 using RegistryKey? key = classKey.OpenSubKey(sub);
                 if (key?.GetValue("*IfType") is not object ifType || Convert.ToInt32(ifType) != 71) continue;
                 if (key.GetValue("NetCfgInstanceId") is not string idStr || !Guid.TryParse(idStr, out Guid guid)) continue;
+                string driverDesc = (key.GetValue("DriverDesc") as string ?? string.Empty).Trim();
                 using RegistryKey? connKey = Registry.LocalMachine.OpenSubKey($@"{NetConnKey}\{guid:B}\Connection");
-                if (connKey?.GetValue("Name") is string name && !string.IsNullOrWhiteSpace(name) && connKey.GetValue("PnpInstanceID") is string pnpId && !string.IsNullOrWhiteSpace(pnpId) && CM_Locate_DevNodeW(out _, pnpId, 0) == 0)
-                    found.Add(new CachedAdapter(guid, name.Trim(), (key.GetValue("DriverDesc") as string ?? string.Empty).Trim()));
+                if (connKey?.GetValue("Name") is string name && !string.IsNullOrWhiteSpace(name) && connKey.GetValue("PnpInstanceID") is string pnpId && !string.IsNullOrWhiteSpace(pnpId))
+                {
+                    if (IsVirtualWirelessAdapter(name, driverDesc, pnpId))
+                    {
+                        continue;
+                    }
+                    if (CM_Locate_DevNodeW(out _, pnpId, 0) == 0)
+                    {
+                        found.Add(new CachedAdapter(guid, name.Trim(), driverDesc));
+                    }
+                }
             }
         }
         catch { }
         return found;
     }
 
-    /// <summary>校验目标接口确实为无线网卡且绝不与有线网卡重名。</summary>
+    /// <summary>校验目标接口确实为真实物理无线网卡且绝不与有线网卡或虚拟无线网卡冲突。</summary>
     private string ResolveVerifiedWirelessAdapterName(Guid interfaceGuid, string interfaceName)
     {
         Dictionary<Guid, NetworkInterface> all = ReadNetworkInterfacesByGuid();
-        if (interfaceGuid != Guid.Empty && all.TryGetValue(interfaceGuid, out NetworkInterface? live)) return live.NetworkInterfaceType == NetworkInterfaceType.Wireless80211 ? live.Name : string.Empty;
+        if (interfaceGuid != Guid.Empty && all.TryGetValue(interfaceGuid, out NetworkInterface? live))
+        {
+            return IsPhysicalWirelessNic(live) ? live.Name : string.Empty;
+        }
         if (interfaceGuid != Guid.Empty && _knownAdapters.TryGetValue(interfaceGuid, out CachedAdapter? cached))
-            return all.Values.Any(n => n.NetworkInterfaceType != NetworkInterfaceType.Wireless80211 && string.Equals(n.Name, cached.Name, StringComparison.OrdinalIgnoreCase)) ? string.Empty : cached.Name;
+        {
+            if (IsVirtualWirelessAdapter(cached.Name, cached.Description))
+            {
+                return string.Empty;
+            }
+            return all.Values.Any(n => !IsPhysicalWirelessNic(n) && string.Equals(n.Name, cached.Name, StringComparison.OrdinalIgnoreCase))
+                ? string.Empty
+                : cached.Name;
+        }
         string t = interfaceName?.Trim() ?? string.Empty;
-        if (string.IsNullOrEmpty(t) || all.Values.Any(n => n.NetworkInterfaceType != NetworkInterfaceType.Wireless80211 && string.Equals(n.Name, t, StringComparison.OrdinalIgnoreCase))) return string.Empty;
-        return _knownAdapters.Values.Any(c => string.Equals(c.Name, t, StringComparison.OrdinalIgnoreCase)) || all.Values.Any(n => n.NetworkInterfaceType == NetworkInterfaceType.Wireless80211 && string.Equals(n.Name, t, StringComparison.OrdinalIgnoreCase)) ? t : string.Empty;
+        if (string.IsNullOrEmpty(t) || IsVirtualWirelessAdapter(t, null))
+        {
+            return string.Empty;
+        }
+        if (all.Values.Any(n => !IsPhysicalWirelessNic(n) && string.Equals(n.Name, t, StringComparison.OrdinalIgnoreCase)))
+        {
+            return string.Empty;
+        }
+        return _knownAdapters.Values.Any(c => !IsVirtualWirelessAdapter(c.Name, c.Description) && string.Equals(c.Name, t, StringComparison.OrdinalIgnoreCase))
+            || all.Values.Any(n => IsPhysicalWirelessNic(n) && string.Equals(n.Name, t, StringComparison.OrdinalIgnoreCase))
+            ? t
+            : string.Empty;
     }
 
-    /// <summary>判断无线网卡是否开启 DHCP。</summary>
+    /// <summary>判断真实物理无线网卡是否开启 DHCP。</summary>
     private static bool IsWirelessAdapterDhcpEnabled(Guid interfaceGuid, string interfaceName)
     {
         try
         {
-            NetworkInterface? target = NetworkInterface.GetAllNetworkInterfaces().FirstOrDefault(n => n.NetworkInterfaceType == NetworkInterfaceType.Wireless80211
+            NetworkInterface? target = NetworkInterface.GetAllNetworkInterfaces().FirstOrDefault(n => IsPhysicalWirelessNic(n)
                 && ((interfaceGuid != Guid.Empty && Guid.TryParse(n.Id, out Guid g) && g == interfaceGuid) || string.Equals(n.Name, interfaceName, StringComparison.OrdinalIgnoreCase)));
             return target?.GetIPProperties().GetIPv4Properties()?.IsDhcpEnabled ?? false;
         }
         catch { return false; }
     }
 
-    /// <summary>构造 WLAN 接口不可用或服务停止时的降级快照。</summary>
-    private WifiAdapterSnapshot BuildFallbackSnapshot(string? preferredAdapterName, IEnumerable<NetworkInterface> allNics, bool serviceStopped)
+    /// <summary>构造 WLAN 接口不可用、服务停止或权限受限时的活动网卡降级快照。</summary>
+    private WifiAdapterSnapshot BuildFallbackSnapshot(string? preferredAdapterName, Dictionary<Guid, NetworkInterface> allNics, bool serviceStopped, bool locationRestricted)
     {
-        List<CachedAdapter> list = [.. allNics.Where(static n => n.NetworkInterfaceType == NetworkInterfaceType.Wireless80211).Select(static n => Guid.TryParse(n.Id, out Guid g) ? new CachedAdapter(g, n.Name, n.Description) : null).Where(static c => c is not null).Cast<CachedAdapter>()];
-        foreach (CachedAdapter c in _knownAdapters.Values.Where(c => list.All(x => x.Guid != c.Guid))) list.Add(c);
-        if (list.Count == 0) return WifiAdapterSnapshot.Empty;
-        CachedAdapter sel = list.FirstOrDefault(i => !string.IsNullOrWhiteSpace(preferredAdapterName) && string.Equals(i.Name, preferredAdapterName.Trim(), StringComparison.OrdinalIgnoreCase)) ?? list[0];
-        return new WifiAdapterSnapshot(sel.Guid, sel.Name, sel.Description, serviceStopped ? WifiAdapterConnectionState.ServiceStopped : WifiAdapterConnectionState.Disabled, string.Empty, -1, null, false, [], [.. list.Select(static c => c.Name).Where(static n => !string.IsNullOrWhiteSpace(n)).Distinct(StringComparer.OrdinalIgnoreCase)]);
+        List<FallbackWirelessCandidate> candidates = [];
+        foreach (NetworkInterface nic in allNics.Values.Where(IsPhysicalWirelessNic))
+        {
+            if (!Guid.TryParse(nic.Id, out Guid guid))
+            {
+                continue;
+            }
+            (string? ipv4, bool isApipa) = ReadIPv4Info(nic);
+            candidates.Add(new FallbackWirelessCandidate(guid, nic.Name, nic.Description, true, nic.OperationalStatus, ipv4, isApipa));
+        }
+        foreach (CachedAdapter cached in _knownAdapters.Values)
+        {
+            if (candidates.All(x => x.Guid != cached.Guid))
+            {
+                candidates.Add(new FallbackWirelessCandidate(cached.Guid, cached.Name, cached.Description, false, OperationalStatus.Down, null, false));
+            }
+        }
+        return BuildFallbackSnapshotFromCandidates(preferredAdapterName, candidates, serviceStopped, locationRestricted, TryReadConnectedSsidFromWinRt);
     }
 
-    /// <summary>读取当前活跃无线接口的连接状态、SSID 与信号强度。</summary>
-    private static (WifiAdapterConnectionState State, string Ssid, int Signal) ReadConnectionDetails(InterfaceInfo iface)
+    /// <summary>从候选无线网卡列表中过滤虚拟适配器并按在线状态构建降级快照，便于单元测试验证。</summary>
+    internal static WifiAdapterSnapshot BuildFallbackSnapshotFromCandidates(
+        string? preferredAdapterName,
+        IReadOnlyList<FallbackWirelessCandidate> candidates,
+        bool serviceStopped,
+        bool locationRestricted,
+        Func<Guid, string>? resolveConnectedSsid = null)
     {
+        List<FallbackWirelessCandidate> physical = candidates
+            .Where(static c => !IsVirtualWirelessAdapter(c.Name, c.Description))
+            .ToList();
+        if (physical.Count == 0)
+        {
+            return WifiAdapterSnapshot.Empty;
+        }
+
+        string trimmedPreferred = preferredAdapterName?.Trim() ?? string.Empty;
+        FallbackWirelessCandidate? selected = !string.IsNullOrWhiteSpace(trimmedPreferred)
+            ? physical.FirstOrDefault(c => string.Equals(c.Name, trimmedPreferred, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(c.Description, trimmedPreferred, StringComparison.OrdinalIgnoreCase))
+            : null;
+
+        selected ??= physical.FirstOrDefault(static c => c.IsLive && c.Status == OperationalStatus.Up && !string.IsNullOrWhiteSpace(c.IPv4Address) && !c.IsApipa);
+        selected ??= physical.FirstOrDefault(static c => c.IsLive && c.Status == OperationalStatus.Up);
+        selected ??= physical.FirstOrDefault(static c => c.IsLive);
+        selected ??= physical[0];
+
+        WifiAdapterConnectionState state = serviceStopped
+            ? WifiAdapterConnectionState.ServiceStopped
+            : !selected.IsLive
+                ? WifiAdapterConnectionState.Disabled
+                : selected.Status == OperationalStatus.Up
+                    ? WifiAdapterConnectionState.Connected
+                    : selected.Status is OperationalStatus.Dormant or OperationalStatus.Testing
+                        ? WifiAdapterConnectionState.Associating
+                        : WifiAdapterConnectionState.Disconnected;
+
+        string ssid = state == WifiAdapterConnectionState.Connected
+            ? resolveConnectedSsid?.Invoke(selected.Guid) ?? string.Empty
+            : string.Empty;
+
+        string[] names =
+        [
+            .. physical
+                .Select(static c => c.Name)
+                .Where(static n => !string.IsNullOrWhiteSpace(n))
+                .Distinct(StringComparer.OrdinalIgnoreCase),
+        ];
+
+        return new WifiAdapterSnapshot(
+            selected.Guid,
+            selected.Name,
+            selected.Description,
+            state,
+            ssid,
+            -1,
+            selected.IPv4Address,
+            selected.IsApipa,
+            [],
+            names,
+            locationRestricted);
+    }
+
+    /// <summary>隔离读取指定无线网卡已保存的 Wi-Fi 配置文件，并在异常时降级尝试仅读取配置名称。</summary>
+    private static WifiSavedProfile[] ReadSavedProfiles(Guid interfaceId, out bool isLocationRestricted)
+    {
+        isLocationRestricted = false;
+        try
+        {
+            return
+            [
+                .. NativeWifi.EnumerateProfiles()
+                    .Where(p => p.InterfaceInfo.Id == interfaceId && !string.IsNullOrWhiteSpace(p.Name))
+                    .Select(static p => new WifiSavedProfile(p.Name.Trim(), (p.Document?.Ssid?.ToString() ?? p.Name).Trim()))
+                    .GroupBy(static p => p.ProfileName, StringComparer.OrdinalIgnoreCase)
+                    .Select(static g => g.First()),
+            ];
+        }
+        catch (Exception ex)
+        {
+            isLocationRestricted = IsAccessDeniedException(ex);
+        }
+
+        try
+        {
+            return
+            [
+                .. NativeWifi.EnumerateProfileNames()
+                    .Where(static name => !string.IsNullOrWhiteSpace(name))
+                    .Select(static name => name.Trim())
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .Select(static name => new WifiSavedProfile(name, name)),
+            ];
+        }
+        catch (Exception ex)
+        {
+            if (IsAccessDeniedException(ex))
+            {
+                isLocationRestricted = true;
+            }
+            return [];
+        }
+    }
+
+    /// <summary>读取当前活跃无线接口的连接状态、SSID 与信号强度，异常时保留接口已连接态并尝试 WinRT 兜底。</summary>
+    private static (WifiAdapterConnectionState State, string Ssid, int Signal) ReadConnectionDetails(InterfaceInfo iface, out bool isLocationRestricted)
+    {
+        isLocationRestricted = false;
         WifiAdapterConnectionState state = iface.State switch
         {
             InterfaceState.Connected => WifiAdapterConnectionState.Connected,
             InterfaceState.Associating or InterfaceState.Discovering or InterfaceState.Authenticating or InterfaceState.Disconnecting => WifiAdapterConnectionState.Associating,
+            InterfaceState.NotReady => WifiAdapterConnectionState.RadioOff,
             _ => WifiAdapterConnectionState.Disconnected,
         };
-        if (state != WifiAdapterConnectionState.Connected) return (state, string.Empty, -1);
-        (ActionResult res, CurrentConnectionInfo? info) = NativeWifi.GetCurrentConnection(iface.Id);
-        return res == ActionResult.Success && info is not null ? (WifiAdapterConnectionState.Connected, info.Ssid?.ToString()?.TrimEnd('\0') ?? info.ProfileName?.Trim() ?? string.Empty, Math.Clamp(info.SignalQuality, 0, 100)) : (state, string.Empty, -1);
+        if (state != WifiAdapterConnectionState.Connected)
+        {
+            return (state, string.Empty, -1);
+        }
+
+        string ssid = string.Empty;
+        int signal = -1;
+        try
+        {
+            (ActionResult res, CurrentConnectionInfo? info) = NativeWifi.GetCurrentConnection(iface.Id);
+            if (res == ActionResult.Success && info is not null)
+            {
+                ssid = (info.Ssid?.ToString()?.TrimEnd('\0') ?? info.ProfileName?.Trim() ?? string.Empty).Trim();
+                signal = Math.Clamp(info.SignalQuality, 0, 100);
+            }
+        }
+        catch (Exception ex)
+        {
+            if (IsAccessDeniedException(ex))
+            {
+                isLocationRestricted = true;
+            }
+        }
+
+        if (string.IsNullOrEmpty(ssid))
+        {
+            ssid = TryReadConnectedSsidFromWinRt(iface.Id);
+        }
+        return (WifiAdapterConnectionState.Connected, ssid, signal);
+    }
+
+    /// <summary>在非已连接状态下安全读取软硬件射频开关状态以覆盖连接状态。</summary>
+    private static WifiAdapterConnectionState TryReadRadioOverride(Guid interfaceId, WifiAdapterConnectionState currentState)
+    {
+        if (currentState == WifiAdapterConnectionState.Connected)
+        {
+            return currentState;
+        }
+        try
+        {
+            if (NativeWifi.GetRadio(interfaceId) is { } radio)
+            {
+                if (radio.RadioStates.Any(static s => !s.IsHardwareOn))
+                {
+                    return WifiAdapterConnectionState.HardwareRadioOff;
+                }
+                if (radio.RadioStates.Any(static s => !s.IsSoftwareOn))
+                {
+                    return WifiAdapterConnectionState.RadioOff;
+                }
+            }
+        }
+        catch { }
+        return currentState;
+    }
+
+    /// <summary>安全判断无线网卡硬件射频开关是否已关闭。</summary>
+    private static bool TryIsHardwareRadioOff(Guid interfaceId)
+    {
+        try
+        {
+            return NativeWifi.GetRadio(interfaceId)?.RadioStates.Any(static s => !s.IsHardwareOn) == true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    /// <summary>安全判断无线网卡全部软件射频是否处于开启状态。</summary>
+    private static bool TryIsSoftwareRadioOn(Guid interfaceId)
+    {
+        try
+        {
+            return NativeWifi.GetRadio(interfaceId)?.RadioStates.All(static s => s.IsSoftwareOn) == true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    /// <summary>通过 WinRT NetworkInformation 读取指定无线网卡当前关联的 SSID。</summary>
+    private static string TryReadConnectedSsidFromWinRt(Guid interfaceGuid)
+    {
+        if (interfaceGuid == Guid.Empty)
+        {
+            return string.Empty;
+        }
+        try
+        {
+            foreach (ConnectionProfile profile in NetworkInformation.GetConnectionProfiles())
+            {
+                if (profile.IsWlanConnectionProfile && profile.NetworkAdapter?.NetworkAdapterId == interfaceGuid)
+                {
+                    string ssid = (profile.WlanConnectionProfileDetails?.GetConnectedSsid() ?? profile.ProfileName ?? string.Empty).Trim();
+                    if (!string.IsNullOrEmpty(ssid))
+                    {
+                        return ssid;
+                    }
+                }
+            }
+        }
+        catch { }
+        return string.Empty;
     }
 
     /// <summary>选择匹配首选名称或优先已连接的无线接口。</summary>
@@ -396,6 +791,16 @@ public sealed class WindowsWifiControlService : IWifiControlService
     /// <summary>查询即插即用设备节点是否存在于系统设备树中，用以识别已禁用但未拔出的网卡。</summary>
     [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)]
     private static extern uint CM_Locate_DevNodeW(out uint pdnDevInst, string pDeviceID, uint ulFlags);
+
+    /// <summary>用于构造降级快照的无线网卡候选信息。</summary>
+    /// <param name="Guid">网卡接口 GUID。</param>
+    /// <param name="Name">网络连接显示名称。</param>
+    /// <param name="Description">网卡硬件描述。</param>
+    /// <param name="IsLive">当前是否出现在活动系统网络接口列表中（已禁用网卡为 false）。</param>
+    /// <param name="Status">网络接口运行状态。</param>
+    /// <param name="IPv4Address">当前 IPv4 地址。</param>
+    /// <param name="IsApipa">是否为 169.254.x.x 自动私有地址。</param>
+    internal sealed record FallbackWirelessCandidate(Guid Guid, string Name, string Description, bool IsLive, OperationalStatus Status, string? IPv4Address, bool IsApipa);
 
     /// <summary>缓存的在位或历史已识别无线网卡基本信息。</summary>
     private sealed record CachedAdapter(Guid Guid, string Name, string Description);

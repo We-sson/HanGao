@@ -37,6 +37,7 @@ namespace Robot_Info_Mes.Services.WifiControl
     /// <param name="IsApipaAddress">是否为 169.254.x.x 自动私有地址。</param>
     /// <param name="SavedProfiles">该网卡已保存的系统 Wi-Fi 配置列表。</param>
     /// <param name="AllWirelessAdapterNames">探测到的全部无线网卡名称。</param>
+    /// <param name="IsLocationAccessRestricted">Windows 位置权限关闭导致 WLAN 名称或配置读取受限。</param>
     public sealed record WifiAdapterSnapshot(
         Guid InterfaceGuid,
         string InterfaceName,
@@ -47,7 +48,8 @@ namespace Robot_Info_Mes.Services.WifiControl
         string? IPv4Address,
         bool IsApipaAddress,
         IReadOnlyList<WifiSavedProfile> SavedProfiles,
-        IReadOnlyList<string> AllWirelessAdapterNames)
+        IReadOnlyList<string> AllWirelessAdapterNames,
+        bool IsLocationAccessRestricted = false)
     {
         /// <summary>表示本机未发现无线网卡的空快照。</summary>
         public static WifiAdapterSnapshot Empty { get; } = new(Guid.Empty, string.Empty, string.Empty, WifiAdapterConnectionState.NoAdapter, string.Empty, -1, null, false, [], []);
